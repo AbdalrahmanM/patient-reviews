@@ -70,3 +70,18 @@ The Phase 1A rows above provide domain concept, logical entity, module, API oper
 | `NFR-PERF-001`-`004`, `NFR-AVAIL-001`-`002`, `NFR-OPS-001` | WF-PUBLIC-001..020, WF-REPORT-001..015, WF-AUDIT-004..007 | TH-DOS-001..005, TH-SUP-001..003 | Background jobs, failures FS-001..040, security strategy | ST-ABUSE/WORK/FAIL/SCA/SECRET/DAST/CONT/PEN/BACKUP; P5-12 |
 | `FR-INT-001`-`006` | WF-AUDIT-002/004..007 | TH-TMP-013, TH-REP-004, TH-SPF-005 | Audit/monitoring, background jobs, failure FS-032 | ST-OUT-001/002; P6/9/future contracts |
 | `FR-EXCL-001`-`012` | No V1 operational workflow; future boundary only | TH-TMP-015, TH-ABUSE-002, TH-SUP-002 | Threat model TB-13, abuse future-token section, review report | Scope/conformance review; future only |
+
+## Phase 1C UX crosswalk
+
+The detailed field-level crosswalk is `UX_TRACEABILITY_MATRIX.md`. The following rows connect the existing architecture/security design to the Phase 1C presentation evidence without changing any SRS mapping.
+
+| SRS concern | Phase 1C screens/patterns | Interaction/accessibility evidence | Planned implementation evidence |
+| --- | --- | --- | --- |
+| Public QR, language, survey and submission | `PT-QR-*`, `PT-LANG-*`, `PT-SURVEY-*`, `PT-SUBMIT-*` | UX-ST-008..015/020/025/027..029/038..043; AX-001..015 | Phase 5 mobile/i18n/a11y/idempotency/security E2E |
+| Low rating, structured reason and mandatory explanation | `PT-SURVEY-005`, `PT-LOW-001`..`007` | UX-ST-005/014; AX-003/004/011/012 | ST-DOM-001, ST-VAL-001, ST-XSS-001; P5-6 |
+| Contact, phone and withdrawal | `PT-CONTACT-*`, `DM-PHONE-001`, `QPE-PHONE-001` | UX-ST-026/032..034; AX-002/004..006 | ST-CRYPTO-001/002, ST-PHONE-001; P5-7/10 |
+| Shared dashboard, roles and scope | All `AD/DM/SM/CMO/QPE-*`; role-navigation matrix | UX-ST-018/019/024/026/035; AX-001/002/005/006 | ST-AUTH-001..005, ST-BOLA-001; P3-9 |
+| Survey/QR/user administration | `AD-SURVEY-*`, `AD-QR-*`, `AD-USER-*`, `AD-ROLE-001` | UX-ST-014/021/026/036/037; AX-002/004/006 | lifecycle, concurrency, step-up, audit E2E; P3-4 |
+| Case workflow and complaint distinction | `DM-CASE-*`, `CMO-CASE/CLASS-*`, `QPE-CASE/CLASS-*` | UX-ST-021..023/034; AX-001/002/004/005 | ST-DOM-002, ST-AUTH-003/004, ST-BOLA-001; P6-8 |
+| Reports, notifications and artifacts | `SM-*`, `CMO-REPORT-001`, `QPE-REPORT/EXPORT-*`, `DM-PRINT/EXPORT/REPORT-*`, `PX-*` | UX-ST-008/016/017/026/030/031/035; AX-005/007/010/012/014 | ST-REPORT-001, ST-EXPORT-001..003, ST-WORK-001, ST-MAIL-001; P7-9 |
+| TR/AR/EN, RTL and responsive behavior | All screen families | AX-001..015; responsive pattern contract | Native-language, screen-reader, zoom, visual and print evidence; P4-9; DEC-031 |

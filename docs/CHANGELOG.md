@@ -2,6 +2,24 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Phase 1C UX design and final Phase 1 review
+
+### Added
+
+- UX principles, information architecture, role-aware navigation, non-code design-system foundations, and responsive/accessibility/localization contracts.
+- Detailed patient, Super Admin, Department Manager, Senior Management, Chief Medical Officer, and Quality/Patient Experience low-fidelity wireframes with unique screen IDs.
+- Reusable interaction-state catalog, privacy/scope-safe print and export layouts, UX traceability, Phase 1C review, and combined Phase 1 final review.
+
+### Changed
+
+- Extended Phase 1 traceability and acceptance evidence to cover screens, states, workflows, threats, accessibility, localization, responsive behavior, print and export.
+- Added non-blocking owner questions for final visual identity, patient presentation model, and dashboard/report presentation preferences without reopening approved decisions.
+- Set Phase 1 to complete pending separate project-owner approval; Phase 2 remains not started.
+
+### Repository state
+
+- Documentation only; no application code, manifests, dependencies, schema, migrations, runtime/deployment/CI resources, commit, merge, or push.
+
 ## 2026-08-01 - Phase 1B security and workflow design
 
 ### Added

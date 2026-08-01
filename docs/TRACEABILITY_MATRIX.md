@@ -112,4 +112,19 @@ Phase 1A status is **design documented, not implemented**. No new blocker before
 | Forty consistency and recovery scenarios | `docs/phase-1/FAILURE_AND_RECOVERY_SCENARIOS_V1.md` |
 | Planned requirement/threat/workflow security evidence | `docs/phase-1/SECURITY_TEST_STRATEGY_V1.md` |
 
-The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. Phase 1 remains incomplete until Phase 1C and owner approval.
+The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. At the Phase 1B checkpoint, Phase 1 remained incomplete pending Phase 1C and owner approval; Phase 1C is now documented and owner approval remains pending.
+
+## Phase 1C UX and interface evidence
+
+| Concern | Phase 1C artifacts |
+| --- | --- |
+| UX rules, IA and navigation | `UX_PRINCIPLES_V1.md`, `INFORMATION_ARCHITECTURE_V1.md`, `NAVIGATION_AND_ROLE_VIEWS_V1.md` |
+| Component/design baseline | `DESIGN_SYSTEM_FOUNDATIONS_V1.md` |
+| Patient and staff role views | `PATIENT_MOBILE_WIREFRAMES_V1.md` and five staff-role wireframe documents |
+| Responsive/accessibility/localization | `RESPONSIVE_BEHAVIOR_V1.md`, `ACCESSIBILITY_AND_LOCALIZATION_V1.md` |
+| Interaction/error/security states | `INTERACTION_AND_STATE_CATALOG_V1.md` |
+| Print/export/artifact presentation | `PRINT_AND_EXPORT_LAYOUTS_V1.md` |
+| Requirement-to-UX coverage | `UX_TRACEABILITY_MATRIX.md` |
+| Phase reviews | `PHASE_1C_REVIEW_REPORT.md`, `PHASE_1_FINAL_REVIEW.md` |
+
+Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. Phase 1 documentation is complete pending project-owner approval; implementation and test evidence do not yet exist.
