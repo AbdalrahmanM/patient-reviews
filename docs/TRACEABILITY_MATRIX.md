@@ -2,7 +2,7 @@
 
 ## Use and classification
 
-This matrix maps major source requirements to planning boundaries and verification categories. Planned module names are **architectural planning labels**, not yet approved source-code package names. Their final boundaries are a Phase 1 design decision.
+This matrix maps major source requirements to planning boundaries and verification categories. Phase 1A logical module names are approved design labels, not source-code package names. Detailed SRS-to-domain/entity/module/API/control/test mapping is maintained in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`.
 
 Status values:
 
@@ -82,3 +82,18 @@ Status values:
 ## Maintenance rule
 
 When implementation begins, replace planning labels with approved module paths, link tests/migrations/ADRs, and update status without removing the original source-section reference.
+
+## Phase 1A design evidence
+
+| Traceability concern | Phase 1A artifacts |
+| --- | --- |
+| Architecture and trust boundaries | `docs/phase-1/SYSTEM_CONTEXT_AND_CONTAINERS.md` |
+| Domain ownership and invariants | `docs/phase-1/DOMAIN_MODEL_V1.md` |
+| Logical relational constraints | `docs/phase-1/DATABASE_ERD_V1.md` |
+| Modular-monolith ownership/dependencies | `docs/phase-1/MODULE_BOUNDARIES_V1.md` |
+| Public, staff, Worker, and future API boundaries | `docs/phase-1/API_BOUNDARIES_V1.md` |
+| Outbox/event/future integration contracts | `docs/phase-1/INTEGRATION_ARCHITECTURE_V1.md` |
+| Data handling and privacy controls | `docs/phase-1/DATA_CLASSIFICATION_V1.md` |
+| Complete SRS family coverage and planned tests | `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md` |
+
+Phase 1A status is **design documented, not implemented**. No new blocker before Phase 2 was introduced; production decisions remain open exactly as recorded in `docs/OPEN_QUESTIONS.md`.

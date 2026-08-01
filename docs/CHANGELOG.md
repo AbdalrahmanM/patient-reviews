@@ -2,6 +2,22 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Phase 1A system design foundations
+
+### Added
+
+- `docs/phase-1/` with system context/container/trust diagrams, domain model, bounded logical ERDs, module contracts, logical API contracts, integration/outbox design, data classification, design traceability, open design questions, and Phase 1 acceptance checks.
+
+### Changed
+
+- Marked Phase 1 in progress without declaring it complete.
+- Linked the primary traceability and architecture audit to the Phase 1A design baseline.
+- Preserved all approved Phase 0 decisions, production/pilot gates, and Version 1 exclusions.
+
+### Repository state
+
+- Added documentation only: no application code, package/dependency manifests, Prisma schema/migrations, containers, Azure/CI/CD artifacts, dependency installation, commit, or push.
+
 ## 2026-08-01 - Phase 0 approval and SRS Version 1
 
 ### Added

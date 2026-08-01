@@ -4,9 +4,9 @@
 
 - Project: Medar Patient Experience Platform
 - Date: August 1, 2026
-- Current phase: Phase 0 - Requirements Baseline
-- Phase status: **PHASE 0 APPROVED — READY FOR SYSTEM DESIGN**
-- Next phase: Phase 1 - System Design (not started)
+- Current phase: Phase 1 - System Design
+- Phase status: **PHASE 1 IN PROGRESS - SYSTEM DESIGN FOUNDATIONS**
+- Current workstream: Phase 1A - architecture, domain model, logical database, module/API boundaries, integrations, classification, and traceability
 - Repository: Git initialized; documentation-only baseline
 - Application code: None
 - Dependencies installed: None
@@ -22,19 +22,16 @@
 - Reconciled QR assignment history (DEC-010) from QR entropy/collision and abuse parameters (DEC-025).
 - Preserved every Version 1 exclusion.
 
-## Phase 1 gate
+## Phase 1 progress
 
-Phase 0 is approved and system design may begin. This status does not start or complete Phase 1. Source-defined Phase 1 outputs remain:
+Phase 0 remains approved. Phase 1A system-design foundations are now documented in `docs/phase-1/`, including architecture diagrams, the logical database ERD, and API/module boundaries. Phase 1 is not complete. The remaining source-defined Phase 1B/1C work includes:
 
-- architecture diagram;
-- database ERD;
-- API and module boundaries;
 - QR flow;
 - survey-versioning design;
 - threat model; and
 - interface wireframes.
 
-No Phase 2 setup or application scaffolding is authorized by this status.
+The Phase 1A baseline adds context/container/trust diagrams, aggregate and logical relational design, modular-monolith ownership, logical API contracts, outbox/event contracts, data classification, complete SRS design traceability, and a Phase 1 acceptance gate. No approved Phase 0 decision was reopened and no new blocker before Phase 2 was introduced. No Phase 2 setup or application scaffolding is authorized by this status.
 
 ## Open production and pilot gates
 
