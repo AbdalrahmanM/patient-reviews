@@ -2,46 +2,33 @@
 
 ## Status and constraint
 
-The primary source requires hospital-policy-driven retention but does not approve any duration. This document therefore records source invariants and canonical decision placeholders only. No retention duration in this file is implied or recommended. Final category schedules are `[DECISION REQUIRED: DEC-021]`; the governing privacy framework is `[DECISION REQUIRED: DEC-022]`.
+The logical privacy and consent records are approved under DEC-013 and DEC-022. No retention duration, disposition schedule, legal-hold procedure, or backup-purge period is approved. All such values remain `[DECISION REQUIRED: DEC-021]`.
 
-## Source invariants
+## Approved invariants
 
-- Every response remains linked to the exact survey version answered so historical reports are not rewritten by later question changes.
-- Published survey versions with historical responses are not edited in place.
-- Previous case edits are not deleted during normal case management; each action creates a `CaseActivity` entry.
-- Phone numbers are encrypted, masked in list views, permission-restricted for decryption, and audited when decrypted.
-- Azure database backup and retention settings must follow hospital policy rather than service defaults.
-- Changing retention settings requires re-authentication or step-up MFA.
-- Patient details are not included in email reports.
-- Abuse indicators are logged without aggressive device fingerprinting.
+- Published survey versions are immutable and historical responses remain linked to the exact version answered.
+- Each response preserves its resolved submission-time organization and QR context.
+- Referential permanence does not authorize indefinite retention of identifiable data.
+- `CaseActivity` and `AuditEvent` are append-only through normal application APIs, subject to the future approved privacy/retention workflow.
+- Phone numbers are E.164-normalized before authenticated application encryption, masked by default, restricted for plaintext access, and audited on decryption.
+- Contact withdrawal disables future contact use and creates an immutable event.
+- The encrypted phone enters the future approved deletion/anonymization workflow; non-phone case history may remain only where legally permitted and operationally required.
+- Email reports contain no patient details.
+- Production backup and service retention settings follow approved hospital policy, not vendor defaults.
 
-“Permanently linked” is treated here as a referential-integrity requirement, not approval for indefinite storage of identifiable data. The owner must reconcile historical accuracy with applicable deletion or anonymization duties.
+## Logical workflow states required
 
-## Retention schedule requiring approval
+The design supports retention state, access/correction requests, withdrawal, deletion/destruction/anonymization workflow states, and legal-hold compatibility. `PRIVACY_LOGICAL_BASELINE.md` governs these logical requirements. Only synthetic data may be used until the hospital's authorized privacy/legal owner validates the policy set and patient-facing wording.
 
-| Data category | Source constraint | Approved period/action |
-| --- | --- | --- |
-| Survey templates and published versions | Preserve exact historical version | [DECISION REQUIRED: DEC-021] |
-| Responses and answers | Preserve version linkage | [DECISION REQUIRED: DEC-021] |
-| Free-text patient comments | Free text is an initial question type | [DECISION REQUIRED: DEC-021] |
-| Contact-request phone numbers | Encrypted, masked, restricted, audited | [DECISION REQUIRED: DEC-013, DEC-021] |
-| Follow-up cases | Preserve service-recovery record | [DECISION REQUIRED: DEC-021] |
-| Case activity history | Append-only during normal operation | [DECISION REQUIRED: DEC-021] |
-| Audit logs | Security-relevant actions | [DECISION REQUIRED: DEC-021, DEC-024] |
-| Technical logs and telemetry | Must not contain sensitive patient data | [DECISION REQUIRED: DEC-021] |
-| Unauthorized-access and abuse indicators | Needed for security monitoring | [DECISION REQUIRED: DEC-021, DEC-025] |
-| In-app notifications | Contains scoped operational information | [DECISION REQUIRED: DEC-021] |
-| Email delivery metadata | Email excludes patient details | [DECISION REQUIRED: DEC-021] |
-| Generated exports | Sensitive and permission-scoped | [DECISION REQUIRED: DEC-020, DEC-021] |
-| Report snapshots | Phase 9 requirement | [DECISION REQUIRED: DEC-021, DEC-030] |
-| Database backups | Hospital-policy controlled | [DECISION REQUIRED: DEC-021, DEC-028] |
-| Blob Storage files | Images/reports target | [DECISION REQUIRED: DEC-021] |
-| Integration-outbox events | Future connector input | [DECISION REQUIRED: DEC-021] |
+## Schedule requiring production approval
 
-## Policy decisions required
+DEC-021 must approve category, start event, period, archival/disposition action, legal-hold rule, backup treatment, failure handling, purge evidence, and accountable owner for:
 
-- `[DECISION REQUIRED: DEC-022]` Identify applicable hospital, legal, regulatory, accreditation, and contractual requirements.
-- `[DECISION REQUIRED: DEC-021]` Approve retention start events, durations, archival rules, disposition, legal holds, backup treatment, purge operation, and evidence for every category.
-- `[DECISION REQUIRED: DEC-013]` Define patient notice, contact-consent withdrawal, phone-data correction/deletion handling, and identity verification.
-- `[DECISION REQUIRED: DEC-020, DEC-030]` Define export/report artifact expiry, revocation, regeneration, secure disposal, and evidence.
-- `[DECISION REQUIRED: DEC-017, DEC-024]` Define retention-policy change authority, step-up, approval, and audit workflow.
+- survey templates/versions, responses, answers, reason codes, and free text;
+- contact consent/withdrawal evidence and encrypted phone data;
+- follow-up cases and case activity;
+- audit events, technical logs, abuse indicators, and outbox records;
+- notifications, delivery metadata, exports, report snapshots, and Blob artifacts; and
+- database backups and recovery copies.
+
+Related production decisions: DEC-020 for exports, DEC-023 for cryptographic operations, DEC-025 for abuse records, DEC-028 for backup/recovery, and DEC-030 for report artifacts.

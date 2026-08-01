@@ -2,12 +2,38 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Phase 0 approval and SRS Version 1
+
+### Added
+
+- `docs/phase-0/AUTHORIZATION_MODEL_V1.md`.
+- `docs/phase-0/CASE_LIFECYCLE_V1.md`.
+- `docs/phase-0/METRIC_DICTIONARY_V1.md`.
+- `docs/phase-0/PRIVACY_LOGICAL_BASELINE.md`.
+- `docs/phase-0/AUDIT_EVENT_CONTRACT_V1.md`.
+
+### Changed
+
+- Recorded the final 15 project-owner coding-blocker approvals as DL-044 through DL-058.
+- Finalized and renamed the former SRS Version 1 draft to `docs/phase-0/SRS_V1.md`.
+- Approved the Version 1 RBAC/scope/assignment, survey/QR, case, contact/privacy, metric, identity, and audit logical contracts.
+- Reconciled QR assignment/history under DEC-010 with entropy/collision and abuse parameters under production decision DEC-025.
+- Updated Phase 0 governance, traceability, acceptance, status, and architecture-audit documents.
+- Marked Phase 0 approved and ready for system design without starting Phase 1.
+
+### Open gates and repository state
+
+- Kept DEC-017 through DEC-021, DEC-023, DEC-025 through DEC-032 open for production/pilot approval.
+- Preserved all Version 1 exclusions and the synthetic-data-only privacy restriction.
+- Added no application code, dependencies, manifests, packages, migrations, containers, Azure resources, or CI/CD resources.
+- Made no Git commit.
+
 ## 2026-08-01 - Owner decision consolidation and SRS draft
 
 ### Added
 
 - `docs/phase-0/OWNER_DECISION_PACKET.md` with 33 canonical decisions, impacts, recommendations, gates, exact answer formats, and legacy-question mapping.
-- `docs/phase-0/SRS_V1_DRAFT.md` with formal functional, security, privacy, audit, internationalization, accessibility, performance, integration, and exclusion requirements.
+- The initial SRS Version 1 draft (now finalized as `docs/phase-0/SRS_V1.md`) with formal functional, security, privacy, audit, internationalization, accessibility, performance, integration, and exclusion requirements.
 
 ### Changed
 

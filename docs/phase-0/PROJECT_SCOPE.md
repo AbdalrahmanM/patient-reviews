@@ -2,7 +2,7 @@
 
 ## Status and authority
 
-This is a Phase 0 draft derived from the primary architecture source and project-owner decisions approved on 2026-08-01. It does not add hospital policy or expand Version 1 scope. Canonical unresolved decisions are maintained in `OWNER_DECISION_PACKET.md`.
+This is the approved Phase 0 scope baseline derived from the primary architecture source and project-owner decisions approved on 2026-08-01. It does not add hospital policy or expand Version 1 scope. Production and pilot gates are maintained in `OWNER_DECISION_PACKET.md`.
 
 ## Product purpose
 
@@ -41,9 +41,9 @@ The staff dashboard is one application whose menus and returned data change acco
 - Survey templates categorized as doctors, nursing, department, or service.
 - Turkish, Arabic, and English content from the beginning.
 - Explicit patient language selection; automatic browser-language detection is deferred.
-- Rating and free-text question types.
+- Rating, free-text, and versioned single-choice question types.
 - Question order, required status, the fixed Version 1 low-rating threshold (any rating <=3), configurable reason-length limits, translations, and thank-you message.
-- Draft-to-published survey versioning with immutable published history.
+- One editable draft and one active immutable published version per template, with rollback through a newly published version and prospective withdrawal.
 - Opaque public QR codes that resolve to a survey template and physical location.
 - Multiple QR sources for a reusable survey template.
 - QR deactivation and changing the linked survey.
@@ -54,7 +54,7 @@ The staff dashboard is one application whose menus and returned data change acco
 - Optional contact request.
 - Duplicate-submission and abuse controls.
 - Response and answer storage linked to the exact survey version.
-- Low-rating detection and automatic follow-up-case creation when any rating is <=3.
+- Low-rating detection and exactly one automatic follow-up case per qualifying response when any rating is <=3, prioritized by the lowest rating.
 - Priority assignment, assignment, notes, statuses, timestamps, and append-only case activity.
 - Application-level phone-number encryption, masking, controlled decryption, and audit logging.
 - A normal patient survey target of approximately one minute.
@@ -106,11 +106,6 @@ The database and API design may account for future possibilities, but must not i
 - The database is not directly coupled to future hospital systems; future integrations consume explicit outbox events.
 - Hospital retention, privacy, legal, Azure-region, Entra, RPO, and RTO policies are not defined by the source.
 
-## Baseline decisions still required
+## Gate status
 
-- `[DECISION REQUIRED: DEC-001]` Approve `SRS_V1_DRAFT.md` and document precedence.
-- `[DECISION REQUIRED: DEC-003, DEC-004, DEC-005]` Approve granular permissions, data scopes, and multi-role/deny behavior.
-- `[DECISION REQUIRED: DEC-007, DEC-008, DEC-009, DEC-010, DEC-011]` Approve remaining rating, survey, QR, and follow-up-case lifecycle semantics.
-- `[DECISION REQUIRED: DEC-013, DEC-014, DEC-015, DEC-016, DEC-022, DEC-024]` Approve the remaining contact/privacy, reporting, identity, and audit choices that materially affect logical design.
-
-Production and pilot decisions are listed separately in `OWNER_DECISION_PACKET.md`; Azure region, final RPO/RTO, production email ownership, and final retention durations are not coding blockers by themselves.
+All logical-design coding blockers are approved. The SRS is finalized as `SRS_V1.md`. Production and pilot decisions remain listed in `OWNER_DECISION_PACKET.md`; Azure region, final RPO/RTO, production identity/session configuration, email ownership, retention durations, cryptographic operations, operational ownership, content approval, and pilot criteria are not approved by this baseline.

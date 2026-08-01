@@ -1,108 +1,76 @@
-# Survey Rules
+# Survey Rules - Version 1
 
 ## Status and authority
 
-This Phase 0 draft contains source rules and project-owner decisions approved on 2026-08-01. Canonical unresolved semantics reference `OWNER_DECISION_PACKET.md`.
+Approved Phase 0 logical baseline. Production content approval and public-abuse parameters remain open under DEC-025 and DEC-031.
 
-## Survey definition
+## Survey definition and ownership
 
-For each survey, the `SUPER_ADMIN` defines:
+Only `SUPER_ADMIN` may create surveys, edit drafts/translations, publish or withdraw versions, and manage QR sources in Version 1. Each template defines its name, category, supported languages, ordered questions, required flags, validation rules, translated messages, and thank-you content.
 
-- Survey name.
-- Category: doctors, nursing, department, or service.
-- Supported languages.
-- Questions and their order.
-- Answer type.
-- Whether each question is required.
-- The Version 1 low-rating threshold of 3.
-- Minimum comment length.
-- Thank-you message.
+Version 1 question types are:
 
-Initial question types are star/numeric rating and free-text comment. Question editing by Department Managers is deferred until after Version 1.
+- star/numeric rating;
+- free text; and
+- versioned single choice.
 
-## Languages and content
+Turkish, Arabic, and English are supported from the beginning; Arabic supports RTL. Patient-facing content and validation messages are managed translated content. Automatic browser-language detection and Department Manager question editing remain excluded.
 
-- Turkish, Arabic, and English are supported from the beginning, and their validation messages are stored as translatable content rather than hard-coded in one language.
-- The patient selects a language after opening the QR source.
-- Automatic browser-language detection is deferred until after Version 1.
-- Questions, translations, and thank-you content are managed through the survey definition.
+## Publication lifecycle
 
-- `[DECISION REQUIRED: DEC-031]` Approve the authoring source, content approvers, fallback, publication completeness, rating labels, and RTL quality gate.
+- One editable draft and one active published version may exist per survey template.
+- Publication activates a version immediately and prospectively.
+- Published versions are immutable.
+- Editing published content creates a new draft.
+- Rollback publishes a new version based on a previous version; an old version is never made mutable.
+- Withdrawal disables future use of the active version and does not alter prior responses.
+- Publication records `published_by_user_id`, `published_at_utc`, `source_version_id` when applicable, `version_number`, `content_hash`, an optional publication note, an audit event, and correlation ID.
+- Every response remains linked to the exact version answered.
 
-## Version lifecycle
+Final translation approvers, fallback/completeness policy, and Arabic RTL/accessibility/print production gate remain `[DECISION REQUIRED: DEC-031]`.
 
-1. A survey is created and edited as a draft.
-2. When approved changes are published, a new immutable survey version becomes active prospectively.
-3. Editing a published question creates a new draft rather than changing the published version that has responses.
-4. Every response remains linked to the exact version the patient answered.
+## Low-rating rules
 
-- Only `SUPER_ADMIN` manages translations and publication in Version 1.
-- `[DECISION REQUIRED: DEC-009]` Define approval evidence, activation time, concurrent drafts, rollback, withdrawal, archival, and reactivation behavior.
+Any rating at or below 3:
 
-## QR-source rules
+1. displays and requires a free-text reason;
+2. displays a separate structured dissatisfaction-reason single-choice question;
+3. creates one follow-up case for the accepted response; and
+4. contributes the case to the applicable dashboard and daily reporting.
 
-- A survey template is distinct from a QR source.
-- Each QR source uses an opaque public code that does not expose department, floor, or other internal information.
-- The backend resolves the code to the survey template and physical location.
-- One survey template can be reused across multiple locations through different QR sources.
-- A QR source can be deactivated or have its linked survey changed.
-- Separate physical QR sources are required wherever location-level analysis is required.
-- Doctor surveys follow the same template-plus-location-source pattern.
+The free-text reason must pass both configurable defaults:
 
-- `[DECISION REQUIRED: DEC-010]` Define opaque-code entropy, rotation/collision handling, invalid/deactivated responses, effective-dated assignment history, approval/audit, and physical-label control.
-- `[DECISION REQUIRED: DEC-004]` Define the department/unit/floor/location hierarchy.
+- minimum 4 words;
+- minimum 20 normalized characters; and
+- maximum 1000 characters.
 
-## Low-rating comment rule
+Validation uses Unicode-aware, locale-aware word segmentation, NFC normalization, surrounding-whitespace trimming, and repeated-internal-whitespace collapse for counting. The safely submitted original text is preserved. Client and backend validation produce the same logical result, and the backend is authoritative.
 
-When any rating is 3 or below, a reason field is shown and becomes mandatory.
+The structured reason is additional to the free-text explanation and never replaces it. Choices are `SUPER_ADMIN`-managed, translated, versioned content and include `Other`. Selected reason codes are stored with the response and its case. No AI analysis is used and staff do not silently alter the patient's comment.
 
-The source suggests initial reason constraints:
+## Case trigger and priority
 
-- At least four words.
-- At least 20 characters after trimming extra whitespace.
-- At most 1000 characters.
+One qualifying response creates one case. Priority uses the lowest rating in that response: 3 = `MEDIUM`, 2 = `HIGH`, 1 = `CRITICAL`. The case stores references to all triggering rating answers and avoids unnecessary duplication of contact information and comments. Lifecycle rules are in `CASE_LIFECYCLE_V1.md`.
 
-Both the mobile interface and backend enforce validation. The API rejects invalid manual or JavaScript-bypassing submissions.
+## QR-source lifecycle
 
-- The client and backend reject a missing reason or a reason shorter than the configured minimum.
-- `[DECISION REQUIRED: DEC-008]` Approve the minimum unit/default, maximum, and multilingual normalization rule.
+- A survey template and QR source are separate concepts.
+- Public codes are opaque and reveal no internal or patient information.
+- Multiple location-specific QR sources may reuse one template.
+- Assignments are effective-dated and resolved server-side.
+- Every response captures resolved department, unit, floor, location, and QR-source context; later relinking does not rewrite history.
+- Only `SUPER_ADMIN` may create, relink, deactivate, or rotate a QR source.
+- Relinking affects future submissions only.
+- Rotate a code for loss/compromise, unauthorized copying or suspicious misuse, a move to a materially different department/unit/floor/location, or another unsafe-code determination. Minor display-name corrections do not require rotation.
+- Invalid, expired, rotated, or deactivated codes display a generic localized unavailable message without revealing internal identifiers or department existence.
+- Every QR lifecycle action is audited.
 
-## Negative-case rule
-
-The approved rule states that any rating of 3 or below:
-
-1. Saves the response.
-2. Creates a `FollowUpCase`.
-3. Calculates priority automatically.
-4. Shows a badge in the relevant manager's dashboard.
-5. Includes the case in the daily report.
-
-Priority by lowest rating:
-
-| Lowest rating | Priority |
-| --- | --- |
-| 3 | Medium |
-| 2 | High |
-| 1 | Critical |
-
-- `[DECISION REQUIRED: DEC-007]` Define case cardinality and the rating used for priority when a response has multiple low-rating answers.
-- Version 1 rating behavior outside the approved 1-5 scale requires a later approved scope decision.
-
-## Submission and abuse controls
-
-- Use an idempotency key/token for each submission attempt.
-- Rate-limit by IP and QR source; do not rely on IP alone.
-- Use an anonymous session cookie.
-- Require a reasonable minimum completion time.
-- Detect repeated identical submissions.
-- Show CAPTCHA only for suspicious behavior.
-- Log abuse indicators without aggressive device fingerprinting.
-- A one-time visit token is a future enhancement.
-
-- `[DECISION REQUIRED: DEC-025]` Define idempotency lifetime, duplicate window, minimum time, rate limits, suspicion rules, CAPTCHA provider, cookie lifetime, and abuse-log retention.
+QR entropy and collision handling are not DEC-010. They remain a production decision under `[DECISION REQUIRED: DEC-025]`, together with rate limits, idempotency/duplicate windows, minimum completion time, anonymous-cookie duration, CAPTCHA/privacy rules, false-positive handling, and abuse-log retention.
 
 ## Contact request
 
-The patient may optionally request contact. A follow-up case can store whether contact was requested and an encrypted phone number.
+Contact is optional and unchecked by default. Phone collection occurs only after explicit request and only for follow-up about the submitted feedback and related case. Evidence, E.164 normalization, encryption, masked display, controlled decryption, withdrawal, and future disposition follow `PRIVACY_LOGICAL_BASELINE.md`.
 
-- `[DECISION REQUIRED: DEC-013]` Approve multilingual contact-consent evidence, phone validation, purpose, authorized users, workflow, withdrawal, and deletion states.
+## Submission protection
+
+The approved control families are idempotency, IP and QR-source rate limits, an anonymous session cookie, minimum completion time, repeated-identical-submission detection, risk-triggered CAPTCHA, and privacy-preserving abuse logging. Exact production values/providers remain DEC-025. A one-time visit token remains post-Version 1.

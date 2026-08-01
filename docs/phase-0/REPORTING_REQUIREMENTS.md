@@ -1,74 +1,64 @@
-# Reporting Requirements
+# Reporting Requirements - Version 1
 
 ## Status and authority
 
-This Phase 0 draft preserves source requirements and project-owner decisions approved on 2026-08-01. Canonical unresolved items reference `OWNER_DECISION_PACKET.md`.
+Approved logical reporting baseline. Metric formulas are governed by `METRIC_DICTIONARY_V1.md`. Delivery, export, artifact, translation, and pilot parameters remain production/pilot gates.
 
-## Daily report content
+## Daily content
 
-- Number of responses.
-- Average rating.
-- Star distribution.
-- Number of follow-up cases created from low-rating responses.
-- Open versus closed cases.
-- Location or floor.
-- Question with the lowest average rating.
+- Response count.
+- Overall satisfaction score (daily average rating).
+- Star distribution with explicit survey/question-version grouping.
+- Number of follow-up cases created from qualifying responses.
+- Open, resolved, and closed case counts as applicable.
+- Location/floor analysis.
+- Exact question version with the lowest `question_average`.
 
-## Monthly report content
+## Monthly content
 
-- Trend over the month.
-- Department comparison.
-- Location/floor comparison.
-- Percentage of 4–5 ratings.
-- Percentage of 1–3 ratings.
-- Average case resolution time.
-- Number of cases by priority.
-- Most common reasons for dissatisfaction.
-- Each department's performance compared with the previous month.
+- Monthly trend using governed named metrics.
+- Department and location/floor comparison.
+- `top_box_rate` and `low_rating_rate`.
+- `average_resolution_time`.
+- Cases by priority.
+- Common patient-selected structured dissatisfaction reasons.
+- Previous-month comparison using the same metric and authorization/scope rules.
 
 ## Senior-management indicators
 
-- Overall Satisfaction Score.
-- Top-box rate: percentage of ratings that are 4 or 5.
-- Low-rating rate.
-- Open cases.
-- Closure rate.
-- Average resolution time.
-- Department comparison.
-- Weekly and monthly trend.
-- Heatmap by department and floor.
+- `overall_satisfaction_score`.
+- `top_box_rate`.
+- `low_rating_rate`.
+- `open_cases`, `resolved_cases`, and `closed_cases` where applicable.
+- `closure_rate`.
+- `average_resolution_time`.
+- Department comparison, weekly/monthly trends, and department/floor heatmaps using the same named metrics.
 
-## Delivery behavior
+## Metric governance
 
-- A scheduled Worker runs at the end of each day according to the hospital's local time zone.
-- A report is generated for each applicable manager.
-- Delivery includes an in-app notification, a brief summary email, and a direct dashboard link.
-- Patient phone numbers and other patient details are never included in email.
-- Daily and monthly scheduled jobs are separate.
-- Phase 9 includes report snapshots and retry handling for failed deliveries.
-- Quality/Patient Experience receives the authorized daily report.
-- The system does not send an immediate email for each individual response.
+- Store timestamps in UTC and report in `Europe/Istanbul`.
+- Daily/monthly periods use local calendar boundaries.
+- Apply authorization and scope filters before aggregation.
+- Use full calculation precision and round displayed values to two decimals.
+- Do not mix question versions without explicit grouping.
+- Do not apply unstated department weighting.
+- True participation/response rate remains excluded until HIS integration provides an authoritative eligible-visit denominator.
+- Common reasons use versioned patient-selected reason codes; no AI analysis or staff rewriting is allowed.
 
-## Access and export
+## Delivery and access
 
-- General Manager can view, export, and print daily and monthly reports.
-- Department Manager can print and export evaluations within the assigned department scope.
-- `SUPER_ADMIN` can export all reports.
-- Department Manager Phase 7 includes Excel and PDF export.
-- Senior Management Phase 8 includes management-level export.
-- Large-volume export requires re-authentication or step-up MFA.
+- A separate Worker runs daily and monthly jobs.
+- Delivery uses an in-app notification, summary email without patient details, and secure dashboard link.
+- The platform does not send an immediate email for every response.
+- All report, response, and case exports apply backend permission/scope filters and generate audit events.
+- Large exports require step-up authentication.
 
-## Known analytical limitation
+Open production/pilot gates:
 
-Before HIS integration, the platform can calculate received-survey counts, rating averages, and result distributions. It cannot accurately calculate true patient participation/response rate because the eligible-visit denominator is unavailable. True response-rate calculation is outside Version 1.
-
-## Reporting decisions required
-
-- `[DECISION REQUIRED: DEC-014]` Approve the metric dictionary, including average grain and case-state/duration definitions.
-- `[DECISION REQUIRED: DEC-015]` Approve the non-AI method for common dissatisfaction reasons.
-- `[DECISION REQUIRED: DEC-018]` Approve cutoffs, time zone, recipients/scopes, email service, and sender.
-- `[DECISION REQUIRED: DEC-019]` Approve delivery retry/backoff, missed-run recovery, failure escalation, and bounce handling.
-- `[DECISION REQUIRED: DEC-020]` Approve export thresholds, async generation, expiry, download controls, watermarking, and CSV-injection protection.
-- `[DECISION REQUIRED: DEC-030]` Approve report-snapshot immutability, regeneration, format, storage, expiry, and retention.
-- `[DECISION REQUIRED: DEC-031]` Approve multilingual/RTL print and report quality gates.
-- `[DECISION REQUIRED: DEC-032]` Approve pilot report-accuracy and delivery-timeliness thresholds.
+- `[DECISION REQUIRED: DEC-018]` recipients, cutoff/schedule, email service, and sender;
+- `[DECISION REQUIRED: DEC-019]` retry/backoff, recovery, escalation, and bounce handling;
+- `[DECISION REQUIRED: DEC-020]` export thresholds, generation, expiry, watermark, and download controls;
+- `[DECISION REQUIRED: DEC-021]` artifact retention and disposition;
+- `[DECISION REQUIRED: DEC-030]` report-snapshot and generated-artifact lifecycle;
+- `[DECISION REQUIRED: DEC-031]` multilingual/RTL print and report quality gates; and
+- `[DECISION REQUIRED: DEC-032]` pilot accuracy and delivery-timeliness criteria.

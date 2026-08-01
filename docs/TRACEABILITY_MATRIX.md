@@ -19,33 +19,33 @@ Status values:
 | R-005 | Separate Worker for scheduled reports/notifications | §1, §9 | Worker/jobs | Unit, integration, job E2E | 2, 9 | Baseline documented |
 | R-006 | Azure target services and private database networking | §2.4, §13, §17 Phase 11 | Cloud platform | Security, deployment, restore | 10–11 | Decision required |
 | R-007 | Single dashboard changes menus/data by permission | §3 | Staff web + access policy | E2E, authorization | 3, 7–8 | Baseline documented |
-| R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | Access policy/admin | Unit, integration, E2E | 3–4 | Decision required: DEC-003 only |
-| R-009 | General Manager read-only global reporting | §3 | Access policy/reporting | Authorization integration, E2E | 3, 8 | Decision required |
-| R-010 | CMO doctor-related scoped access | §3 | Access policy/cases | Authorization integration, E2E | 3, 8 | Decision required |
-| R-011 | Department Manager assigned-scope access | §3–4 | Access policy/cases | Negative authorization, E2E | 3, 7 | Decision required |
-| R-012 | Quality/Patient Experience scoped follow-up; no doctor details | §3 | Access policy/cases | Negative authorization, E2E | 3, 7–9 | Decision required |
-| R-013 | Backend RBAC plus row/data-scope authorization | §4 | Access policy | Unit, integration, security | 3 | Decision required |
+| R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | Access policy/admin | Unit, integration, E2E | 3–4 | Baseline documented: DEC-003 |
+| R-009 | General Manager read-only global reporting | §3 | Access policy/reporting | Authorization integration, E2E | 3, 8 | Baseline documented: DEC-003 |
+| R-010 | CMO doctor-related scoped access | §3 | Access policy/cases | Authorization integration, E2E | 3, 8 | Baseline documented: DEC-003/004 |
+| R-011 | Department Manager assigned-scope access | §3–4 | Access policy/cases | Negative authorization, E2E | 3, 7 | Baseline documented: DEC-003/004/005 |
+| R-012 | Quality/Patient Experience scoped follow-up; no doctor details | §3 | Access policy/cases | Negative authorization, E2E | 3, 7–9 | Baseline documented: DEC-003/004 |
+| R-013 | Backend RBAC plus row/data-scope authorization | §4 | Access policy | Unit, integration, security | 3 | Baseline documented: DEC-003/004/005 |
 | R-014 | Unauthorized access attempts are rejected and logged | §4, §14 | Access policy/audit | Integration, security | 3, 10 | Baseline documented |
 | R-015 | Opaque QR code resolves template and location | §5 | QR sources/public survey | Unit, integration, E2E, security | 4–5 | Baseline documented |
 | R-016 | Reusable template with multiple location QR sources | §5 | QR sources/surveys | Integration, E2E | 4–5 | Baseline documented |
-| R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Decision required |
+| R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Baseline documented; production content gate DEC-031 |
 | R-018 | Rating and free-text initial question types | §6 | Surveys/responses | Unit, E2E | 4–6 | Baseline documented |
 | R-019 | Immutable published versions and exact response linkage | §6 | Surveys/responses | Unit, database integration, E2E | 4–6 | Baseline documented |
-| R-020 | Any rating <=3 makes a reason mandatory with client/backend validation | §7; owner items 5-6 | Survey validation | Unit, API integration, E2E | 5 | Decision required: DEC-008 only |
-| R-021 | Any rating <=3 creates a case and maps 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Decision required: DEC-007 only |
-| R-022 | Case fields, timestamps, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Decision required |
+| R-020 | Any rating <=3 makes a reason mandatory with client/backend validation | §7; owner items 5-6 | Survey validation | Unit, API integration, E2E | 5 | Baseline documented: DEC-008 |
+| R-021 | Any rating <=3 creates one case and maps lowest 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Baseline documented: DEC-007 |
+| R-022 | Case fields, approved state machine, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Baseline documented: DEC-011 |
 | R-023 | Immediate in-app indicator and scheduled digest, no patient data in email | §9 | Notifications/worker | Unit, integration, E2E, privacy | 7, 9 | Decision required |
-| R-024 | Daily report measures | §10 | Reporting | Unit, aggregate integration, E2E | 9 | Decision required |
-| R-025 | Monthly report measures and prior-month comparison | §10 | Reporting | Unit, aggregate integration, E2E | 8–9 | Decision required |
-| R-026 | Senior-management KPIs, trends, heatmap | §10 | Reporting/staff web | Unit, integration, E2E | 8 | Decision required |
+| R-024 | Daily report measures | §10 | Reporting | Unit, aggregate integration, E2E | 9 | Metric baseline documented: DEC-014; delivery gates open |
+| R-025 | Monthly report measures and prior-month comparison | §10 | Reporting | Unit, aggregate integration, E2E | 8–9 | Metric baseline documented: DEC-014/015; delivery gates open |
+| R-026 | Senior-management KPIs, trends, heatmap | §10 | Reporting/staff web | Unit, integration, E2E | 8 | Metric baseline documented: DEC-014 |
 | R-027 | Do not calculate true response rate before denominator integration | §10, §18 | Reporting | Unit, UI E2E | Version 1 | Baseline documented |
-| R-028 | Production staff auth through Entra ID and secure session | §11 | Identity/session | Integration, E2E, security | 3 | Decision required |
+| R-028 | Production staff auth through Entra ID and secure session | §11 | Identity/session | Integration, E2E, security | 3 | Logical baseline DEC-016; production gate DEC-017 |
 | R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Decision required |
-| R-030 | Application-level phone encryption, Key Vault, mask, audit decryption | §12 | Sensitive data/key adapter/audit | Unit, integration, security | 6, 10 | Decision required |
+| R-030 | Application-level phone encryption, Key Vault, mask, audit decryption | §12 | Sensitive data/key adapter/audit | Unit, integration, security | 6, 10 | Logical baseline DEC-013; production key gate DEC-023 |
 | R-031 | HTTPS, HSTS, Front Door/WAF, private DB, restricted API/CORS | §13 | Cloud/perimeter/API | Security, deployment | 10–11 | Decision required |
 | R-032 | CSP, CSRF, secure cookies, validation, safe errors, request limits | §13 | Web/API security | Unit, integration, E2E, security | 5, 10 | Decision required |
 | R-033 | Multi-signal survey-abuse and duplicate protection | §13 | Public survey/abuse | Unit, integration, security/load | 5 | Decision required |
-| R-034 | Separate audit and technical logging with Azure telemetry | §14 | Audit/observability | Integration, security, operational | 3, 9–11 | Decision required |
+| R-034 | Separate audit and technical logging with Azure telemetry | §14 | Audit/observability | Integration, security, operational | 3, 9–11 | Logical audit baseline DEC-024; production gates open |
 | R-035 | Integration outbox for future connectors | §15 | Integration outbox | Transaction integration, contract | 6/future | Baseline documented |
 | R-036 | pnpm monorepo separates web, API, and Worker | §16 | Repository/build | Build/conformance | 2 | Baseline documented |
 | R-037 | Phase 0–12 implementation sequence | §17 | Governance/delivery | Gate review | 0–12 | Baseline documented |
@@ -57,9 +57,13 @@ Status values:
 | R-043 | No-sign-in QR patient workflow with optional contact request | Owner item 2; §17 Phase 5 | Public survey | E2E, privacy, accessibility | 5 | Baseline documented |
 | R-044 | Turkish, Arabic, and English from launch; Arabic RTL; browser detection deferred | Owner items 3-4; §§2.1, 6-7 | Content/i18n | Unit, E2E, accessibility, visual | 4-5 | Decision required: DEC-031 production gate |
 | R-045 | Normal patient survey completes in approximately one minute | Owner item 1 | Public survey | Performance/usability/pilot | 5, 12 | Baseline documented |
-| R-046 | Daily/monthly reports plus printing, Excel, and PDF export | Owner item 24; §§10, 17 | Reporting/exports | Unit, integration, E2E | 7-9 | Decision required: DEC-014, DEC-020, DEC-030 |
+| R-046 | Daily/monthly reports plus printing, Excel, and PDF export | Owner item 24; §§10, 17 | Reporting/exports | Unit, integration, E2E | 7-9 | Metrics approved DEC-014; production export/artifact gates DEC-020/030 |
+| R-047 | Patient-facing versioned structured dissatisfaction reason plus mandatory free text; no AI | DEC-015 | Surveys/responses/reporting | Unit, integration, E2E | 4-9 | Baseline documented |
+| R-048 | Explicit versioned contact consent, E.164 encrypted phone, withdrawal workflow | DEC-013/022 | Responses/cases/privacy | Unit, integration, security, E2E | 5-10 | Logical baseline; production retention/legal validation open |
+| R-049 | Transactional append/outbox audit envelope and prohibited payloads | DEC-024 | Audit/outbox | Transaction integration, security | 3-10 | Logical baseline; production audit operations open |
+| R-050 | Effective-dated QR history and immutable submission context; entropy under DEC-025 | DEC-004/010/025 | QR/organization/responses | Unit, integration, E2E, security | 4-5 | Logical baseline; production entropy open |
 
-## SRS Version 1 draft cross-reference
+## SRS Version 1 cross-reference
 
 | Traceability range | SRS requirement families |
 | --- | --- |
@@ -73,6 +77,7 @@ Status values:
 | R-035, R-039 | `FR-INT-*`, `FR-EXCL-001` |
 | R-038, R-043-R-045 | `FR-PATIENT-*`, `NFR-I18N-*`, `NFR-ACCESS-*`, `NFR-PERF-*` |
 | R-040-R-041 | `FR-EXCL-*` |
+| R-047 through R-050 | `FR-SURVEY-003`, `FR-LOW-009`, `FR-REPORT-006`, `FR-PATIENT-008`, `SEC-DATA-*`, `SEC-AUDIT-*`, `FR-ORG-*`, `FR-QR-*`, `FR-RESP-003` |
 
 ## Maintenance rule
 

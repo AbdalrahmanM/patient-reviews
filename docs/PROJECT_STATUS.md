@@ -4,51 +4,44 @@
 
 - Project: Medar Patient Experience Platform
 - Date: August 1, 2026
-- Current phase: Phase 0 — Requirements Baseline
-- Phase status: Owner decision packet and SRS draft complete; 15 canonical decisions remain blockers before coding
+- Current phase: Phase 0 - Requirements Baseline
+- Phase status: **PHASE 0 APPROVED — READY FOR SYSTEM DESIGN**
+- Next phase: Phase 1 - System Design (not started)
 - Repository: Git initialized; documentation-only baseline
 - Application code: None
 - Dependencies installed: None
 - Cloud resources created: None
 
-## Completed in this baseline
+## Phase 0 completion
 
-- Preserved the primary DOCX unchanged in `docs/source/`.
-- Created a readable Markdown transcription of the complete architecture source.
-- Audited strengths, ambiguities, contradictions, structural issues, security/privacy/deployment gaps, solo-developer risks, and recommendations.
-- Created the eight Phase 0 draft documents named by the source.
-- Created repository instructions, open-question tracking, decision log, traceability matrix, status, changelog, and ADR guidance.
-- Consolidated 33 original open questions and all Phase 0 decision markers into 33 canonical decisions, including one deduplicated role/dashboard topic and one post-Version 1 scope record.
-- Recorded 32 project-owner decisions, drafted the Version 1 SRS, and normalized roles and granular permissions.
-- Recorded the source SHA-256 as `950EA072969C72A87FA8E192955B28B5CBC10C8A382B54DAB66F36C9359EB333` for preservation verification.
+- Preserved the authoritative DOCX unchanged; SHA-256 `950EA072969C72A87FA8E192955B28B5CBC10C8A382B54DAB66F36C9359EB333`.
+- Finalized and approved `docs/phase-0/SRS_V1.md` under DEC-001.
+- Recorded all 15 former coding-blocker decisions once in `docs/DECISION_LOG.md` as DL-044 through DL-058.
+- Approved the Version 1 authorization, scope/assignment, case lifecycle, survey/QR lifecycle, low-rating validation, contact/privacy logical model, metrics, JIT identity, and audit contracts.
+- Created the five specialist Version 1 governance contracts required by the owner.
+- Reconciled QR assignment history (DEC-010) from QR entropy/collision and abuse parameters (DEC-025).
+- Preserved every Version 1 exclusion.
 
-## Gate to Phase 1
+## Phase 1 gate
 
-Phase 0 must not be treated as approved merely because the files exist.
+Phase 0 is approved and system design may begin. This status does not start or complete Phase 1. Source-defined Phase 1 outputs remain:
 
-- `[DECISION REQUIRED: DEC-001]` Approve/reconcile `docs/phase-0/SRS_V1_DRAFT.md` and document precedence.
-- Close the 15 `BLOCKER_BEFORE_CODING` decisions listed in `docs/phase-0/OWNER_DECISION_PACKET.md`.
-- Project owner approves the resulting scope, RBAC/data-scope policy, survey/QR/case lifecycles, reporting semantics, privacy/identity/audit logical model, and acceptance criteria.
+- architecture diagram;
+- database ERD;
+- API and module boundaries;
+- QR flow;
+- survey-versioning design;
+- threat model; and
+- interface wireframes.
 
-## Next source-defined work after approval
+No Phase 2 setup or application scaffolding is authorized by this status.
 
-Phase 1 — System Design:
+## Open production and pilot gates
 
-- Architecture diagram.
-- Database ERD.
-- API boundaries.
-- QR flow.
-- Survey-versioning design.
-- Threat model.
-- Wireframes for patient, admin, department manager, and senior management interfaces.
+DEC-017 through DEC-021, DEC-023, DEC-025 through DEC-032 remain open. They cover production identity/session and break-glass, notification delivery, job recovery, export controls, retention/legal holds, cryptographic operations, QR entropy/abuse controls, Azure placement/network/resilience, operational RACI, report artifacts, translation/RTL approval, and pilot launch criteria.
 
-No Phase 2 project setup should start until the relevant Phase 0 and Phase 1 gates are approved.
+DEC-022 is approved only as a provisional logical baseline. Synthetic data is mandatory until the hospital's authorized privacy/legal owner validates the complete policy set and patient-facing wording.
 
-## Current blockers and risks
+## Scope boundary
 
-- Referenced SRS v1.0 is not present in the repository.
-- Granular RBAC/data-scope and multi-role semantics are unapproved.
-- The <=3 reason/case trigger and 3/2/1 priority are approved; multi-answer priority basis and reason-length semantics remain open.
-- Reporting formulas and dissatisfaction-reason method are unapproved.
-- Contact consent evidence, governing privacy obligations, logical identity, case lifecycle, and audit schema are coding blockers.
-- Retention schedules, production identity controls, Azure region/topology, RPO/RTO, and operational ownership remain production gates rather than coding blockers by default.
+DEC-033 remains deferred post-Version 1. No excluded feature was added to the approved SRS or Phase 0 baseline.

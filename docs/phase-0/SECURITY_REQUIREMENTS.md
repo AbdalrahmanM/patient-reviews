@@ -1,88 +1,58 @@
-# Security Requirements
+# Security Requirements - Version 1
 
 ## Status and authority
 
-This Phase 0 draft consolidates source security requirements and project-owner decisions approved on 2026-08-01. Missing implementation parameters and hospital policy reference the canonical decision packet.
+Approved logical security baseline. Production configuration and operations gates remain open and are listed below.
 
 ## Identity and authentication
 
-- Production staff authentication uses Microsoft Entra ID; the platform does not store staff passwords.
-- Sign-in uses the organizational work account, Microsoft SSO, OAuth 2.0/OpenID Connect, and a secure application session.
-- MFA can be enforced through Conditional Access and is required in the first-time sign-in flow described by the source.
-- The internal user record is linked to the Entra Object ID.
-- Re-authentication or step-up MFA is required for permission changes, `SUPER_ADMIN` grants, large exports, phone decryption, retention changes, and major-department deletion/deactivation.
+- Production staff authentication uses Microsoft Entra ID; the platform stores no staff password.
+- Accept only the hospital's explicitly configured tenant.
+- The external identity key is tenant ID plus immutable Entra object ID; email and display name are not authorization keys.
+- On first approved sign-in, JIT provisioning creates or links an internal user.
+- Internal roles, permissions, and scopes are the authorization source of truth.
+- Internal disablement is immediately effective; a user disabled through the approved identity lifecycle receives no access.
+- Provisioning, linking, disabling, and reactivation are audited.
+- Development and Staging use separate app registrations and approved test accounts.
+- Source-listed sensitive actions require re-authentication or step-up.
 
 ## Authorization
 
-- Enforce RBAC and data-scope/row-level authorization on the backend.
-- Every protected query applies the user's authorized data scope.
-- UI hiding is not an authorization control.
-- Reject and log unauthorized access attempts.
-- Prevent Broken Access Control.
+Use `AUTHORIZATION_MODEL_V1.md` and `RBAC_MATRIX.md`. Default deny, backend enforcement, hybrid scopes, explicit-deny precedence, doctor-data eligibility, multiple effective-dated assignments, immediate logical revocation, and negative authorization tests are mandatory. UI state never grants access.
 
-## Network and perimeter
+`phone.decrypt` is never a broad role grant. It may be explicitly granted only to eligible `SUPER_ADMIN`, correctly scoped `DEPARTMENT_MANAGER`, or correctly scoped `QUALITY_PATIENT_EXPERIENCE` users, and every attempt/outcome requires scope validation, step-up, and audit.
 
-- HTTPS only and HSTS.
-- Azure Front Door Premium with WAF.
-- Rate-limiting rules at the perimeter.
-- Database not exposed to the internet.
-- PostgreSQL accessible only through the private network.
-- API not directly exposed outside required routes.
-- CORS restricted to approved domains.
+## Network and application baseline
 
-## Application security
+- HTTPS, HSTS, Azure Front Door/WAF, private PostgreSQL, and restricted CORS.
+- CSP, CSRF protection, Secure/HttpOnly/SameSite cookies, server validation, request/comment limits, safe errors, and XSS/SQL-injection/broken-access-control defenses.
+- Validate DTOs, query parameters, headers, files, QR codes, cookies, and integration messages on the server.
+- Do not expose sensitive data, internal identifiers, or department details in QR payloads, public URLs, diagnostics, or errors.
 
-- Strict Content Security Policy.
-- CSRF protection.
-- Secure, HttpOnly, SameSite cookies.
-- Input sanitization and validation of all DTOs.
-- XSS prevention.
-- ORM/parameterized-query protections against SQL injection.
-- Idempotency key/token for survey submission.
-- Request and comment size limits.
-- Stack traces hidden from end users.
-- Secure error responses.
-
-## Survey-abuse controls
-
-- Rate limiting by IP and QR source.
-- Anonymous session cookie.
-- Idempotency token for each attempt.
-- Minimum accepted completion time.
-- Repeated identical-submission detection.
-- Risk-triggered CAPTCHA rather than universal CAPTCHA.
-- Abuse indicators logged without aggressive device fingerprinting.
-- One-time visit token deferred as a future enhancement.
-
-## Phone-number protection
+## Sensitive data
 
 - Never store phone numbers in plaintext.
-- Encrypt at application level.
-- Do not store the production encryption key in code or a production `.env` file.
-- Protect keys with Azure Key Vault and access them using Managed Identity.
-- Limit decryption to specific authorized permissions.
-- Audit every decryption.
-- Mask phone numbers in list views.
+- Normalize valid phone numbers to E.164 before application-level authenticated encryption.
+- Keep keys outside code and production environment files; production uses Key Vault and Managed Identity under the future approved cryptographic design.
+- Mask phone values by default.
+- Follow `PRIVACY_LOGICAL_BASELINE.md`; use synthetic data only until formal privacy/legal validation permits otherwise.
 
-## Audit and technical logging
+## Audit and logging
 
-Audit logs include sign-in, question edits, survey publication, phone views/decryption, report export, case status changes, and permission grants. Technical logs include API errors, failed report deliveries, slow queries, failed login attempts, database connection errors, and response-time rates.
+Use `AUDIT_EVENT_CONTRACT_V1.md`. Protected operations append the audit event and outbox transactionally. Application audit rows are append-only. `CaseActivity`, `AuditEvent`, and technical telemetry remain separate. Logs and audit metadata must not contain phone data, patient free text, tokens, cookies, raw session IDs, secrets, or unrestricted bodies.
 
-Application Insights and Log Analytics receive application performance, request, error, and telemetry data through OpenTelemetry.
+## Public survey protection
 
-## Security-hardening phase
+Use multiple signals: IP and QR-source limits, anonymous cookie, idempotency, minimum completion time, identical-submission detection, suspicion-triggered CAPTCHA, and abuse logging without aggressive fingerprinting. A one-time visit token remains post-Version 1.
 
-Phase 10 includes WAF, rate limiting, CSP, CSRF, secure sessions, Key Vault, encryption, backup restore testing, dependency scanning, a penetration-testing checklist, permission tests, and audit review.
+## Production gates
 
-## Security decisions required
-
-- `[DECISION REQUIRED: DEC-022]` Approve the governing privacy/legal framework, threat model inputs, data classification, privacy impact assessment, and trust boundaries before final design approval.
-- `[DECISION REQUIRED: DEC-016]` Approve the logical Entra subject, claims, tenant, provisioning/deprovisioning, role mapping, and non-production model.
-- `[DECISION REQUIRED: DEC-017]` Approve production Conditional Access, MFA, sessions, revocation, privileged activation, and break-glass.
-- `[DECISION REQUIRED: DEC-003, DEC-004, DEC-005]` Approve permission identifiers, scope inheritance, deny precedence, multi-role behavior, and assignment policy.
-- `[DECISION REQUIRED: DEC-023]` Approve phone cryptography, key versions, rotation, re-encryption, recovery, and break-glass controls.
-- `[DECISION REQUIRED: DEC-025]` Approve QR entropy, rate limits, idempotency, abuse signals, CAPTCHA privacy, and false-positive handling.
-- `[DECISION REQUIRED: DEC-024]` Approve the audit schema and integrity contract; production retention, alerting, review, clock, and export controls remain part of that decision and DEC-021.
-- `[DECISION REQUIRED: DEC-027]` Approve the concrete ingress, origin, domain, CORS, CSP, request-limit, and network boundaries before production.
-- `[DECISION REQUIRED: DEC-029]` Approve security alert ownership, incident/breach response, evidence handling, and production change control.
-- Vulnerability, dependency, container, secret, and penetration-testing processes and remediation timeframes SHALL be approved before production under DEC-029's operational RACI.
+- `[DECISION REQUIRED: DEC-017]` Conditional Access, MFA/session, revocation, privileged activation, break-glass, and access review.
+- `[DECISION REQUIRED: DEC-020]` large-export thresholds and artifact/download controls.
+- `[DECISION REQUIRED: DEC-021]` retention, legal holds, disposition, and evidence.
+- `[DECISION REQUIRED: DEC-023]` cryptography, key versioning/rotation, re-encryption, recovery, and break-glass.
+- `[DECISION REQUIRED: DEC-025]` QR entropy/collisions and abuse/duplicate-control values/providers.
+- `[DECISION REQUIRED: DEC-026]` region, isolation, tiers, scaling, and budget.
+- `[DECISION REQUIRED: DEC-027]` concrete ingress, origins, network, DNS/certificates, request boundaries, and egress.
+- `[DECISION REQUIRED: DEC-028]` availability, RPO/RTO, backup/restore, and DR.
+- `[DECISION REQUIRED: DEC-029]` security/incident/change RACI, alert ownership, evidence handling, deployment/rollback, and supply-chain processes.

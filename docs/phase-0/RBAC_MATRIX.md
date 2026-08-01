@@ -2,7 +2,7 @@
 
 ## Status and legend
 
-This is the proposed canonical Version 1 permission taxonomy. The role names and high-level constraints are approved; the exact default grants and scope semantics require `[DECISION REQUIRED: DEC-003]`, `[DECISION REQUIRED: DEC-004]`, and `[DECISION REQUIRED: DEC-005]` before authorization coding.
+This is the approved canonical Version 1 permission taxonomy. It is governed with `AUTHORIZATION_MODEL_V1.md`. Production session, Conditional Access, access-review, and large-export thresholds remain open.
 
 Role abbreviations:
 
@@ -22,9 +22,9 @@ Scope labels:
 
 `Yes*` under step-up means the source explicitly requires step-up for the sensitive form of that action. Every capability not granted by an approved role assignment SHALL be denied.
 
-## Proposed permission taxonomy
+## Approved permission taxonomy
 
-| Permission | Capability | Proposed default roles | Required data scope | Step-up | Audit event |
+| Permission | Capability | Approved default roles | Required data scope | Step-up | Audit event |
 | --- | --- | --- | --- | --- | --- |
 | `department.read` | Read department and approved child structure | SA, GM, CMO, DM | SA/GM Global; CMO Medical assigned; DM Assigned | No | Unauthorized attempts |
 | `department.manage` | Create/update/deactivate departments, units, floors, locations | SA | Global | Yes* for major department deletion/deactivation | Yes |
@@ -32,14 +32,14 @@ Scope labels:
 | `response.export` | Export/print authorized response records | SA, GM, DM | SA/GM Global; DM Assigned | Yes* when large | Yes |
 | `doctor_response.read` | Read doctor-evaluation details | SA, GM, CMO | SA/GM Global; CMO Medical assigned | No | Unauthorized attempts |
 | `case.read` | Read follow-up cases | SA, GM, CMO, DM, QPE | SA/GM Global; CMO Medical assigned; DM Assigned; QPE Non-doctor assigned | No | Unauthorized attempts |
-| `case.assign` | Assign or reassign a case | None pending DEC-003 | Object within authorized scope | No | Yes |
-| `case.update_status` | Execute approved non-close status transitions | QPE; other defaults pending DEC-003 | QPE Non-doctor assigned | No | Yes |
+| `case.assign` | Assign or reassign a case | None by default | Object within authorized scope | No | Yes |
+| `case.update_status` | Execute approved non-close status transitions | QPE; other roles none by default | QPE Non-doctor assigned | No | Yes |
 | `case.add_internal_note` | Add an internal note | DM, QPE | DM Assigned; QPE Non-doctor assigned | No | Yes through case activity |
-| `case.record_contact` | Record contact attempt/outcome | None pending DEC-003 | Object within authorized scope | No | Yes |
-| `case.close` | Close a case under the approved state model | None pending DEC-003 | Object within authorized scope | No | Yes |
-| `case.reopen` | Reopen a closed case under the approved state model | None pending DEC-003 | Object within authorized scope | No | Yes |
-| `phone.masked_read` | Read the masked phone representation | None pending DEC-003 | Object within authorized scope | No | Unauthorized attempts |
-| `phone.decrypt` | Decrypt and view a phone number for approved purpose | None pending DEC-003 | Object within authorized scope | Yes | Yes, every attempt/outcome |
+| `case.record_contact` | Record contact attempt/outcome | None by default | Object within authorized scope | No | Yes |
+| `case.close` | Close a case under the approved state model | None by default | Object within authorized scope | No | Yes |
+| `case.reopen` | Reopen a closed case under the approved state model | None by default | Object within authorized scope | No | Yes |
+| `phone.masked_read` | Read the masked phone representation | None by default | Object within authorized scope | No | Unauthorized attempts |
+| `phone.decrypt` | Decrypt and view a phone number for approved purpose | None by default; eligible only for explicitly granted SA, scoped DM, or scoped QPE | Object within authorized scope | Yes | Yes, every attempt/outcome |
 | `survey.read` | Read survey templates, versions, and content | SA | Global | No | Unauthorized attempts |
 | `survey.create` | Create a survey template and initial draft | SA | Global | No | Yes |
 | `survey.edit_draft` | Edit draft questions, order, rules, and content | SA | Global | No | Yes |
@@ -59,17 +59,17 @@ Scope labels:
 | `system_settings.manage` | Manage non-retention system settings | SA | Global | No | Yes |
 | `retention_settings.manage` | Change approved retention configuration | SA | Global | Yes | Yes |
 
-The table separates permissions that the source previously bundled into broad roles. “None pending DEC-003” is a deliberate default denial, not a recommendation to omit the feature.
+The table separates permissions that the source previously bundled into broad roles. `None by default` is a deliberate default denial: an eligible user needs an explicit grant and applicable scope.
 
 ## Default role boundaries
 
-| Role | Approved baseline | Explicit exclusions | Remaining decision |
+| Role | Approved baseline | Explicit exclusions | Explicit-grant rule |
 | --- | --- | --- | --- |
-| SA | Global system management, all evaluations, reports, audit | No implicit phone decryption or unresolved case command | DEC-003 |
-| GM | Global read/report, department comparison, doctor details, cases, export/print | No structural changes | DEC-003 for any case mutation |
-| CMO | Medical/doctor read, comparisons, case review, senior reports | No settings; no outside-scope data | DEC-003/DEC-004 for case mutation and exact scope |
-| DM | Assigned-department responses/cases, export/print, internal notes | No other departments; no doctor details; no question editing | DEC-003 for assign/status/close/reopen |
-| QPE | Authorized non-doctor cases, daily report, notes/status | No doctor-evaluation details | DEC-004 for assignment scope |
+| SA | Global system management, all evaluations, reports, audit | No implicit phone decryption or default-denied case command | Explicit grant required for default-denied actions |
+| GM | Global read/report, department comparison, doctor details, cases, export/print | No structural changes; not eligible for phone decryption | Explicit grant required for eligible default-denied case actions |
+| CMO | Medical/doctor read, comparisons, case review, senior reports | No settings; no outside-scope data; not eligible for phone decryption | Explicit grant required for eligible default-denied case actions |
+| DM | Assigned-department responses/cases, export/print, internal notes | No other departments; no doctor details; no question editing | May receive explicit scoped phone/case grants where eligible |
+| QPE | Authorized non-doctor cases, daily report, notes/status | No doctor-evaluation details | May receive explicit scoped phone/case grants where eligible |
 
 ## Mandatory backend enforcement
 
@@ -80,7 +80,7 @@ The table separates permissions that the source previously bundled into broad ro
 5. Doctor details SHALL require `doctor_response.read` in addition to ordinary response/case/report access.
 6. A Quality/Patient Experience case view SHALL exclude doctor details even if a broad case assignment overlaps the same department.
 7. Unauthorized attempts SHALL be rejected and audited without sensitive request payloads.
-8. Explicit deny, multi-role, and temporary assignment semantics SHALL follow DEC-005.
+8. Explicit deny overrides grants; multiple effective-dated assignments combine only inside their scopes; expired or revoked assignments provide no access.
 
 ## Step-up requirements
 

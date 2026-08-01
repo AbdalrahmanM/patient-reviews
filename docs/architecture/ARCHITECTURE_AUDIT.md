@@ -6,9 +6,28 @@
 - Audited source: `docs/source/Technical_Architecture_Implementation_Plan.docx`, Version 1.0, dated August 1, 2026
 - Audit date: August 1, 2026
 - Scope: architecture and documentation baseline only
-- Status: Draft for project-owner review
+- Status: Phase 0 findings reconciled; production findings remain open
 
-> Status update (2026-08-01): this audit preserves the findings that existed before the latest project-owner decisions. Current canonical statuses and deduplicated questions are maintained in `docs/phase-0/OWNER_DECISION_PACKET.md`; resolved findings here must not be treated as still open.
+> Status update (2026-08-01): this audit preserves the findings that existed before the final Phase 0 approvals. All former coding blockers are resolved in the approved SRS and specialist Version 1 contracts. Production/pilot findings remain open in `docs/OPEN_QUESTIONS.md`; historical wording below must not be used to reopen an approved decision.
+
+## Phase 0 reconciliation
+
+| Audit finding | Resolution |
+| --- | --- |
+| A-01 | DEC-006 uses one <=3 reason-and-case trigger. |
+| A-02 | DEC-007 creates one case per response and uses its lowest rating; DEC-014 defines aggregate grains. |
+| A-03 | DEC-008 requires both 4 words and 20 normalized characters with the approved Unicode rules. |
+| A-04 | DEC-002 defines five roles in one shared dashboard; Senior Management is a grouping. |
+| A-05 | DEC-012 limits Version 1 to doctor-service experience by authorized scope and excludes named physicians. |
+| A-06 | DEC-009/DEC-010 make publication and QR relinking prospective and preserve immutable historical context. |
+| A-07 | DEC-015 adds a patient-facing versioned structured reason question; AI remains excluded. |
+| A-08 | Referential integrity is separated from retention; DEC-021 remains a production gate. |
+| A-09 | Logical scope filtering is approved; exact production recipients/schedule remain DEC-018. |
+| A-10 | Concrete production ingress/network topology remains DEC-027. |
+| A-11 | Business transactions atomically append integration outbox records; detailed Phase 1 contracts remain design work. |
+| A-12 | DEC-011 separates FollowUpCase from formal complaint classification and approves the lifecycle. |
+
+The coding-critical recommendations in this audit are satisfied. Phase 0 is approved for system design, not production deployment.
 
 ## Classification used in this audit
 
@@ -70,24 +89,11 @@ The main section numbering from 1 through 19 is sequential; no missing or duplic
 6. The cover references an SRS v1.0 and Section 15 references SRS Section 7, but the SRS is not present in the repository. This prevents a complete cross-document audit.
 7. The DOCX contains comments, footnotes, and endnotes parts, but they contain no substantive comments/notes. These appear to be empty document-template structures rather than review content.
 
-## Missing decisions
+## Decision disposition
 
-The following are unresolved and are tracked in `docs/OPEN_QUESTIONS.md`:
+The SRS/precedence, authorization, scope/assignment, rating/case, validation, survey/QR lifecycle, contact/privacy logical model, metrics, structured reasons, JIT identity, and audit contract findings are resolved by DEC-001 through DEC-016, DEC-022, and DEC-024 as applicable.
 
-- [DECISION REQUIRED] Approve or provide the referenced SRS v1.0 and establish precedence between it, this architecture document, and later owner decisions.
-- [DECISION REQUIRED] Approve the canonical role taxonomy, role-to-dashboard mapping, permission catalog, assignment model, and data-scope rules.
-- [DECISION REQUIRED] Define the exact calculation scope for low ratings, case creation, priority, averages, percentages, trends, and resolution time.
-- [DECISION REQUIRED] Reconcile configurable low-rating thresholds with the fixed 3-or-below case trigger.
-- [DECISION REQUIRED] Define case/complaint terminology, statuses, permitted transitions, closure/reopen rules, and service-level targets.
-- [DECISION REQUIRED] Define patient contact consent wording, lawful basis/policy, phone access, verification, use, retention, and deletion.
-- [DECISION REQUIRED] Define survey translation approval, fallback, publishing approval, and rollback processes.
-- [DECISION REQUIRED] Define QR source reassignment history, activation timing, rotation, and physical label governance.
-- [DECISION REQUIRED] Define notification recipients, local time zone, schedule, email service, retry/escalation, and report snapshot rules.
-- [DECISION REQUIRED] Define report formulas, date/time boundaries, export limits, and how dissatisfaction reasons are obtained without Version 1 AI analysis.
-- [DECISION REQUIRED] Define production Entra tenant/app registrations, claim mapping, provisioning/deprovisioning, Conditional Access, session lifetime, and emergency access.
-- [DECISION REQUIRED] Select Azure region(s), environment topology, network ingress/egress, DNS/certificates, subscriptions/resource groups, and service tiers.
-- [DECISION REQUIRED] Approve RPO, RTO, backup retention, restore-test frequency, availability targets, and disaster-recovery scope.
-- [DECISION REQUIRED] Approve retention/anonymization/deletion schedules for every data and log category.
+The remaining production/pilot decisions are DEC-017 through DEC-021, DEC-023, and DEC-025 through DEC-032. They cover production identity/session controls, delivery/jobs, exports, retention, cryptographic operations, public-code/abuse values, Azure/network/resilience, operational ownership, report artifacts, language/RTL approval, and pilot criteria. See `docs/OPEN_QUESTIONS.md`.
 
 ## Security gaps needing later clarification
 
@@ -107,27 +113,21 @@ These gaps do not negate the source controls; they identify design details requi
 
 ## Deployment questions
 
-- [DECISION REQUIRED] Which Azure region and data residency constraints apply?
-- [DECISION REQUIRED] Are Development, Staging, and Production hosted in separate subscriptions, resource groups, or both?
-- [DECISION REQUIRED] Are Container Apps environments shared or isolated by environment and workload?
-- [DECISION REQUIRED] How do Front Door, private endpoints, Container Apps ingress, DNS, and the database network connect?
-- [DECISION REQUIRED] What outbound network destinations are permitted for Entra, email, telemetry, and future integrations?
-- [DECISION REQUIRED] Which service tiers, autoscaling limits, concurrency limits, and cost budgets apply?
-- [DECISION REQUIRED] What are the RPO, RTO, availability objective, maintenance window, and disaster-recovery approach?
-- [DECISION REQUIRED] How often are backup restores tested, and who accepts the result?
-- [DECISION REQUIRED] How are database migrations approved and coordinated with application rollout/rollback?
-- [DECISION REQUIRED] What is the deployment promotion and rollback policy from Staging to Production?
+- `[DECISION REQUIRED: DEC-026]` Azure region/residency, environment placement/isolation, service tiers, scaling, concurrency, and budget.
+- `[DECISION REQUIRED: DEC-027]` Front Door/origin ingress, private endpoints, DNS/certificates, database networking, and permitted egress.
+- `[DECISION REQUIRED: DEC-028]` RPO, RTO, availability, maintenance/recovery approach, backup policy, restore testing, and acceptance owner.
+- `[DECISION REQUIRED: DEC-029]` Migration coordination, deployment promotion/approval, rollback, incident ownership, and support RACI.
 
 ## Data-retention and privacy questions
 
-- [DECISION REQUIRED] What legal, regulatory, accreditation, and hospital policies govern survey responses and contact details?
-- [DECISION REQUIRED] What retention period applies to responses, answers, comments, follow-up cases, case activity, audit logs, technical logs, exports, report snapshots, notifications, abuse indicators, and backups?
-- [DECISION REQUIRED] Is deletion physical, anonymizing, or soft deletion for each category, and how are legal holds handled?
-- [DECISION REQUIRED] How is a deletion/anonymization request reconciled with immutable survey history and append-only case/audit history?
-- [DECISION REQUIRED] What patient notice and explicit contact consent are displayed in Turkish, Arabic, and English?
-- [DECISION REQUIRED] Who may decrypt phone numbers, for which purpose, for how long, and under what step-up authentication?
-- [DECISION REQUIRED] Are free-text comments expected to contain health or identifying data, and what minimization/redaction controls apply?
-- [DECISION REQUIRED] How are expired exports, report files, and backup copies purged and evidenced?
+DEC-013 and DEC-022 approve the logical records, contact purpose/evidence, phone-access conditions, withdrawal behavior, provisional legal framework, and synthetic-data-only restriction.
+
+- `[DECISION REQUIRED: DEC-021]` Category-specific retention, deletion/anonymization/destruction, legal hold, backups, purge evidence, and responsible owner.
+- `[DECISION REQUIRED: DEC-020]` Expiring export/download controls and secure disposal.
+- `[DECISION REQUIRED: DEC-023]` Production cryptographic/key lifecycle and recovery.
+- `[DECISION REQUIRED: DEC-025]` Abuse-indicator retention and privacy-reviewed CAPTCHA/cookie parameters.
+- `[DECISION REQUIRED: DEC-030]` Report-snapshot/artifact expiry and regeneration.
+- `[DECISION REQUIRED: DEC-031]` Final approved Turkish, Arabic, and English patient-facing notice wording and RTL quality evidence.
 
 ## Risks for a solo developer
 
@@ -147,7 +147,7 @@ These gaps do not negate the source controls; they identify design details requi
 
 All entries in this section are **architectural recommendations**, not approved requirements.
 
-### Critical before coding
+### Critical before coding - satisfied by final Phase 0 approvals
 
 1. Obtain and reconcile SRS v1.0; define document precedence and requirement identifiers.
 2. Approve the role/permission/data-scope matrix, including doctor-related visibility and multi-department assignments.
@@ -172,7 +172,7 @@ All entries in this section are **architectural recommendations**, not approved 
 ### Future enhancement
 
 1. One-time visit tokens after HIS integration provides a reliable visit context.
-2. Structured dissatisfaction taxonomy or approved natural-language analysis after privacy review.
+2. Additional dissatisfaction taxonomy capabilities beyond the approved patient-facing Version 1 structured-reason question.
 3. Additional survey question types after versioning and reporting semantics are stable.
 4. External connectors consuming versioned outbox contracts for HIS, Microsoft Teams, or other systems.
 5. Microservice extraction only when measured scale or organizational ownership justifies it and an ADR is approved.
@@ -180,4 +180,4 @@ All entries in this section are **architectural recommendations**, not approved 
 
 ## Audit conclusion
 
-The architecture is suitable as a governed baseline, not yet as a coding-ready or production-ready design. Coding should begin only after the “Critical before coding” decisions are approved and the missing SRS is reconciled. Production requires the additional controls and decisions listed above.
+The architecture and approved SRS are suitable as the governed Phase 0 baseline and are ready for Phase 1 system design. They are not production-ready. Production still requires the open controls and decisions listed in `docs/OPEN_QUESTIONS.md` and the production section above.
