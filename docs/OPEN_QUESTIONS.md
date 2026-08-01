@@ -1,45 +1,52 @@
-# Open Questions
+# Open Questions - Legacy Register and Canonical Mapping
 
 ## Status
 
-All entries below require explicit project-owner approval. The list consolidates unresolved items found while auditing the primary architecture source.
+The original register contained 33 questions. They have been reviewed against all Phase 0 decision markers and consolidated in `docs/phase-0/OWNER_DECISION_PACKET.md`. This file preserves the original IDs only for traceability; it is no longer an independent question list.
 
-| ID | Priority | Area | Question |
-| --- | --- | --- | --- |
-| OQ-001 | Critical before coding | Source governance | **[DECISION REQUIRED]** Where is SRS v1.0, and what is the precedence order among the SRS, architecture source, approved ADRs, decision log, and later owner instructions? |
-| OQ-002 | Critical before coding | Roles | **[DECISION REQUIRED]** Are Admin and Super Admin the same canonical role, and is Senior Management a role or only a dashboard grouping? |
-| OQ-003 | Critical before coding | Roles | **[DECISION REQUIRED]** Which dashboard and navigation apply to Quality / Patient Experience? |
-| OQ-004 | Critical before coding | Authorization | **[DECISION REQUIRED]** What are the stable permission identifiers and exact grants/denials for every role and case action? |
-| OQ-005 | Critical before coding | Authorization | **[DECISION REQUIRED]** How do department, unit, floor, location, survey category, case, report, and doctor-related scopes inherit and intersect? |
-| OQ-006 | Critical before coding | Authorization | **[DECISION REQUIRED]** May a user hold multiple roles/scopes, and how are conflicts, temporary access, and explicit denials resolved? |
-| OQ-007 | Critical before coding | Surveys | **[DECISION REQUIRED]** Is the configurable low-rating threshold separate from the fixed 3-or-below follow-up-case trigger, or should one rule control both? |
-| OQ-008 | Critical before coding | Surveys | **[DECISION REQUIRED]** Is “lowest rating” calculated per question, response, category, survey, or another unit? |
-| OQ-009 | Critical before coding | Surveys | **[DECISION REQUIRED]** Are four words and 20 characters both required, are they approved defaults, and how are words/whitespace counted in Turkish, Arabic, and English? |
-| OQ-010 | Critical before coding | Survey lifecycle | **[DECISION REQUIRED]** Who approves translations and publication, and what are the rules for activation, rollback, withdrawal, reactivation, and concurrent drafts? |
-| OQ-011 | Critical before coding | QR sources | **[DECISION REQUIRED]** What audit, approval, effective-date history, rotation, and physical-label controls apply when a QR source is deactivated or relinked? |
-| OQ-012 | Critical before coding | Cases | **[DECISION REQUIRED]** Are “negative case” and “complaint” the same entity, and what statuses/transitions, closure, reopen, escalation, and SLA rules apply? |
-| OQ-013 | Critical before coding | Doctor surveys | **[DECISION REQUIRED]** What does a doctor evaluation measure in Version 1 without identifying or evaluating a named physician? |
-| OQ-014 | Critical before coding | Contact/privacy | **[DECISION REQUIRED]** What multilingual notice and consent authorize contact, and what are the phone validation, use, access, verification, withdrawal, and deletion rules? |
-| OQ-015 | Critical before coding | Reporting | **[DECISION REQUIRED]** What is the approved metric dictionary for averages, percentages, satisfaction score, low-rating rate, closure rate, resolution time, trends, and comparisons? |
-| OQ-016 | Critical before coding | Reporting | **[DECISION REQUIRED]** How will Version 1 determine “most common reasons for dissatisfaction” without AI analysis or a defined structured reason taxonomy? |
-| OQ-017 | Critical before coding | Identity | **[DECISION REQUIRED]** What Entra tenant, app registrations, claims, provisioning/deprovisioning, group/role mapping, and non-production authentication approach apply? |
-| OQ-018 | Required before production | Identity | **[DECISION REQUIRED]** What Conditional Access, MFA, session lifetime, revocation, privileged-role activation, and break-glass policies apply? |
-| OQ-019 | Required before production | Notifications | **[DECISION REQUIRED]** Who receives each daily/monthly notification, at what local time and time zone, and through which email service/sender? |
-| OQ-020 | Required before production | Jobs | **[DECISION REQUIRED]** What are retry, backoff, idempotency, missed-run recovery, alerting, and escalation rules for reports and notifications? |
-| OQ-021 | Required before production | Exports | **[DECISION REQUIRED]** What defines a large export, and what limits, step-up, asynchronous generation, expiry, watermarking, and download audit controls apply? |
-| OQ-022 | Required before production | Retention | **[DECISION REQUIRED]** What retention, anonymization/deletion, archival, legal-hold, and purge evidence applies to every category in `phase-0/DATA_RETENTION.md`? |
-| OQ-023 | Required before production | Privacy | **[DECISION REQUIRED]** Which hospital, legal, regulatory, accreditation, and contractual privacy requirements govern this platform? |
-| OQ-024 | Required before production | Encryption | **[DECISION REQUIRED]** What phone-encryption algorithm, envelope/key versioning, rotation, re-encryption, recovery, and break-glass design is approved? |
-| OQ-025 | Required before production | Audit | **[DECISION REQUIRED]** What audit schema, tamper protection, clock source, access, retention, alerting, review, and export rules apply? |
-| OQ-026 | Required before production | Abuse prevention | **[DECISION REQUIRED]** What QR-token entropy, rate limits, idempotency/duplicate windows, minimum completion time, suspicion rules, CAPTCHA provider, and cookie lifetime apply? |
-| OQ-027 | Required before production | Azure | **[DECISION REQUIRED]** Which Azure region(s), subscriptions/resource groups, Container Apps environments, service tiers, and cost budgets apply? |
-| OQ-028 | Required before production | Networking | **[DECISION REQUIRED]** What exact Front Door, Container Apps ingress, private endpoint, database, DNS, certificate, and outbound network topology is approved? |
-| OQ-029 | Required before production | Resilience | **[DECISION REQUIRED]** What RPO, RTO, availability objective, backup retention, restore-test frequency, and disaster-recovery scope apply? |
-| OQ-030 | Required before production | Operations | **[DECISION REQUIRED]** Who owns alerts, incidents, security response, on-call/escalation, deployment approval, rollback, and production support? |
-| OQ-031 | Required before production | Reports | **[DECISION REQUIRED]** What report-snapshot format, immutability, regeneration, storage, expiry, and retention rules apply? |
-| OQ-032 | Required before production | Content | **[DECISION REQUIRED]** Who approves Turkish, Arabic, and English patient content, and what fallback and RTL quality gates apply? |
-| OQ-033 | Pilot | Pilot | **[DECISION REQUIRED]** Which two or three locations participate, for how long, with which users, measurable success criteria, and go/no-go owner? |
+Canonical status counts:
+
+- `RESOLVED_BY_PROJECT_OWNER`: 3
+- `BLOCKER_BEFORE_CODING`: 15
+- `REQUIRED_BEFORE_PRODUCTION`: 14
+- `DEFERRED_POST_V1`: 1 additional scope decision (`DEC-033`)
+
+| Original ID | Area | Canonical decision | Current status | Disposition |
+| --- | --- | --- | --- | --- |
+| OQ-001 | Source governance | DEC-001 | BLOCKER_BEFORE_CODING | SRS approval and precedence |
+| OQ-002 | Roles | DEC-002 | RESOLVED_BY_PROJECT_OWNER | Canonical role taxonomy |
+| OQ-003 | Roles/navigation | DEC-002 | RESOLVED_BY_PROJECT_OWNER | DUPLICATE_OF_OTHER_DECISION; dashboard mapping is part of role taxonomy |
+| OQ-004 | Authorization | DEC-003 | BLOCKER_BEFORE_CODING | Permission catalog/default grants |
+| OQ-005 | Authorization | DEC-004 | BLOCKER_BEFORE_CODING | Data-scope model |
+| OQ-006 | Authorization | DEC-005 | BLOCKER_BEFORE_CODING | Multi-role/deny/temporary access |
+| OQ-007 | Low ratings | DEC-006 | RESOLVED_BY_PROJECT_OWNER | One <=3 reason-and-case trigger |
+| OQ-008 | Ratings | DEC-007 | BLOCKER_BEFORE_CODING | Rating unit and priority basis |
+| OQ-009 | Validation | DEC-008 | BLOCKER_BEFORE_CODING | Minimum-reason semantics |
+| OQ-010 | Survey lifecycle | DEC-009 | BLOCKER_BEFORE_CODING | Publication/version states |
+| OQ-011 | QR sources | DEC-010 | BLOCKER_BEFORE_CODING | Assignment history/relink lifecycle |
+| OQ-012 | Cases | DEC-011 | BLOCKER_BEFORE_CODING | Terminology and state machine |
+| OQ-013 | Doctor surveys | DEC-012 | RESOLVED_BY_PROJECT_OWNER | Location-scoped doctor-service experience; no named physician |
+| OQ-014 | Contact/privacy | DEC-013 | BLOCKER_BEFORE_CODING | Consent evidence and phone lifecycle |
+| OQ-015 | Reporting | DEC-014 | BLOCKER_BEFORE_CODING | Metric dictionary |
+| OQ-016 | Reporting | DEC-015 | BLOCKER_BEFORE_CODING | Non-AI dissatisfaction-reason method |
+| OQ-017 | Identity | DEC-016 and DEC-017 | BLOCKER_BEFORE_CODING / REQUIRED_BEFORE_PRODUCTION | Split logical model from production controls |
+| OQ-018 | Identity | DEC-017 | REQUIRED_BEFORE_PRODUCTION | Production MFA/session/break-glass |
+| OQ-019 | Notifications | DEC-018 | REQUIRED_BEFORE_PRODUCTION | Recipients/schedule/email |
+| OQ-020 | Jobs | DEC-019 | REQUIRED_BEFORE_PRODUCTION | Reliability/recovery |
+| OQ-021 | Exports | DEC-020 | REQUIRED_BEFORE_PRODUCTION | Bulk export controls |
+| OQ-022 | Retention | DEC-021 | REQUIRED_BEFORE_PRODUCTION | Schedule/disposition/legal hold |
+| OQ-023 | Privacy | DEC-022 | BLOCKER_BEFORE_CODING | Governing framework and logical obligations |
+| OQ-024 | Encryption | DEC-023 | REQUIRED_BEFORE_PRODUCTION | Cryptography/key operations |
+| OQ-025 | Audit | DEC-024 | BLOCKER_BEFORE_CODING | Minimum schema/integrity; production controls remain gated |
+| OQ-026 | Abuse prevention | DEC-025 | REQUIRED_BEFORE_PRODUCTION | Tunable values/providers |
+| OQ-027 | Azure | DEC-026 | REQUIRED_BEFORE_PRODUCTION | Region/environment/tier/budget |
+| OQ-028 | Networking | DEC-027 | REQUIRED_BEFORE_PRODUCTION | Ingress/private network/DNS/egress |
+| OQ-029 | Resilience | DEC-028 | REQUIRED_BEFORE_PRODUCTION | RPO/RTO/availability/restore |
+| OQ-030 | Operations | DEC-029 | REQUIRED_BEFORE_PRODUCTION | RACI/incidents/deployment/rollback |
+| OQ-031 | Report snapshots | DEC-030 | REQUIRED_BEFORE_PRODUCTION | Snapshot lifecycle |
+| OQ-032 | Content | DEC-031 | REQUIRED_BEFORE_PRODUCTION | Translation approval/fallback/RTL gate |
+| OQ-033 | Pilot | DEC-032 | REQUIRED_BEFORE_PRODUCTION | Pilot launch/go-no-go |
 
 ## Closure rule
 
-An item closes only when the project owner records a dated decision in `docs/DECISION_LOG.md` or approves an ADR that resolves it. Implementation discussion alone does not close an item.
+An unresolved canonical decision closes only when the project owner supplies the short answer requested in `OWNER_DECISION_PACKET.md` and the dated result is recorded in `docs/DECISION_LOG.md` or an approved ADR. No duplicate legacy ID requires a second answer.

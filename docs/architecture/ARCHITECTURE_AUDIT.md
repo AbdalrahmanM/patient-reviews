@@ -8,6 +8,8 @@
 - Scope: architecture and documentation baseline only
 - Status: Draft for project-owner review
 
+> Status update (2026-08-01): this audit preserves the findings that existed before the latest project-owner decisions. Current canonical statuses and deduplicated questions are maintained in `docs/phase-0/OWNER_DECISION_PACKET.md`; resolved findings here must not be treated as still open.
+
 ## Classification used in this audit
 
 - **Source requirement** means the source document states the behavior, constraint, technology, or scope boundary.

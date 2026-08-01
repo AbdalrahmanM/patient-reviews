@@ -2,11 +2,11 @@
 
 ## Status and authority
 
-This Phase 0 draft contains only rules stated by the primary architecture source. Unresolved semantics are marked **[DECISION REQUIRED]**.
+This Phase 0 draft contains source rules and project-owner decisions approved on 2026-08-01. Canonical unresolved semantics reference `OWNER_DECISION_PACKET.md`.
 
 ## Survey definition
 
-For each survey, the Admin defines:
+For each survey, the `SUPER_ADMIN` defines:
 
 - Survey name.
 - Category: doctors, nursing, department, or service.
@@ -14,20 +14,20 @@ For each survey, the Admin defines:
 - Questions and their order.
 - Answer type.
 - Whether each question is required.
-- Low-rating threshold.
+- The Version 1 low-rating threshold of 3.
 - Minimum comment length.
 - Thank-you message.
 
-Initial question types are star/numeric rating and free-text comment. Additional question types may be added later.
+Initial question types are star/numeric rating and free-text comment. Question editing by Department Managers is deferred until after Version 1.
 
 ## Languages and content
 
-- Arabic, Turkish, and English validation messages are stored as translatable content rather than hard-coded in one language.
+- Turkish, Arabic, and English are supported from the beginning, and their validation messages are stored as translatable content rather than hard-coded in one language.
 - The patient selects a language after opening the QR source.
+- Automatic browser-language detection is deferred until after Version 1.
 - Questions, translations, and thank-you content are managed through the survey definition.
 
-- [DECISION REQUIRED] Approve which language is the authoring source, translation approval roles, fallback behavior, and publication completeness rules.
-- [DECISION REQUIRED] Approve the rating scale labels and RTL presentation requirements beyond basic Arabic support.
+- `[DECISION REQUIRED: DEC-031]` Approve the authoring source, content approvers, fallback, publication completeness, rating labels, and RTL quality gate.
 
 ## Version lifecycle
 
@@ -36,8 +36,8 @@ Initial question types are star/numeric rating and free-text comment. Additional
 3. Editing a published question creates a new draft rather than changing the published version that has responses.
 4. Every response remains linked to the exact version the patient answered.
 
-- [DECISION REQUIRED] Define publication approvers, approval evidence, activation time, concurrent drafts, rollback, withdrawal, and archival behavior.
-- [DECISION REQUIRED] Define whether an inactive version can be reactivated or must be republished as a new version.
+- Only `SUPER_ADMIN` manages translations and publication in Version 1.
+- `[DECISION REQUIRED: DEC-009]` Define approval evidence, activation time, concurrent drafts, rollback, withdrawal, archival, and reactivation behavior.
 
 ## QR-source rules
 
@@ -49,15 +49,14 @@ Initial question types are star/numeric rating and free-text comment. Additional
 - Separate physical QR sources are required wherever location-level analysis is required.
 - Doctor surveys follow the same template-plus-location-source pattern.
 
-- [DECISION REQUIRED] Define opaque-code entropy, expiry/rotation, collision handling, and invalid/deactivated-source responses.
-- [DECISION REQUIRED] Define whether reassignment creates an effective-dated history and what audit/approval is required.
-- [DECISION REQUIRED] Define location hierarchy and QR label inventory/ownership.
+- `[DECISION REQUIRED: DEC-010]` Define opaque-code entropy, rotation/collision handling, invalid/deactivated responses, effective-dated assignment history, approval/audit, and physical-label control.
+- `[DECISION REQUIRED: DEC-004]` Define the department/unit/floor/location hierarchy.
 
 ## Low-rating comment rule
 
-When a rating is at or below the configured threshold, the comment field becomes mandatory.
+When any rating is 3 or below, a reason field is shown and becomes mandatory.
 
-The source suggests configurable initial comment constraints:
+The source suggests initial reason constraints:
 
 - At least four words.
 - At least 20 characters after trimming extra whitespace.
@@ -65,13 +64,12 @@ The source suggests configurable initial comment constraints:
 
 Both the mobile interface and backend enforce validation. The API rejects invalid manual or JavaScript-bypassing submissions.
 
-- [DECISION REQUIRED] Confirm whether the suggested limits are approved defaults.
-- [DECISION REQUIRED] Confirm whether both minimums must pass and define multilingual word-count and whitespace-normalization rules.
-- [DECISION REQUIRED] Define whether the threshold is per question, survey, category, or version and which ratings trigger the comment.
+- The client and backend reject a missing reason or a reason shorter than the configured minimum.
+- `[DECISION REQUIRED: DEC-008]` Approve the minimum unit/default, maximum, and multilingual normalization rule.
 
 ## Negative-case rule
 
-The source states that a rating of 3 or below:
+The approved rule states that any rating of 3 or below:
 
 1. Saves the response.
 2. Creates a `FollowUpCase`.
@@ -87,9 +85,8 @@ Priority by lowest rating:
 | 2 | High |
 | 1 | Critical |
 
-- [DECISION REQUIRED] Reconcile this fixed trigger with the configurable low-rating threshold.
-- [DECISION REQUIRED] Define whether the lowest rating is calculated per response, question group, location, or another unit.
-- [DECISION REQUIRED] Define behavior for rating scales other than 1–5.
+- `[DECISION REQUIRED: DEC-007]` Define case cardinality and the rating used for priority when a response has multiple low-rating answers.
+- Version 1 rating behavior outside the approved 1-5 scale requires a later approved scope decision.
 
 ## Submission and abuse controls
 
@@ -102,10 +99,10 @@ Priority by lowest rating:
 - Log abuse indicators without aggressive device fingerprinting.
 - A one-time visit token is a future enhancement.
 
-- [DECISION REQUIRED] Define idempotency lifetime, duplicate window, minimum time, rate limits, suspicion rules, CAPTCHA provider, cookie lifetime, and abuse-log retention.
+- `[DECISION REQUIRED: DEC-025]` Define idempotency lifetime, duplicate window, minimum time, rate limits, suspicion rules, CAPTCHA provider, cookie lifetime, and abuse-log retention.
 
 ## Contact request
 
 The patient may optionally request contact. A follow-up case can store whether contact was requested and an encrypted phone number.
 
-- [DECISION REQUIRED] Approve multilingual contact-consent wording, phone validation, purpose, authorized users, contact workflow, and retention/deletion rules.
+- `[DECISION REQUIRED: DEC-013]` Approve multilingual contact-consent evidence, phone validation, purpose, authorized users, workflow, withdrawal, and deletion states.

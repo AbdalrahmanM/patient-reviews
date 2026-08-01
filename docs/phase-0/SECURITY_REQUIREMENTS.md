@@ -2,7 +2,7 @@
 
 ## Status and authority
 
-This Phase 0 draft consolidates security requirements stated in the primary source. Missing implementation parameters and hospital policy remain **[DECISION REQUIRED]**.
+This Phase 0 draft consolidates source security requirements and project-owner decisions approved on 2026-08-01. Missing implementation parameters and hospital policy reference the canonical decision packet.
 
 ## Identity and authentication
 
@@ -10,7 +10,7 @@ This Phase 0 draft consolidates security requirements stated in the primary sour
 - Sign-in uses the organizational work account, Microsoft SSO, OAuth 2.0/OpenID Connect, and a secure application session.
 - MFA can be enforced through Conditional Access and is required in the first-time sign-in flow described by the source.
 - The internal user record is linked to the Entra Object ID.
-- Re-authentication or step-up MFA is required for permission changes, Super Admin grants, large exports, phone decryption, retention changes, and major-department deletion/deactivation.
+- Re-authentication or step-up MFA is required for permission changes, `SUPER_ADMIN` grants, large exports, phone decryption, retention changes, and major-department deletion/deactivation.
 
 ## Authorization
 
@@ -76,13 +76,13 @@ Phase 10 includes WAF, rate limiting, CSP, CSRF, secure sessions, Key Vault, enc
 
 ## Security decisions required
 
-- [DECISION REQUIRED] Approve the threat model, privacy impact assessment, data classification, and trust boundaries.
-- [DECISION REQUIRED] Approve Entra tenant/app registrations, claims, tenant restriction, provisioning/deprovisioning, Conditional Access, session lifetime, revocation, and emergency access.
-- [DECISION REQUIRED] Define the session store/cookie boundaries and CSRF design for the Next.js/NestJS deployment topology.
-- [DECISION REQUIRED] Define authorization permission identifiers, scope inheritance, deny precedence, multi-role behavior, and access-review policy.
-- [DECISION REQUIRED] Select phone-encryption algorithm/design, key versions, rotation, re-encryption, recovery, and break-glass controls.
-- [DECISION REQUIRED] Define public-code entropy/rotation, rate limits, idempotency lifetime, abuse signals, CAPTCHA provider/privacy, and false-positive handling.
-- [DECISION REQUIRED] Define audit schema, tamper protection, access, alerting, retention, correlation, clock source, and export process.
-- [DECISION REQUIRED] Define security alert ownership, incident response, evidence retention, and breach notification workflow.
-- [DECISION REQUIRED] Define approved origins/domains, CSP directives, request limits, export limits, and redaction standards.
-- [DECISION REQUIRED] Approve vulnerability, dependency, container, secret, and penetration-testing processes and remediation timeframes.
+- `[DECISION REQUIRED: DEC-022]` Approve the governing privacy/legal framework, threat model inputs, data classification, privacy impact assessment, and trust boundaries before final design approval.
+- `[DECISION REQUIRED: DEC-016]` Approve the logical Entra subject, claims, tenant, provisioning/deprovisioning, role mapping, and non-production model.
+- `[DECISION REQUIRED: DEC-017]` Approve production Conditional Access, MFA, sessions, revocation, privileged activation, and break-glass.
+- `[DECISION REQUIRED: DEC-003, DEC-004, DEC-005]` Approve permission identifiers, scope inheritance, deny precedence, multi-role behavior, and assignment policy.
+- `[DECISION REQUIRED: DEC-023]` Approve phone cryptography, key versions, rotation, re-encryption, recovery, and break-glass controls.
+- `[DECISION REQUIRED: DEC-025]` Approve QR entropy, rate limits, idempotency, abuse signals, CAPTCHA privacy, and false-positive handling.
+- `[DECISION REQUIRED: DEC-024]` Approve the audit schema and integrity contract; production retention, alerting, review, clock, and export controls remain part of that decision and DEC-021.
+- `[DECISION REQUIRED: DEC-027]` Approve the concrete ingress, origin, domain, CORS, CSP, request-limit, and network boundaries before production.
+- `[DECISION REQUIRED: DEC-029]` Approve security alert ownership, incident/breach response, evidence handling, and production change control.
+- Vulnerability, dependency, container, secret, and penetration-testing processes and remediation timeframes SHALL be approved before production under DEC-029's operational RACI.

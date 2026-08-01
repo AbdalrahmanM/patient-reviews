@@ -2,14 +2,14 @@
 
 ## Status and authority
 
-This is a source-derived Phase 0 draft. Metric formulas, recipients, schedules, and operational policies not stated by the source are marked **[DECISION REQUIRED]**.
+This Phase 0 draft preserves source requirements and project-owner decisions approved on 2026-08-01. Canonical unresolved items reference `OWNER_DECISION_PACKET.md`.
 
 ## Daily report content
 
 - Number of responses.
 - Average rating.
 - Star distribution.
-- Number of negative cases.
+- Number of follow-up cases created from low-rating responses.
 - Open versus closed cases.
 - Location or floor.
 - Question with the lowest average rating.
@@ -46,12 +46,14 @@ This is a source-derived Phase 0 draft. Metric formulas, recipients, schedules, 
 - Patient phone numbers and other patient details are never included in email.
 - Daily and monthly scheduled jobs are separate.
 - Phase 9 includes report snapshots and retry handling for failed deliveries.
+- Quality/Patient Experience receives the authorized daily report.
+- The system does not send an immediate email for each individual response.
 
 ## Access and export
 
 - General Manager can view, export, and print daily and monthly reports.
 - Department Manager can print and export evaluations within the assigned department scope.
-- Super Admin can export all reports.
+- `SUPER_ADMIN` can export all reports.
 - Department Manager Phase 7 includes Excel and PDF export.
 - Senior Management Phase 8 includes management-level export.
 - Large-volume export requires re-authentication or step-up MFA.
@@ -62,14 +64,11 @@ Before HIS integration, the platform can calculate received-survey counts, ratin
 
 ## Reporting decisions required
 
-- [DECISION REQUIRED] Approve a metric dictionary defining numerator, denominator, grain, filters, rounding, null handling, weighting, and time zone for every metric.
-- [DECISION REQUIRED] Define whether averages use questions, responses, surveys, locations, or another weighting basis.
-- [DECISION REQUIRED] Define “negative case,” “open,” “closed,” “closure rate,” “resolution time,” and previous-period comparison.
-- [DECISION REQUIRED] Define how “most common reasons for dissatisfaction” is produced when initial data is free text and AI analysis is outside Version 1.
-- [DECISION REQUIRED] Approve exact daily/monthly cutoff times, hospital time zone, daylight-saving behavior, late submissions, and rerun behavior.
-- [DECISION REQUIRED] Approve recipients and data scopes for each report and notification type.
-- [DECISION REQUIRED] Select the email delivery service, sender identity, delivery retry/backoff, failure escalation, and bounce handling.
-- [DECISION REQUIRED] Define report snapshot immutability, regeneration, file format, storage, expiry, and retention.
-- [DECISION REQUIRED] Define export row/size thresholds, asynchronous generation, expiry, download controls, and CSV-injection protection.
-- [DECISION REQUIRED] Define printing requirements and multilingual/RTL report layouts.
-- [DECISION REQUIRED] Approve pilot thresholds for report accuracy and acceptable delivery timeliness.
+- `[DECISION REQUIRED: DEC-014]` Approve the metric dictionary, including average grain and case-state/duration definitions.
+- `[DECISION REQUIRED: DEC-015]` Approve the non-AI method for common dissatisfaction reasons.
+- `[DECISION REQUIRED: DEC-018]` Approve cutoffs, time zone, recipients/scopes, email service, and sender.
+- `[DECISION REQUIRED: DEC-019]` Approve delivery retry/backoff, missed-run recovery, failure escalation, and bounce handling.
+- `[DECISION REQUIRED: DEC-020]` Approve export thresholds, async generation, expiry, download controls, watermarking, and CSV-injection protection.
+- `[DECISION REQUIRED: DEC-030]` Approve report-snapshot immutability, regeneration, format, storage, expiry, and retention.
+- `[DECISION REQUIRED: DEC-031]` Approve multilingual/RTL print and report quality gates.
+- `[DECISION REQUIRED: DEC-032]` Approve pilot report-accuracy and delivery-timeliness thresholds.

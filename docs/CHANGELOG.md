@@ -2,6 +2,25 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Owner decision consolidation and SRS draft
+
+### Added
+
+- `docs/phase-0/OWNER_DECISION_PACKET.md` with 33 canonical decisions, impacts, recommendations, gates, exact answer formats, and legacy-question mapping.
+- `docs/phase-0/SRS_V1_DRAFT.md` with formal functional, security, privacy, audit, internationalization, accessibility, performance, integration, and exclusion requirements.
+
+### Changed
+
+- Recorded all 32 supplied project-owner decisions in `docs/DECISION_LOG.md`.
+- Normalized the canonical staff roles and proposed granular permission taxonomy.
+- Reconciled the approved no-sign-in patient flow, three languages, fixed <=3 low-rating rule, immutable survey versions, QR-source model, doctor-data restriction, reporting/export scope, and Version 1 exclusions across Phase 0 documents.
+- Converted the original 33-question register into a traceability map to canonical decisions and separated coding blockers from production/pilot gates.
+
+### Repository state
+
+- Added no application code, dependency manifests, packages, scaffolding, cloud resources, or CI/CD resources.
+- Preserved the primary source DOCX unchanged.
+
 ## 2026-08-01 — Phase 0 documentation baseline
 
 ### Added

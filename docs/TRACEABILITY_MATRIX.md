@@ -19,7 +19,7 @@ Status values:
 | R-005 | Separate Worker for scheduled reports/notifications | §1, §9 | Worker/jobs | Unit, integration, job E2E | 2, 9 | Baseline documented |
 | R-006 | Azure target services and private database networking | §2.4, §13, §17 Phase 11 | Cloud platform | Security, deployment, restore | 10–11 | Decision required |
 | R-007 | Single dashboard changes menus/data by permission | §3 | Staff web + access policy | E2E, authorization | 3, 7–8 | Baseline documented |
-| R-008 | Super Admin global capabilities | §3 | Access policy/admin | Unit, integration, E2E | 3–4 | Decision required |
+| R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | Access policy/admin | Unit, integration, E2E | 3–4 | Decision required: DEC-003 only |
 | R-009 | General Manager read-only global reporting | §3 | Access policy/reporting | Authorization integration, E2E | 3, 8 | Decision required |
 | R-010 | CMO doctor-related scoped access | §3 | Access policy/cases | Authorization integration, E2E | 3, 8 | Decision required |
 | R-011 | Department Manager assigned-scope access | §3–4 | Access policy/cases | Negative authorization, E2E | 3, 7 | Decision required |
@@ -31,8 +31,8 @@ Status values:
 | R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Decision required |
 | R-018 | Rating and free-text initial question types | §6 | Surveys/responses | Unit, E2E | 4–6 | Baseline documented |
 | R-019 | Immutable published versions and exact response linkage | §6 | Surveys/responses | Unit, database integration, E2E | 4–6 | Baseline documented |
-| R-020 | Low rating makes comment mandatory; double validation | §7 | Survey validation | Unit, API integration, E2E | 5 | Decision required |
-| R-021 | Rating ≤3 creates case and maps 3/2/1 to Medium/High/Critical | §8 | Responses/cases | Unit, transaction integration, E2E | 6 | Decision required |
+| R-020 | Any rating <=3 makes a reason mandatory with client/backend validation | §7; owner items 5-6 | Survey validation | Unit, API integration, E2E | 5 | Decision required: DEC-008 only |
+| R-021 | Any rating <=3 creates a case and maps 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Decision required: DEC-007 only |
 | R-022 | Case fields, timestamps, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Decision required |
 | R-023 | Immediate in-app indicator and scheduled digest, no patient data in email | §9 | Notifications/worker | Unit, integration, E2E, privacy | 7, 9 | Decision required |
 | R-024 | Daily report measures | §10 | Reporting | Unit, aggregate integration, E2E | 9 | Decision required |
@@ -54,6 +54,25 @@ Status values:
 | R-040 | Named-physician evaluation deferred | §18 | Surveys/reporting | Authorization/privacy (future) | Future | Deferred by scope |
 | R-041 | SMS/WhatsApp, mobile app, AI analysis, Power BI deferred | §18 | Future capabilities | To be defined | Future | Deferred by scope |
 | R-042 | Microservices deferred | §18 | Platform architecture | Architecture/conformance | Future | Deferred by scope |
+| R-043 | No-sign-in QR patient workflow with optional contact request | Owner item 2; §17 Phase 5 | Public survey | E2E, privacy, accessibility | 5 | Baseline documented |
+| R-044 | Turkish, Arabic, and English from launch; Arabic RTL; browser detection deferred | Owner items 3-4; §§2.1, 6-7 | Content/i18n | Unit, E2E, accessibility, visual | 4-5 | Decision required: DEC-031 production gate |
+| R-045 | Normal patient survey completes in approximately one minute | Owner item 1 | Public survey | Performance/usability/pilot | 5, 12 | Baseline documented |
+| R-046 | Daily/monthly reports plus printing, Excel, and PDF export | Owner item 24; §§10, 17 | Reporting/exports | Unit, integration, E2E | 7-9 | Decision required: DEC-014, DEC-020, DEC-030 |
+
+## SRS Version 1 draft cross-reference
+
+| Traceability range | SRS requirement families |
+| --- | --- |
+| R-001-R-007, R-036-R-037, R-042 | `FR-SCOPE-*`, `FR-UI-*`, `FR-EXCL-010` |
+| R-008-R-013 | `FR-ACTOR-*`, `SEC-AUTH-*` |
+| R-014, R-029-R-034 | `SEC-AUTH-*`, `SEC-DATA-*`, `SEC-AUDIT-*`, `NFR-OPS-*` |
+| R-015-R-019 | `FR-SURVEY-*`, `FR-SURVEY-LC-*`, `FR-QR-*`, `FR-RESP-*` |
+| R-020-R-023 | `FR-LOW-*`, `FR-CASE-*`, `FR-NOTIFY-*` |
+| R-024-R-027, R-046 | `FR-REPORT-*`, `FR-NOTIFY-*` |
+| R-028-R-033 | `SEC-AUTH-*`, `SEC-DATA-*` |
+| R-035, R-039 | `FR-INT-*`, `FR-EXCL-001` |
+| R-038, R-043-R-045 | `FR-PATIENT-*`, `NFR-I18N-*`, `NFR-ACCESS-*`, `NFR-PERF-*` |
+| R-040-R-041 | `FR-EXCL-*` |
 
 ## Maintenance rule
 
