@@ -5,8 +5,8 @@
 - Project: Medar Patient Experience Platform
 - Date: August 1, 2026
 - Current phase: Phase 1 - System Design
-- Phase status: **PHASE 1 COMPLETE — PENDING PROJECT-OWNER APPROVAL**
-- Current workstream: Phase 1C completed - UX architecture, information architecture, role-aware wireframes, responsive/accessibility/localization, interaction states, print/export and final Phase 1 review
+- Phase status: **PHASE 1 APPROVED — READY FOR PROJECT SETUP**
+- Current workstream: Phase 1 formally closed; Phase 2 has not started
 - Repository: Git initialized; documentation-only baseline
 - Application code: None
 - Dependencies installed: None
@@ -24,9 +24,9 @@
 
 ## Phase 1 progress
 
-Phase 0 remains approved. Phase 1A foundations, Phase 1B security/workflow design and Phase 1C UX/interface design are documented in `docs/phase-1/`. The Phase 1 documentation acceptance review passes with non-blocking refinements and production-only gates remaining. Project-owner approval has not yet been recorded.
+Phase 0 remains approved. Phase 1A foundations, Phase 1B security/workflow design and Phase 1C UX/interface design are documented in `docs/phase-1/`. The project owner approved the complete package on 2026-08-01 after resolving DQ-013, DQ-014, and DQ-015 and reconciling the SRS inventory as 171 requirements across 23 families. Phase 2 has not started.
 
-Phase 1C adds a complete public/staff/Admin information architecture; permission- and scope-aware navigation; non-code design-system foundations; forty-five patient states; role-specific Super Admin, Department Manager, General Manager/Senior Management, Chief Medical Officer and Quality/Patient Experience wireframes; responsive, WCAG 2.2 AA, TR/AR/EN and Arabic RTL rules; forty-three reusable states; print/Excel/PDF layouts; and UX traceability. Production values remain open under their canonical decisions. No approved Phase 0 decision was reopened, no artificial Phase 2 blocker was introduced, and no Phase 2 setup or application scaffolding is authorized by this status.
+Phase 1C adds a complete public/staff/Admin information architecture; permission- and scope-aware navigation; non-code design-system foundations; forty-five patient states; role-specific Super Admin, Department Manager, General Manager/Senior Management, Chief Medical Officer and Quality/Patient Experience wireframes; responsive, WCAG 2.2 AA, TR/AR/EN and Arabic RTL rules; forty-three reusable states; print/Excel/PDF layouts; and UX traceability. Production and pilot values remain open under DEC-017 through DEC-021, DEC-023, and DEC-025 through DEC-032. Synthetic data remains mandatory until formal privacy/legal approval. Phase 2 may establish the repository toolchain and implementation foundations only within the approved design; this status does not start it.
 
 ## Open production and pilot gates
 

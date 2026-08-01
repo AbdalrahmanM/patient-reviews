@@ -2,7 +2,7 @@
 
 ## Method
 
-Every range below is inclusive: each requirement ID in the range inherits the complete row mapping. This matrix covers every SRS family that has a user-interface, content, state, navigation, print/export or user-visible failure implication. Pure platform/integration requirements are explicitly dispositioned at the end rather than silently omitted. Screen IDs resolve in the Phase 1C wireframe files; state IDs resolve in `INTERACTION_AND_STATE_CATALOG_V1.md`.
+Every range below is inclusive: each requirement ID in the range inherits the complete row mapping. This matrix dispositions the complete authoritative inventory of **171 requirements across 23 families**: UX-applicable requirements have concrete mappings, while pure platform/integration implications are explicitly dispositioned rather than silently omitted. `NFR-I18N-001` through `NFR-I18N-006` are UX-applicable and are included. The earlier 165/22-family result was a validation-matcher defect, not an exclusion rule or coverage gap; see `SRS_TRACEABILITY_RECONCILIATION.md`. Screen IDs resolve in the Phase 1C wireframe files; state IDs resolve in `INTERACTION_AND_STATE_CATALOG_V1.md`.
 
 Abbreviations: **AX** accessibility check in `ACCESSIBILITY_AND_LOCALIZATION_V1.md`; **RB** responsive rule in `RESPONSIVE_BEHAVIOR_V1.md`; **P** implementation phase.
 
@@ -64,4 +64,4 @@ Abbreviations: **AX** accessibility check in `ACCESSIBILITY_AND_LOCALIZATION_V1.
 
 ## Completeness statement
 
-All SRS requirement families are either mapped to a concrete Phase 1C screen/state/pattern or explicitly dispositioned above. Implementation tests remain planned; this matrix does not claim runtime evidence.
+All 171 SRS requirements across 23 families are either mapped to a concrete Phase 1C screen/state/pattern or explicitly dispositioned above. There are no identifiers excluded from UX coverage, no missing IDs and no duplicate coverage ranges. Implementation tests remain planned; this matrix does not claim runtime evidence.

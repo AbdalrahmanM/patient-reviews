@@ -4,7 +4,7 @@
 
 Phase 1C completes the design-only UX and interface scope for Version 1. The artifacts define a calm mobile patient flow, one permission- and scope-aware staff dashboard, Super Admin and all approved role views, responsive behavior, a WCAG 2.2 AA target, Turkish/Arabic/English parity, Arabic RTL, reusable interaction states, and scope/masking-safe print/export presentation.
 
-No `BLOCKER_BEFORE_PHASE_2` question remains. Production gates and non-blocking refinements remain explicit. Phase 2 has not started, no application or visual implementation code was created, and project-owner approval remains a separate gate.
+No `BLOCKER_BEFORE_PHASE_2` question remains. DQ-013, DQ-014 and DQ-015 were subsequently resolved by the project owner. Production gates and remaining non-blocking refinements remain explicit. Phase 2 has not started and no application or visual implementation code was created.
 
 ## Artifacts completed
 
@@ -30,7 +30,7 @@ No `BLOCKER_BEFORE_PHASE_2` question remains. Production gates and non-blocking 
 
 | Area | Result |
 | --- | --- |
-| Patient flow | Forty-five uniquely identified states cover QR resolution/unavailable, explicit locale, intro/privacy, six ratings, inline low-rating requirements, optional contact, phone validation, submit/idempotency, expiry/version/rotation, suspicious-only CAPTCHA, slow/offline and accessibility variants. The hybrid compact-scroll model is recommended but not approved by implication. |
+| Patient flow | Forty-five uniquely identified states cover QR resolution/unavailable, explicit locale, intro/privacy, six ratings, inline low-rating requirements, optional contact, phone validation, submit/idempotency, expiry/version/rotation, suspicious-only CAPTCHA, slow/offline and accessibility variants. The hybrid compact-scroll model is approved under DQ-014/DL-060. |
 | Information architecture | Public, general staff and Super Admin sitemaps, role/page matrix and content ownership are complete. The product remains one public area plus one shared staff dashboard. |
 | Navigation | Desktop/tablet/mobile patterns, filters, search boundary, persistence, back/unsaved/session/step-up behavior and role-navigation matrix are defined. Hidden navigation is expressly not authorization. |
 | Design system | Semantic non-code tokens, typography/spacing/grid/elevation/icon/focus/motion/contrast, controls, charts/tables, status/priority/classification and RTL behavior are defined without inventing brand values. |
@@ -44,11 +44,11 @@ No `BLOCKER_BEFORE_PHASE_2` question remains. Production gates and non-blocking 
 | Localization | TR/AR/EN parity, explicit patient choice, Arabic RTL and logical screen-reader order, locale/date/number/phone/plural/mixed-direction/Unicode/error/legal-notice rules are complete. DEC-031 remains open for production approval. |
 | Interaction states | Forty-three unique state IDs cover base control states, loading/success/errors, authorization/session/step-up, network/retry/delivery, sensitive data, publication, abuse/CAPTCHA and idempotency. |
 | Print/export | Individual response/case and department/daily/monthly/executive/doctor/QPE reports, Excel, PDF and generated-report pages preserve scope, filters, snapshot, confidentiality, RTL and phone exclusion. CSV remains unavailable in Version 1 under the approved logical API. |
-| UX traceability | Every SRS family is mapped to a concrete screen/state/pattern or explicitly dispositioned; patient, dashboard, authorization, accessibility, localization, report/export, sensitive data, case, survey and QR concerns link to API, workflow, threat and planned tests. |
+| UX traceability | All 171 SRS requirements across 23 families are mapped to a concrete screen/state/pattern or explicitly dispositioned; patient, dashboard, authorization, accessibility, localization, report/export, sensitive data, case, survey and QR concerns link to API, workflow, threat and planned tests. The earlier 165 result omitted the six `NFR-I18N-*` identifiers only because of a matcher defect; the matrix itself already contained them. |
 
 ## Unresolved questions and production dependencies
 
-- `NON_BLOCKING_REFINEMENT`: DQ-001 complaint-classification permission; DQ-002 historical display labels; DQ-010 manual report rerun; DQ-013 visual identity; DQ-014 patient presentation model; DQ-015 dashboard/report style.
+- `NON_BLOCKING_REFINEMENT`: DQ-001 complaint-classification permission; DQ-002 historical display labels; DQ-010 manual report rerun. The final DQ-013 asset inputs (official logo source, exact brand values, approved photography and typography) also remain non-blocking.
 - `REQUIRED_BEFORE_PRODUCTION`: DQ-003 through DQ-008 and DQ-011/DQ-012, corresponding to DEC-017 through DEC-021, DEC-023 and DEC-025 through DEC-032 as applicable.
 - `DEFERRED_POST_V1`: DQ-009 future connectors and all approved Version 1 exclusions.
 
@@ -63,10 +63,10 @@ No contradiction among approved SRS, owner decisions, Phase 1A and Phase 1B was 
 ## Recommendations
 
 1. Approve the Phase 1 design package with the non-blocking actions above.
-2. Before Phase 5 implementation, decide DQ-014; the current recommendation is the hybrid patient model.
+2. Implement the DQ-014/DL-060 hybrid patient model and validate its approximately one-minute target across TR/AR/EN, RTL, keyboard, screen reader, large text, slow network and recovery conditions.
 3. Resolve DQ-001/DQ-002 before their Phase 5-6 implementation points and DQ-010 before Phase 9.
 4. Keep all production gates open until named owner evidence is recorded.
 
 ## Readiness
 
-Phase 1C is complete and ready for project-owner review. The combined recommendation is `APPROVE_WITH_NON_BLOCKING_ACTIONS`. This does not itself approve Phase 1 or authorize Phase 2. **Phase 2 has not started.**
+Phase 1C is complete. The project owner accepted the combined `APPROVE_WITH_NON_BLOCKING_ACTIONS` recommendation in `PHASE_1_OWNER_APPROVAL.md`. **Phase 1 is approved and Phase 2 has not started.**

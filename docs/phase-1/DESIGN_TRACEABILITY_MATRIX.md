@@ -2,7 +2,7 @@
 
 ## Method and completeness
 
-Every SRS Version 1 requirement is mapped exactly once below by its contiguous family range. Each displayed numeric range is inclusive. The verification script compares the expanded ranges with the identifiers extracted from `SRS_V1.md`; omissions and duplicates fail the Phase 1A gate.
+Every SRS Version 1 requirement is mapped exactly once below by its contiguous family range. Each displayed numeric range is inclusive. The authoritative inventory is **171 requirements across 23 families**. The verification matcher permits digits in family names so `NFR-I18N-001` through `NFR-I18N-006` cannot be omitted. Expanded-range comparison against `SRS_V1.md` yields 171 mapped, zero missing, zero extra and zero duplicate IDs; see `SRS_TRACEABILITY_RECONCILIATION.md`.
 
 Abbreviations: **DM** domain model, **ERD** database design, **MB** module boundaries, **API** API boundaries, **CTX** context/containers, **INT** integration architecture, **DC** data classification. Implementation phases follow the approved roadmap; design artifacts do not implement the behavior.
 

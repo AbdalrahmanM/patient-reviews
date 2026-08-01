@@ -73,7 +73,7 @@ An item is checked only with reviewable evidence. Phase 1A approval does not app
 - [x] FS-001 through FS-040 are unique and define transaction, safe UX, retry/idempotency, audit/telemetry/alert, recovery, consistency, and tests.
 - [x] Security tests map requirements, threats, workflows, modules, categories, phases, and evidence status; no tests are falsely reported implemented.
 - [x] No production-only decision is falsely closed and no deferred feature enters Version 1.
-- [x] Phase 1 remains incomplete until Phase 1C and final owner approval.
+- [x] Phase 1B was correctly held incomplete until Phase 1C and final owner approval; both later gates are now satisfied.
 
 ## Phase 1C - interface and validation design
 
@@ -83,7 +83,7 @@ An item is checked only with reviewable evidence. Phase 1A approval does not app
 - [x] One shared staff-dashboard IA/navigation model is preserved; hidden navigation is explicitly not authorization.
 - [x] Every role view applies permission, assignment, scope, explicit deny and doctor eligibility where applicable.
 - [x] Doctor-evaluation details remain restricted to eligible SA/GM/CMO; DM/QPE and named-physician evaluation remain excluded.
-- [x] The recommended hybrid patient flow supports the approximately one-minute target without making the recommendation an approved decision.
+- [x] The project-owner-approved hybrid patient flow supports the approximately one-minute target, inline conditional requirements, accessibility, RTL, slow-network and error-recovery needs.
 - [x] Any rating <=3 immediately reveals the structured reason and mandatory free-text explanation; the explanation is never hidden while required.
 - [x] Turkish, Arabic and English have functional parity; Arabic RTL, mixed direction and screen-reader order are explicit.
 - [x] WCAG 2.2 AA is the design target with objective AX-001 through AX-015 checks.
@@ -102,9 +102,11 @@ An item is checked only with reviewable evidence. Phase 1A approval does not app
 
 ## Final Phase 1 exit gate
 
-- [ ] Phase 1A, 1B, and 1C are approved by the project owner. **Pending separate project-owner approval.**
+- [x] Phase 1A, 1B, and 1C are approved by the project owner in `PHASE_1_OWNER_APPROVAL.md`.
 - [x] All `BLOCKER_BEFORE_PHASE_2` questions are resolved in the decision log and reconciled across artifacts; none remains open.
 - [x] Required external privacy/security/architecture review findings are recorded or assigned to explicit production/later gates.
 - [x] Documentation checks, Mermaid structure, internal links, requirement/workflow/threat/decision references, Markdown tables, screen/state uniqueness, scope conformance, Git diff checks and source-DOCX hash verification pass.
 - [x] `PROJECT_STATUS.md`, `CHANGELOG.md`, traceability and decision/open-question registers match the current facts; `ARCHITECTURE_AUDIT.md` required no change because no new architectural inconsistency or material risk was found.
 - [x] The gate rule is preserved: Phase 2 scaffolding may begin only after project-owner approval; Phase 2 has not started and no unsafe production placeholder was introduced.
+- [x] The authoritative SRS inventory is reconciled at 171 requirements across 23 families; design and UX matrices each cover all 171 with zero missing, extra or duplicate IDs.
+- [x] DQ-013, DQ-014 and DQ-015 are resolved by DL-059 through DL-061; final visual assets remain non-blocking inputs rather than design blockers.

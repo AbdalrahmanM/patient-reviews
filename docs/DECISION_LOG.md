@@ -79,6 +79,20 @@ These 15 entries are the authoritative, once-only records closing the former cod
 | DL-057 | 2026-08-01 | DEC-022 | Approve the provisional Turkish/hospital privacy and legal logical baseline, required privacy workflow records, named-role ownership requirement, and synthetic-data-only restriction pending formal production validation. | Approved for logical design only | Project owner |
 | DL-058 | 2026-08-01 | DEC-024 | Approve the transactional append/outbox audit architecture, minimum event envelope, application append-only behavior, separation from CaseActivity, and prohibited payload fields. Production audit operations remain gated. | Approved for logical design only | Project owner |
 
+## Phase 1 project-owner decisions approved on 2026-08-01
+
+These decisions close the remaining Phase 1 UX questions. They do not approve final brand assets and do not close any production or pilot gate.
+
+| ID | Date | Design question | Approved outcome | Status | Authority |
+| --- | --- | --- | --- | --- | --- |
+| DL-059 | 2026-08-01 | DQ-013 | Approve a modern, clean, corporate healthcare direction using white and calm blue-based surfaces, semantic design tokens, accessible contrast, non-color cues, calm patient screens, and professional institutional staff screens. Use the official Medar logo when an approved source asset is supplied. Exact brand values and final assets remain non-blocking implementation inputs. | Approved | Project owner |
+| DL-060 | 2026-08-01 | DQ-014 | Approve the hybrid patient model: brief language/introduction stage; one compact scrolling page with six ratings; inline structured reason and mandatory free text for any rating <=3; optional inline contact/phone fields; one submit action; and a dedicated localized success result. One-question-per-page is excluded from Version 1. | Approved | Project owner |
+| DL-061 | 2026-08-01 | DQ-015 | Approve summary-first GM/Senior Management views, operational DM/QPE views, clinical-quality CMO views, governance-oriented Super Admin views, moderate default table density, persistent desktop role-aware navigation where space permits, responsive staff adaptations, and formal simplified print/export layouts with required scope metadata and no phone representation. | Approved | Project owner |
+
+## Phase 1 approval
+
+On 2026-08-01 the project owner reviewed the Phase 1A, Phase 1B, and Phase 1C design package, accepted the final `APPROVE_WITH_NON_BLOCKING_ACTIONS` recommendation, and approved Phase 1 on branch `phase-1/system-design`. The governed statement is **PHASE 1 APPROVED — READY FOR PROJECT SETUP**. This approval permits Phase 2 to establish only the approved repository toolchain and implementation foundations; Phase 2 has not started. Production/pilot gates, synthetic-data-only restrictions, Version 1 exclusions, and remaining non-blocking refinements continue unchanged.
+
 ## Decision-recording procedure
 
 1. Reference the related open-question ID and source section.

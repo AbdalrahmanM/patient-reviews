@@ -4,7 +4,7 @@
 
 **`APPROVE_WITH_NON_BLOCKING_ACTIONS`**
 
-The Phase 1A, 1B and 1C documentation set is complete, internally traceable and consistent with the approved SRS and owner decisions. No `BLOCKER_BEFORE_PHASE_2` remains. The recommendation is for the project owner; it is not self-approval. Phase status is **PHASE 1 COMPLETE - PENDING PROJECT-OWNER APPROVAL**, and Phase 2 must not start until that approval is recorded.
+The Phase 1A, 1B and 1C documentation set is complete, internally traceable and consistent with the approved SRS and owner decisions. No `BLOCKER_BEFORE_PHASE_2` remains. The project owner accepted this recommendation on 2026-08-01. Phase status is **PHASE 1 APPROVED — READY FOR PROJECT SETUP**; Phase 2 has not started.
 
 ## Phase 1 scope and artifact inventory
 
@@ -31,13 +31,13 @@ Phase 1 covers context/containers/trust, domain and logical database design, mod
 | Data protection | Phone envelope/decrypt boundary, reports/exports/backups/environments | DEC-021/023/028/030 |
 | Audit/monitoring | Audit/CaseActivity/telemetry/alerts/outboxes separated; safe event catalog | DEC-021/024/029 production operations |
 | Jobs/recovery | Unique runs, leases, stages, snapshots, delivery and 40 failures | DEC-018/019/020/030 |
-| UX | Principles, IA, navigation, design system and 107 screen states complete | DQ-013..015 non-blocking visual decisions |
+| UX | Principles, IA, navigation, design system and 107 screen states complete; DQ-013..015 approved | Final brand assets and implementation/pilot evidence remain |
 | Accessibility | WCAG 2.2 AA target and AX-001..015 objective checks | Implementation evidence and DEC-031 approval |
 | Localization | TR/AR/EN parity, Arabic RTL/mixed-direction/screen-reader/print rules | DEC-031 approvers/gate |
 | Responsive design | Mobile through print, zoom, large text, keyboard, touch, slow network | Implementation visual evidence |
 | Role views | SA, GM/Senior Management, CMO, DM and QPE boundaries complete | Default-denied actions remain gated |
 | Print/export | Scope/filter/snapshot/confidentiality, Excel/PDF, phone exclusion, formula/PDF controls | DEC-020/021/030; CSV remains out of V1 |
-| Traceability | All SRS families dispositioned; UI mappings link API/workflow/threat/state/test | Concrete code/test paths added only after implementation |
+| Traceability | All 171 SRS requirements across 23 families dispositioned; UI mappings link API/workflow/threat/state/test | Concrete code/test paths added only after implementation |
 
 ## Blockers, gates and refinements
 
@@ -51,7 +51,7 @@ DEC-017 through DEC-021, DEC-023 and DEC-025 through DEC-032 remain open. They c
 
 ### Non-blocking refinements
 
-DQ-001, DQ-002, DQ-010 and DQ-013 through DQ-015. They have explicit later dependencies and do not block Phase 2 scaffolding.
+DQ-001, DQ-002 and DQ-010 have explicit later dependencies and do not block Phase 2 setup. DQ-013 through DQ-015 are resolved; the official logo source, exact brand values, approved hospital photography and final typography remain non-blocking implementation inputs, and compact table density remains an optional later refinement.
 
 ### Deferred post-Version-1 features
 
@@ -63,16 +63,16 @@ No unresolved contradiction remains. The brief's conditional CSV request is subo
 
 ## Acceptance-checklist result
 
-Phase 1A, Phase 1B and Phase 1C documentation checks pass. Required artifacts, role/patient views, unique screen/state IDs, access restrictions, low-rating/contact rules, multilingual/RTL/accessibility/print/export behavior and traceability are documented. Production gates remain explicitly non-passable until their decisions/evidence exist. Project-owner approval is the only remaining Phase 1 governance action and is deliberately unchecked in the acceptance checklist.
+Phase 1A, Phase 1B and Phase 1C documentation checks pass. Required artifacts, role/patient views, unique screen/state IDs, access restrictions, low-rating/contact rules, multilingual/RTL/accessibility/print/export behavior and all 171 SRS requirements are documented. Production gates remain explicitly non-passable until their decisions/evidence exist. Project-owner approval is recorded and the acceptance checklist is closed.
 
 ## Implementation-readiness risks
 
 1. Authorization, doctor eligibility and default-denied sensitive commands demand exhaustive negative tests from Phase 3 onward.
 2. DQ-002 should be decided before response snapshot implementation to avoid migration/reproduction ambiguity.
-3. DQ-014 should be decided before patient component composition; usability testing must validate the one-minute goal across TR/AR/EN.
+3. The approved hybrid model must be implemented faithfully; usability testing must validate the one-minute goal across TR/AR/EN.
 4. No real patient data may be used until privacy/legal approval; synthetic fixtures must remain obvious.
 5. Production gates require named hospital/security/privacy/operations owners and evidence, not engineering assumptions.
 
 ## Final gate statement
 
-The design package meets the conditions for a project-owner decision of `APPROVE_WITH_NON_BLOCKING_ACTIONS`: all required Phase 1 artifacts exist, no Phase 2 blocker remains, patient and role wireframes and UX traceability are complete, approved decisions and exclusions are preserved, and no application code was created. Until that owner decision is recorded, Phase 2 remains unauthorized and not started.
+The project owner approved the design package with non-blocking actions: all required Phase 1 artifacts exist, no Phase 2 blocker remains, patient and role wireframes and UX traceability are complete, approved decisions and exclusions are preserved, and no application code was created. **PHASE 1 APPROVED — READY FOR PROJECT SETUP.** Phase 2 has not started.

@@ -4,6 +4,8 @@
 
 This matrix maps major source requirements to planning boundaries and verification categories. Phase 1A logical module names are approved design labels, not source-code package names. Detailed SRS-to-domain/entity/module/API/control/test mapping is maintained in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`.
 
+The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
+
 Status values:
 
 - **Baseline documented**: represented in the documentation baseline; no code exists.
@@ -112,7 +114,7 @@ Phase 1A status is **design documented, not implemented**. No new blocker before
 | Forty consistency and recovery scenarios | `docs/phase-1/FAILURE_AND_RECOVERY_SCENARIOS_V1.md` |
 | Planned requirement/threat/workflow security evidence | `docs/phase-1/SECURITY_TEST_STRATEGY_V1.md` |
 
-The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. At the Phase 1B checkpoint, Phase 1 remained incomplete pending Phase 1C and owner approval; Phase 1C is now documented and owner approval remains pending.
+The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. At the Phase 1B checkpoint, Phase 1 correctly remained incomplete pending Phase 1C and owner approval; both gates are now complete.
 
 ## Phase 1C UX and interface evidence
 
@@ -127,4 +129,4 @@ The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. 
 | Requirement-to-UX coverage | `UX_TRACEABILITY_MATRIX.md` |
 | Phase reviews | `PHASE_1C_REVIEW_REPORT.md`, `PHASE_1_FINAL_REVIEW.md` |
 
-Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. Phase 1 documentation is complete pending project-owner approval; implementation and test evidence do not yet exist.
+Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. DQ-013 through DQ-015 are approved as DL-059 through DL-061. Phase 1 is approved and ready for project setup; Phase 2 has not started, and implementation/test evidence does not yet exist.

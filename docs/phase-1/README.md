@@ -2,9 +2,9 @@
 
 ## Status and authority
 
-- Status: **PHASE 1 COMPLETE - PENDING PROJECT-OWNER APPROVAL**
+- Status: **PHASE 1 APPROVED — READY FOR PROJECT SETUP**
 - Scope: Phase 1A architecture/domain/API foundations, Phase 1B security/workflow design, and Phase 1C UX architecture, role wireframes, responsive/accessibility/localization, state, print/export, and final review.
-- Implementation status: documentation only; no Phase 2 scaffolding or runtime code is authorized.
+- Implementation status: documentation only; Phase 2 has not started. The approval permits later Phase 2 repository/toolchain foundations only within the approved design.
 
 The precedence order is: dated approved owner decisions; the approved SRS Version 1; approved ADRs within their technical scope when consistent with the SRS; the preserved architecture DOCX; then derived matrices, audits, and explanatory documents. A contradiction is never resolved silently.
 
@@ -56,6 +56,8 @@ The precedence order is: dated approved owner decisions; the approved SRS Versio
 | `UX_TRACEABILITY_MATRIX.md` | SRS-to-screen/API/workflow/threat/state/test mapping |
 | `PHASE_1C_REVIEW_REPORT.md` | Phase 1C completeness and readiness assessment |
 | `PHASE_1_FINAL_REVIEW.md` | Combined Phase 1A/1B/1C approval recommendation |
+| `SRS_TRACEABILITY_RECONCILIATION.md` | Reproducible reconciliation of the authoritative 171 requirements and the erroneous 165 count |
+| `PHASE_1_OWNER_APPROVAL.md` | Formal project-owner approval, residual gates and Phase 2 entry conditions |
 
 ## Baseline invariants
 
@@ -71,4 +73,4 @@ The precedence order is: dated approved owner decisions; the approved SRS Versio
 
 ## Phase boundary
 
-Phase 1A, 1B and 1C design documentation is complete and the final review recommends approval with non-blocking actions. Project-owner approval remains a separate governed gate. Phase 2 must not start until that approval is recorded.
+Phase 1A, 1B and 1C design documentation is complete and was approved by the project owner on 2026-08-01 with the remaining non-blocking actions and production/pilot gates preserved. The SRS inventory is reconciled at 171 requirements across 23 families. Phase 2 has not started; it may establish only the approved repository toolchain and implementation foundations, using synthetic data until the privacy/legal production gate is satisfied.
