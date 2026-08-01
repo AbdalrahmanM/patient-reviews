@@ -2,6 +2,75 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Phase 1 project-owner approval and closure
+
+### Added
+
+- `docs/phase-1/PHASE_1_OWNER_APPROVAL.md` with the formal approval record, reviewed artifacts, remaining gates and Phase 2 entry conditions.
+- `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md` with the reproducible 171-versus-165 count reconciliation.
+
+### Changed
+
+- Recorded DQ-013, DQ-014 and DQ-015 as project-owner decisions DL-059 through DL-061.
+- Confirmed the authoritative SRS contains 171 requirements across 23 families. The reported 165 count was caused by excluding the six `NFR-I18N-*` identifiers through an identifier-matcher defect; both design and UX matrices already mapped all six.
+- Set the status to **PHASE 1 APPROVED — READY FOR PROJECT SETUP** while preserving every production/pilot gate, non-blocking asset input, synthetic-data restriction, and post-Version-1 exclusion.
+
+### Repository state
+
+- Documentation/governance changes only. Phase 2 was not started; no application code, manifest, dependency, schema, migration, container, Azure, or CI/CD artifact was created. No commit, push, merge, or main-branch change was performed.
+
+## 2026-08-01 - Phase 1C UX design and final Phase 1 review
+
+### Added
+
+- UX principles, information architecture, role-aware navigation, non-code design-system foundations, and responsive/accessibility/localization contracts.
+- Detailed patient, Super Admin, Department Manager, Senior Management, Chief Medical Officer, and Quality/Patient Experience low-fidelity wireframes with unique screen IDs.
+- Reusable interaction-state catalog, privacy/scope-safe print and export layouts, UX traceability, Phase 1C review, and combined Phase 1 final review.
+
+### Changed
+
+- Extended Phase 1 traceability and acceptance evidence to cover screens, states, workflows, threats, accessibility, localization, responsive behavior, print and export.
+- Added non-blocking owner questions for final visual identity, patient presentation model, and dashboard/report presentation preferences without reopening approved decisions.
+- Set Phase 1 to complete pending separate project-owner approval; Phase 2 remains not started.
+
+### Repository state
+
+- Documentation only; no application code, manifests, dependencies, schema, migrations, runtime/deployment/CI resources, commit, merge, or push.
+
+## 2026-08-01 - Phase 1B security and workflow design
+
+### Added
+
+- Detailed sequence/workflow catalog covering 105 public, administration, identity, case, sensitive-data, reporting, Worker, audit, and outbox workflows.
+- Formal STRIDE, privacy, abuse, authorization, and data-scope threat model with assets, trust boundaries, controls, residual risk, and verification.
+- Identity/session, public abuse prevention, data protection/cryptography, audit/monitoring, background-job/delivery, failure/recovery, security-test, and Phase 1B review artifacts.
+
+### Changed
+
+- Extended Phase 1 traceability with workflow, threat/control, security-document, and planned-test mappings.
+- Expanded design questions and objective Phase 1B acceptance evidence without closing production decisions.
+- Marked security and workflow design complete while keeping Phase 1 incomplete pending Phase 1C.
+
+### Repository state
+
+- Documentation only; no application code, manifests, dependencies, schema, migrations, runtime/deployment/CI resources, commit, merge, or push.
+
+## 2026-08-01 - Phase 1A system design foundations
+
+### Added
+
+- `docs/phase-1/` with system context/container/trust diagrams, domain model, bounded logical ERDs, module contracts, logical API contracts, integration/outbox design, data classification, design traceability, open design questions, and Phase 1 acceptance checks.
+
+### Changed
+
+- Marked Phase 1 in progress without declaring it complete.
+- Linked the primary traceability and architecture audit to the Phase 1A design baseline.
+- Preserved all approved Phase 0 decisions, production/pilot gates, and Version 1 exclusions.
+
+### Repository state
+
+- Added documentation only: no application code, package/dependency manifests, Prisma schema/migrations, containers, Azure/CI/CD artifacts, dependency installation, commit, or push.
+
 ## 2026-08-01 - Phase 0 approval and SRS Version 1
 
 ### Added

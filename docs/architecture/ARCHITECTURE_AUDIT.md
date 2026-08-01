@@ -6,9 +6,13 @@
 - Audited source: `docs/source/Technical_Architecture_Implementation_Plan.docx`, Version 1.0, dated August 1, 2026
 - Audit date: August 1, 2026
 - Scope: architecture and documentation baseline only
-- Status: Phase 0 findings reconciled; production findings remain open
+- Status: Phase 0 findings reconciled; Phase 1A/1B logical design documented; production findings remain open
 
 > Status update (2026-08-01): this audit preserves the findings that existed before the final Phase 0 approvals. All former coding blockers are resolved in the approved SRS and specialist Version 1 contracts. Production/pilot findings remain open in `docs/OPEN_QUESTIONS.md`; historical wording below must not be used to reopen an approved decision.
+
+> Phase 1A update (2026-08-01): `docs/phase-1/` documents context/container/trust boundaries, aggregate and logical relational design, module/API ownership, transactional integration and audit outboxes, data classification, design traceability, and the acceptance gate. This closed the Phase 1A documentation portions of the prior design recommendations without claiming implementation or production readiness. No approved Phase 0 decision was reopened and no new blocker before Phase 2 was introduced.
+
+> Phase 1B update (2026-08-01): detailed workflows, a formal threat register, exact authorization order, session/abuse/cryptography/audit/monitoring designs, recoverable Worker delivery, forty failure scenarios, and planned security evidence now address the logical-design portions of the audit's threat-model, authorization, identity/session, public-abuse, encryption, audit-integrity, export, Worker, and observability gaps. Production configuration, operational ownership, independent review, and Phase 1C interface/wireframe work remain open; no production finding is closed by this update.
 
 ## Phase 0 reconciliation
 

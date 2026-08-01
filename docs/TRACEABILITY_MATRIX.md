@@ -2,7 +2,9 @@
 
 ## Use and classification
 
-This matrix maps major source requirements to planning boundaries and verification categories. Planned module names are **architectural planning labels**, not yet approved source-code package names. Their final boundaries are a Phase 1 design decision.
+This matrix maps major source requirements to planning boundaries and verification categories. Phase 1A logical module names are approved design labels, not source-code package names. Detailed SRS-to-domain/entity/module/API/control/test mapping is maintained in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`.
+
+The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
 Status values:
 
@@ -82,3 +84,49 @@ Status values:
 ## Maintenance rule
 
 When implementation begins, replace planning labels with approved module paths, link tests/migrations/ADRs, and update status without removing the original source-section reference.
+
+## Phase 1A design evidence
+
+| Traceability concern | Phase 1A artifacts |
+| --- | --- |
+| Architecture and trust boundaries | `docs/phase-1/SYSTEM_CONTEXT_AND_CONTAINERS.md` |
+| Domain ownership and invariants | `docs/phase-1/DOMAIN_MODEL_V1.md` |
+| Logical relational constraints | `docs/phase-1/DATABASE_ERD_V1.md` |
+| Modular-monolith ownership/dependencies | `docs/phase-1/MODULE_BOUNDARIES_V1.md` |
+| Public, staff, Worker, and future API boundaries | `docs/phase-1/API_BOUNDARIES_V1.md` |
+| Outbox/event/future integration contracts | `docs/phase-1/INTEGRATION_ARCHITECTURE_V1.md` |
+| Data handling and privacy controls | `docs/phase-1/DATA_CLASSIFICATION_V1.md` |
+| Complete SRS family coverage and planned tests | `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md` |
+
+Phase 1A status is **design documented, not implemented**. No new blocker before Phase 2 was introduced; production decisions remain open exactly as recorded in `docs/OPEN_QUESTIONS.md`.
+
+## Phase 1B security and workflow evidence
+
+| Concern | Phase 1B artifacts |
+| --- | --- |
+| Detailed public/staff/case/data/report/audit behavior | `docs/phase-1/WORKFLOW_SEQUENCE_DESIGN_V1.md` |
+| STRIDE/privacy/abuse/authorization risks and controls | `docs/phase-1/THREAT_MODEL_V1.md` |
+| Entra, JIT, session, policy order, revocation, step-up | `docs/phase-1/IDENTITY_AND_SESSION_SECURITY_V1.md` |
+| Public survey abuse/rate/duplicate/CAPTCHA design | `docs/phase-1/PUBLIC_SURVEY_ABUSE_PREVENTION_V1.md` |
+| Phone/data/report/export/backup/environment protection | `docs/phase-1/DATA_PROTECTION_AND_CRYPTOGRAPHY_V1.md` |
+| Audit/activity/telemetry/alert/outbox separation | `docs/phase-1/AUDIT_AND_MONITORING_DESIGN_V1.md` |
+| Scheduling, leases, snapshots, artifacts, delivery/restart | `docs/phase-1/BACKGROUND_JOBS_AND_DELIVERY_V1.md` |
+| Forty consistency and recovery scenarios | `docs/phase-1/FAILURE_AND_RECOVERY_SCENARIOS_V1.md` |
+| Planned requirement/threat/workflow security evidence | `docs/phase-1/SECURITY_TEST_STRATEGY_V1.md` |
+
+The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. At the Phase 1B checkpoint, Phase 1 correctly remained incomplete pending Phase 1C and owner approval; both gates are now complete.
+
+## Phase 1C UX and interface evidence
+
+| Concern | Phase 1C artifacts |
+| --- | --- |
+| UX rules, IA and navigation | `UX_PRINCIPLES_V1.md`, `INFORMATION_ARCHITECTURE_V1.md`, `NAVIGATION_AND_ROLE_VIEWS_V1.md` |
+| Component/design baseline | `DESIGN_SYSTEM_FOUNDATIONS_V1.md` |
+| Patient and staff role views | `PATIENT_MOBILE_WIREFRAMES_V1.md` and five staff-role wireframe documents |
+| Responsive/accessibility/localization | `RESPONSIVE_BEHAVIOR_V1.md`, `ACCESSIBILITY_AND_LOCALIZATION_V1.md` |
+| Interaction/error/security states | `INTERACTION_AND_STATE_CATALOG_V1.md` |
+| Print/export/artifact presentation | `PRINT_AND_EXPORT_LAYOUTS_V1.md` |
+| Requirement-to-UX coverage | `UX_TRACEABILITY_MATRIX.md` |
+| Phase reviews | `PHASE_1C_REVIEW_REPORT.md`, `PHASE_1_FINAL_REVIEW.md` |
+
+Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. DQ-013 through DQ-015 are approved as DL-059 through DL-061. Phase 1 is approved and ready for project setup; Phase 2 has not started, and implementation/test evidence does not yet exist.

@@ -4,6 +4,8 @@
 
 All 15 former coding blockers were approved by the project owner on 2026-08-01 and are recorded in `docs/DECISION_LOG.md`. No coding blocker remains open.
 
+Phase 1 design questions DQ-013, DQ-014, and DQ-015 were resolved by the project owner on 2026-08-01 as DL-059 through DL-061. They are not open production questions. Final logo, brand-color, photography, and typography assets remain non-blocking implementation inputs.
+
 Open canonical decisions:
 
 - `REQUIRED_BEFORE_PRODUCTION`: 14

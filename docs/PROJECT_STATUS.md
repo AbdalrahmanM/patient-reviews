@@ -4,9 +4,9 @@
 
 - Project: Medar Patient Experience Platform
 - Date: August 1, 2026
-- Current phase: Phase 0 - Requirements Baseline
-- Phase status: **PHASE 0 APPROVED — READY FOR SYSTEM DESIGN**
-- Next phase: Phase 1 - System Design (not started)
+- Current phase: Phase 1 - System Design
+- Phase status: **PHASE 1 APPROVED — READY FOR PROJECT SETUP**
+- Current workstream: Phase 1 formally closed; Phase 2 has not started
 - Repository: Git initialized; documentation-only baseline
 - Application code: None
 - Dependencies installed: None
@@ -22,19 +22,11 @@
 - Reconciled QR assignment history (DEC-010) from QR entropy/collision and abuse parameters (DEC-025).
 - Preserved every Version 1 exclusion.
 
-## Phase 1 gate
+## Phase 1 progress
 
-Phase 0 is approved and system design may begin. This status does not start or complete Phase 1. Source-defined Phase 1 outputs remain:
+Phase 0 remains approved. Phase 1A foundations, Phase 1B security/workflow design and Phase 1C UX/interface design are documented in `docs/phase-1/`. The project owner approved the complete package on 2026-08-01 after resolving DQ-013, DQ-014, and DQ-015 and reconciling the SRS inventory as 171 requirements across 23 families. Phase 2 has not started.
 
-- architecture diagram;
-- database ERD;
-- API and module boundaries;
-- QR flow;
-- survey-versioning design;
-- threat model; and
-- interface wireframes.
-
-No Phase 2 setup or application scaffolding is authorized by this status.
+Phase 1C adds a complete public/staff/Admin information architecture; permission- and scope-aware navigation; non-code design-system foundations; forty-five patient states; role-specific Super Admin, Department Manager, General Manager/Senior Management, Chief Medical Officer and Quality/Patient Experience wireframes; responsive, WCAG 2.2 AA, TR/AR/EN and Arabic RTL rules; forty-three reusable states; print/Excel/PDF layouts; and UX traceability. Production and pilot values remain open under DEC-017 through DEC-021, DEC-023, and DEC-025 through DEC-032. Synthetic data remains mandatory until formal privacy/legal approval. Phase 2 may establish the repository toolchain and implementation foundations only within the approved design; this status does not start it.
 
 ## Open production and pilot gates
 
