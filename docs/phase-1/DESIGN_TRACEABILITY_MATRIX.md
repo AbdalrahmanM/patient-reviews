@@ -1,4 +1,4 @@
-# Phase 1A Design Traceability Matrix
+# Phase 1 Design Traceability Matrix
 
 ## Method and completeness
 
@@ -47,3 +47,26 @@ Abbreviations: **DM** domain model, **ERD** database design, **MB** module bound
 ## Planned implementation evidence
 
 When implementation starts, this matrix must add concrete module paths, migrations, API contract files, test IDs, and ADRs without removing the SRS mapping. “Design mapped” does not mean implemented or tested.
+
+## Phase 1B security/workflow crosswalk
+
+The Phase 1A rows above provide domain concept, logical entity, module, API operation, control/diagram, implementation phase, and planned test category for every SRS ID. This supplemental crosswalk adds workflow, threat/control, security-design document, and concrete planned security-test IDs without duplicating requirement coverage.
+
+| SRS family | Workflow IDs | Threat/control IDs | Phase 1B design evidence | Planned security tests / implementation phase |
+| --- | --- | --- | --- | --- |
+| `FR-SCOPE-001`-`008`, `FR-UI-001`-`003` | Category diagrams; all workflow boundaries | TB-01..15, TH-SUP-001..003 | Threat model, identity/session, data protection, review report | ST-SCA/SECRET/SAST/CONT; P2-11 |
+| `FR-ACTOR-001`-`011` | WF-AUTH-001..015, WF-CASE-004/017, WF-REPORT-004/005/008 | TH-SPF-001..003, TH-EOP-001..008, TH-ID-002/004 | Identity/session, threat model | ST-AUTH-001..005, ST-ID-001/002, ST-SES-001..003; P3-8 |
+| `FR-ORG-001`-`005` | WF-ADMIN-013/014/017, WF-AUTH-011 | TH-TMP-003, TH-EOP-006, TH-ID-002 | Workflow, threat, failure FS-024/025/040 | ST-AUTH-003, ST-QR-002; P3-6 |
+| `FR-SURVEY-001`-`006`, `FR-SURVEY-LC-001`-`007` | WF-ADMIN-001..011 | TH-TMP-005/006, TH-REP-001 | Workflow, audit catalog, threat model | ST-VAL-001, ST-XSS-001, ST-AUD-001; P4 |
+| `FR-QR-001`-`012` | WF-PUBLIC-001/002/020, WF-ADMIN-012..017 | TH-TMP-003/004, TH-ID-006, TH-ABUSE-002, TH-DOS-001 | Abuse prevention, workflow, failures FS-001/003/039 | ST-QR-001/002, ST-ABUSE-001; P4-5 |
+| `FR-PATIENT-001`-`008`, `FR-RESP-001`-`006` | WF-PUBLIC-003..020, WF-AUDIT-003 | TH-TMP-001/006/014, TH-REP-003, TH-PRIV-001, TH-ABUSE-003/004 | Workflow, abuse, data protection, failures FS-002/005..017 | ST-DOM-001, ST-VAL-001, ST-IDEM-001, ST-DUP-001, ST-CRYPTO-002; P5-6 |
+| `FR-LOW-001`-`009` | WF-PUBLIC-007..011, WF-CASE-001..003 | TH-TMP-001/002/006 | Workflow, threat, failure FS-012/013/036 | ST-DOM-001, ST-XSS-001; P5-6 |
+| `FR-CASE-001`-`010` | WF-CASE-001..017, WF-AUDIT-009 | TH-TMP-002/007, TH-REP-002, TH-EOP-006..008 | Workflow, audit, failures FS-037/038 | ST-DOM-002, ST-AUTH-003/004, ST-BOLA-001, ST-AUD-001; P6-8 |
+| `FR-REPORT-001`-`011`, `FR-NOTIFY-001`-`007` | WF-REPORT-001..015 | TH-TMP-009..012, TH-REP-004, TH-ID-004/005/007, TH-DOS-004/005 | Background jobs, audit, failures FS-018..020/027..031/040 | ST-REPORT-001, ST-EXPORT-001..003, ST-WORK-001, ST-MAIL-001; P7-9 |
+| `SEC-AUTH-001`-`012` | WF-AUTH-001..015, WF-DATA-002..005/008 | TH-SPF-001..005, TH-EOP-001..009 | Identity/session, threat model, failures FS-021..026 | ST-AUTH-001..005, ST-ID-001/002, ST-SES-001..003, ST-CSRF-001; P3/10 |
+| `SEC-DATA-001`-`016` | All external workflows; WF-DATA-001..011 | TH-TMP-006/008/010/011/014/015, TH-ID-001/003/005/008..010, TH-PRIV-001..004 | Data protection, abuse prevention, threat model | ST-VAL/XSS/INJ/SSRF/CRYPTO/PHONE/LOG/EXPORT/BACKUP; P3-12 |
+| `SEC-AUDIT-001`-`006` | WF-AUDIT-001/003/008..010 and all sensitive workflows | TH-TMP-007, TH-REP-001..004, TH-ID-001 | Audit/monitoring, workflow, failures FS-014/016/029 | ST-AUD-001..003, ST-LOG-001; P3-10 |
+| `NFR-I18N-001`-`006`, `NFR-ACCESS-001`-`003` | WF-PUBLIC-004/005/008..011/018/019, WF-ADMIN-005..008 | TH-TMP-006, TH-ABUSE-005 | Workflow, abuse, data protection | ST-ABUSE-002, ST-XSS-001; P4-5/9; DEC-031 evidence |
+| `NFR-PERF-001`-`004`, `NFR-AVAIL-001`-`002`, `NFR-OPS-001` | WF-PUBLIC-001..020, WF-REPORT-001..015, WF-AUDIT-004..007 | TH-DOS-001..005, TH-SUP-001..003 | Background jobs, failures FS-001..040, security strategy | ST-ABUSE/WORK/FAIL/SCA/SECRET/DAST/CONT/PEN/BACKUP; P5-12 |
+| `FR-INT-001`-`006` | WF-AUDIT-002/004..007 | TH-TMP-013, TH-REP-004, TH-SPF-005 | Audit/monitoring, background jobs, failure FS-032 | ST-OUT-001/002; P6/9/future contracts |
+| `FR-EXCL-001`-`012` | No V1 operational workflow; future boundary only | TH-TMP-015, TH-ABUSE-002, TH-SUP-002 | Threat model TB-13, abuse future-token section, review report | Scope/conformance review; future only |

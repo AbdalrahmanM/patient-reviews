@@ -97,3 +97,19 @@ When implementation begins, replace planning labels with approved module paths, 
 | Complete SRS family coverage and planned tests | `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md` |
 
 Phase 1A status is **design documented, not implemented**. No new blocker before Phase 2 was introduced; production decisions remain open exactly as recorded in `docs/OPEN_QUESTIONS.md`.
+
+## Phase 1B security and workflow evidence
+
+| Concern | Phase 1B artifacts |
+| --- | --- |
+| Detailed public/staff/case/data/report/audit behavior | `docs/phase-1/WORKFLOW_SEQUENCE_DESIGN_V1.md` |
+| STRIDE/privacy/abuse/authorization risks and controls | `docs/phase-1/THREAT_MODEL_V1.md` |
+| Entra, JIT, session, policy order, revocation, step-up | `docs/phase-1/IDENTITY_AND_SESSION_SECURITY_V1.md` |
+| Public survey abuse/rate/duplicate/CAPTCHA design | `docs/phase-1/PUBLIC_SURVEY_ABUSE_PREVENTION_V1.md` |
+| Phone/data/report/export/backup/environment protection | `docs/phase-1/DATA_PROTECTION_AND_CRYPTOGRAPHY_V1.md` |
+| Audit/activity/telemetry/alert/outbox separation | `docs/phase-1/AUDIT_AND_MONITORING_DESIGN_V1.md` |
+| Scheduling, leases, snapshots, artifacts, delivery/restart | `docs/phase-1/BACKGROUND_JOBS_AND_DELIVERY_V1.md` |
+| Forty consistency and recovery scenarios | `docs/phase-1/FAILURE_AND_RECOVERY_SCENARIOS_V1.md` |
+| Planned requirement/threat/workflow security evidence | `docs/phase-1/SECURITY_TEST_STRATEGY_V1.md` |
+
+The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. Phase 1B is design-only; tests and controls are planned, not implemented. Phase 1 remains incomplete until Phase 1C and owner approval.

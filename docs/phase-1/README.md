@@ -1,9 +1,9 @@
-# Phase 1A - System Design Foundations
+# Phase 1 - System Design
 
 ## Status and authority
 
-- Status: **PHASE 1 IN PROGRESS - SYSTEM DESIGN FOUNDATIONS**
-- Scope: architecture, domain model, logical relational design, module boundaries, API boundaries, integration seams, data classification, traceability, and acceptance criteria.
+- Status: **PHASE 1 IN PROGRESS - SECURITY AND WORKFLOW DESIGN COMPLETE**
+- Scope: Phase 1A architecture/domain/API foundations and Phase 1B workflow, threat, identity/session, abuse, cryptography, audit/monitoring, job reliability, failure recovery, and security-test design.
 - Implementation status: documentation only; no Phase 2 scaffolding or runtime code is authorized.
 
 The precedence order is: dated approved owner decisions; the approved SRS Version 1; approved ADRs within their technical scope when consistent with the SRS; the preserved architecture DOCX; then derived matrices, audits, and explanatory documents. A contradiction is never resolved silently.
@@ -29,6 +29,16 @@ The precedence order is: dated approved owner decisions; the approved SRS Versio
 | `DESIGN_TRACEABILITY_MATRIX.md` | Complete SRS-to-design and planned-test mapping |
 | `OPEN_DESIGN_QUESTIONS.md` | Genuine design, production, refinement, and post-Version-1 questions |
 | `PHASE_1_ACCEPTANCE_CHECKLIST.md` | Objective Phase 1A, 1B, and 1C acceptance gates |
+| `WORKFLOW_SEQUENCE_DESIGN_V1.md` | 105 public, administration, identity, case, sensitive-data, report, and audit workflows |
+| `THREAT_MODEL_V1.md` | STRIDE, privacy, abuse, authorization, assets, boundaries, risks, and controls |
+| `IDENTITY_AND_SESSION_SECURITY_V1.md` | Entra/JIT/session lifecycle and exact backend authorization order |
+| `PUBLIC_SURVEY_ABUSE_PREVENTION_V1.md` | Layered minimized abuse signals and risk classifications |
+| `DATA_PROTECTION_AND_CRYPTOGRAPHY_V1.md` | Logical phone-encryption, key, report/export, backup, and environment controls |
+| `AUDIT_AND_MONITORING_DESIGN_V1.md` | Audit/activity/telemetry/alert/outbox separation and action catalog |
+| `BACKGROUND_JOBS_AND_DELIVERY_V1.md` | Report scheduling, leases, snapshots, artifacts, retries, and recovery |
+| `FAILURE_AND_RECOVERY_SCENARIOS_V1.md` | Forty consistency-first failure and recovery scenarios |
+| `SECURITY_TEST_STRATEGY_V1.md` | Planned security evidence mapped to requirements, threats, workflows, modules, and phases |
+| `PHASE_1B_REVIEW_REPORT.md` | Consolidated Phase 1B completeness, risk, questions, and readiness review |
 
 ## Baseline invariants
 
@@ -44,4 +54,4 @@ The precedence order is: dated approved owner decisions; the approved SRS Versio
 
 ## Phase boundary
 
-Phase 1A does not complete Phase 1. The source also requires Phase 1B/1C work such as detailed QR and survey-versioning flows, a threat model, identity/session design, and interface wireframes. Those later deliverables remain governed by `PHASE_1_ACCEPTANCE_CHECKLIST.md`.
+Phase 1A and Phase 1B design artifacts do not complete Phase 1. Phase 1C interface wireframes, accessible interaction states, multilingual/RTL presentation review, and final owner approval remain governed by `PHASE_1_ACCEPTANCE_CHECKLIST.md`. Phase 2 must not start yet.

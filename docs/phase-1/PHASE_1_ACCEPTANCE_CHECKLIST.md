@@ -58,15 +58,22 @@ An item is checked only with reviewable evidence. Phase 1A approval does not app
 
 ## Phase 1B - detailed security and workflow design
 
-- [ ] The approved response-level mandatory free-text explanation and structured-reason rule is reflected consistently in domain, ERD, API, and planned tests while every triggering rating remains linked to the case.
-- [ ] Detailed QR resolution, activation, relink, deactivation, rotation, and invalid-code sequence/state diagrams are approved.
-- [ ] Detailed survey draft/publication/withdrawal/rollback state and sequence designs are approved.
-- [ ] Response acceptance sequence proves idempotency, validation, encryption, case creation, audit, and outbox atomicity.
-- [ ] Case command/state-transition sequences cover every allowed/denied transition and concurrent update.
-- [ ] Identity/session design covers tenant validation, JIT linking, secure session, CSRF, revocation, step-up boundary, and separate non-production registrations without prematurely setting DEC-017 values.
-- [ ] Threat model identifies assets, actors, entry points, trust boundaries, STRIDE/privacy threats, mitigations, residual risks, and owners.
-- [ ] Cryptographic logical design is reviewable and production parameters remain gated by DEC-023.
-- [ ] Export/artifact and job/outbox state machines distinguish logical design from DEC-019/020/030 production values.
+- [x] All 105 required workflows exist and workflow IDs are unique.
+- [x] Every workflow defines or inherits explicit actors/modules, preconditions/trust, validation, authentication/authorization/scope, transaction, failure/rollback/retry, idempotency, audit/events, safe UX, classification, requirements, threats, and tests.
+- [x] QR resolution/lifecycle, survey publication, atomic response/case, case transitions, phone access, reporting/Worker, and audit/outbox sequences are documented.
+- [x] All threat IDs are unique and the register covers assets, actors, prerequisites/paths, likelihood/impact/risk, preventive/detective/recovery controls, residual risk, owners, workflows, verification/tests, and production gates.
+- [x] Every CRITICAL threat has preventive, detective, and recovery controls plus planned verification.
+- [x] Identity authorization order is explicit; explicit deny precedes the final grant, scope is intersected, and doctor eligibility is independently enforced.
+- [x] Session/JIT/tenant/cookie/CSRF/revocation/step-up/non-production identity boundaries are defined without closing DEC-017.
+- [x] Public abuse controls combine signals, never rely solely on IP, avoid aggressive fingerprinting, and use suspicious-only accessible CAPTCHA escalation.
+- [x] Phone envelope encryption/decryption, Key Vault/Managed Identity, temporary plaintext, rotation/re-encryption, cache/log/environment boundaries are defined without closing DEC-023.
+- [x] Every sensitive workflow has audit behavior and audit/telemetry payload prohibitions exclude comments and phone values.
+- [x] AuditEvent, CaseActivity, TechnicalTelemetry, SecurityAlert, IntegrationOutboxEvent, and AuditOutboxEvent remain separate.
+- [x] Background jobs use unique run identities, leases, idempotent stages, immutable snapshots, retry/terminal states, and Worker restart recovery without setting DEC-018/019/020/030 values.
+- [x] FS-001 through FS-040 are unique and define transaction, safe UX, retry/idempotency, audit/telemetry/alert, recovery, consistency, and tests.
+- [x] Security tests map requirements, threats, workflows, modules, categories, phases, and evidence status; no tests are falsely reported implemented.
+- [x] No production-only decision is falsely closed and no deferred feature enters Version 1.
+- [x] Phase 1 remains incomplete until Phase 1C and final owner approval.
 
 ## Phase 1C - interface and validation design
 

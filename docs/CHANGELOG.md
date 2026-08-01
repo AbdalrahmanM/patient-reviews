@@ -2,6 +2,24 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-01 - Phase 1B security and workflow design
+
+### Added
+
+- Detailed sequence/workflow catalog covering 105 public, administration, identity, case, sensitive-data, reporting, Worker, audit, and outbox workflows.
+- Formal STRIDE, privacy, abuse, authorization, and data-scope threat model with assets, trust boundaries, controls, residual risk, and verification.
+- Identity/session, public abuse prevention, data protection/cryptography, audit/monitoring, background-job/delivery, failure/recovery, security-test, and Phase 1B review artifacts.
+
+### Changed
+
+- Extended Phase 1 traceability with workflow, threat/control, security-document, and planned-test mappings.
+- Expanded design questions and objective Phase 1B acceptance evidence without closing production decisions.
+- Marked security and workflow design complete while keeping Phase 1 incomplete pending Phase 1C.
+
+### Repository state
+
+- Documentation only; no application code, manifests, dependencies, schema, migrations, runtime/deployment/CI resources, commit, merge, or push.
+
 ## 2026-08-01 - Phase 1A system design foundations
 
 ### Added
