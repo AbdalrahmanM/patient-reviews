@@ -1,0 +1,11 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../packages/database/src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Phase 2A intentionally contains no business-domain models.

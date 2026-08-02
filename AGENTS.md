@@ -104,3 +104,12 @@ Before declaring a future implementation task complete:
 3. Run relevant lint, typecheck, tests, and build commands.
 4. Update documentation and traceability where needed.
 5. Report changed files, verification results, migrations, packages, remaining risks, and unresolved decisions.
+
+## 10. Phase 2 workspace commands and boundaries
+
+- Use Node 24 LTS and the exact pnpm version in the root `packageManager` field; install with `pnpm install --frozen-lockfile` after the lockfile exists.
+- Run `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`, `pnpm db:validate`, and `pnpm docker:config` before implementation handoff. `pnpm check` runs the combined gate.
+- Applications may import private `@medar/*` packages but must not import another application. Packages must never import from `apps/`. The web application must not import `@medar/database` or server-only environment contracts.
+- Keep local values in ignored root and `infrastructure/local` `.env` files created from their `.env.example` files. Never add real credentials, patient data, or production configuration to examples or tests.
+- `packages/database/src/generated/`, build output, and coverage are generated and ignored. Review and commit `prisma/schema.prisma`, `prisma.config.ts`, migrations when models are later approved, and `pnpm-lock.yaml`.
+- Do not add a Prisma model, migration, business module, authentication/authorization behavior, scheduled job, or external connector without an explicitly approved implementation task and the required traceability/tests.

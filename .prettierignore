@@ -1,0 +1,12 @@
+.next
+apps/web/next-env.d.ts
+coverage
+dist
+node_modules
+packages/database/src/generated
+pnpm-lock.yaml
+docs/source
+docs/*.md
+docs/architecture/
+docs/phase-0/
+docs/phase-1/
