@@ -141,5 +141,6 @@ Phase 1C maps patient, dashboard, authorization, accessibility, localization, re
 | Worker composition/lifecycle | `apps/worker`, injected `DatabasePort`, Worker bootstrap/shutdown tests |
 | PostgreSQL/Prisma boundary | `prisma/schema.prisma`, `prisma.config.ts`, `packages/database`, local Compose connectivity evidence |
 | Quality and supply chain | `pnpm-lock.yaml`, strict configs, Vitest coverage, `.github/workflows/ci.yml`, zero-known-vulnerability audit |
+| Formal Phase 2 review and approval | `docs/phase-2/PHASE_2_FINAL_REVIEW.md`, `docs/phase-2/PHASE_2_OWNER_APPROVAL.md`; approved implementation commit `90f8a2e7c510df6bce589430c9b05412e0903472` |
 
-Phase 2A contains no business implementation. Existing requirement statuses for authorization, surveys, QR, patient responses, cases, reporting, notifications, auditing, integrations, privacy, Azure, and pilot controls remain unchanged.
+Phase 2 is approved for project setup and implementation foundations only. Phase 2A contains no business implementation. Identity and Authorization implementation has not started. Existing requirement statuses for authorization, surveys, QR, patient responses, cases, reporting, notifications, auditing, integrations, privacy, Azure, and pilot controls remain unchanged, and synthetic data remains mandatory.

@@ -5,8 +5,8 @@
 - Project: Medar Patient Experience Platform
 - Date: August 2, 2026
 - Current phase: Phase 2 - Project Setup
-- Phase status: **PHASE 2 IN PROGRESS — MONOREPO AND TOOLCHAIN FOUNDATION COMPLETE**
-- Current workstream: Phase 2A accepted; later Phase 2 business increments have not started
+- Phase status: **PHASE 2 APPROVED — READY FOR IDENTITY AND AUTHORIZATION IMPLEMENTATION**
+- Current workstream: Phase 2 owner approval recorded; Identity and Authorization implementation has not started
 - Repository: pnpm Modular Monolith foundation with pinned lockfile and CI
 - Application code: Foundation-only Next.js web, NestJS API, non-HTTP NestJS Worker, and shared packages
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -30,7 +30,7 @@ Phase 1C adds a complete public/staff/Admin information architecture; permission
 
 ## Phase 2 progress
 
-Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The acceptance commands and local PostgreSQL connectivity check pass. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource was added. Phase 2 remains in progress.
+Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource was added. This is not production approval. Identity and Authorization implementation has not started.
 
 ## Open production and pilot gates
 
