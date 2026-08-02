@@ -2,6 +2,22 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-02 - Phase 3B1 staff authentication and session core
+
+### Added
+
+- Typed single-tenant Microsoft Entra OIDC configuration, PKCE S256 authorization transactions, strict callback/JWKS validation, and immutable-key JIT provisioning without grants.
+- Opaque hashed server-side sessions with rotation, expiry, revocation, disabled-user/inactive-link enforcement, synchronizer CSRF, safe authentication APIs, and TR/AR/EN staff UX.
+- Additive authentication migration, transactional audit/outbox evidence, synthetic OIDC fixtures, unit/integration/HTTP/security coverage, and governed Phase 3B1 documentation.
+
+### Changed
+
+- Set project status to **PHASE 3 IN PROGRESS — STAFF AUTHENTICATION AND SESSION CORE COMPLETE** only after the complete Windows, PostgreSQL, audit, build, and artifact-free Linux gate passed.
+
+### Scope
+
+- Complete step-up, real Entra/Conditional Access values, Admin user management, and survey, QR, response, case, report, notification, connector, patient-data, and production-resource functionality remain unimplemented. No commit, push, pull request, merge, branch switch, or main change was performed.
+
 ## 2026-08-02 - Phase 3A identity and authorization core
 
 ### Added

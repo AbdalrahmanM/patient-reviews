@@ -225,3 +225,120 @@ export interface AuthorizationAdministrationRepository extends AuthorizationRepo
   grantAssignment(input: GrantAssignmentPersistenceInput): Promise<void>;
   revokeAssignment(input: RevokeAssignmentPersistenceInput): Promise<void>;
 }
+
+export interface CreateAuthTransactionInput {
+  readonly audit: AuthorizationAuditInput;
+  readonly correlationId: string;
+  readonly expiresAt: Date;
+  readonly id: string;
+  readonly locale: Locale;
+  readonly nonceHash: string;
+  readonly pkceVerifierAuthTag: string;
+  readonly pkceVerifierCiphertext: string;
+  readonly pkceVerifierIv: string;
+  readonly requestId: string;
+  readonly returnPath: string;
+  readonly stateHash: string;
+}
+
+export interface ConsumedAuthTransaction {
+  readonly correlationId: string;
+  readonly id: string;
+  readonly locale: Locale;
+  readonly nonceHash: string;
+  readonly pkceVerifierAuthTag: string;
+  readonly pkceVerifierCiphertext: string;
+  readonly pkceVerifierIv: string;
+  readonly requestId: string;
+  readonly returnPath: string;
+}
+
+export interface JitIdentityInput {
+  readonly auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]];
+  readonly externalIdentityId: string;
+  readonly externalSubjectId: string;
+  readonly internalUserId: string;
+  readonly observedAt: Date;
+  readonly tenantId: string;
+}
+
+export interface JitIdentityResult {
+  readonly created: boolean;
+  readonly externalIdentityId: string;
+  readonly identityStatus: 'ACTIVE' | 'INACTIVE';
+  readonly internalUserId: string;
+  readonly userStatus: 'ACTIVE' | 'DISABLED';
+}
+
+export interface CreateAuthSessionInput {
+  readonly absoluteExpiresAt: Date;
+  readonly auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]];
+  readonly authenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
+  readonly createdAt: Date;
+  readonly csrfTokenHash: string;
+  readonly externalIdentityId: string;
+  readonly id: string;
+  readonly idleExpiresAt: Date;
+  readonly internalUserId: string;
+  readonly locale: Locale;
+  readonly tokenHash: string;
+}
+
+export interface AuthenticatedSession {
+  readonly absoluteExpiresAt: Date;
+  readonly authenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
+  readonly csrfTokenHash: string;
+  readonly externalIdentityId: string;
+  readonly identityStatus: 'ACTIVE' | 'INACTIVE';
+  readonly idleExpiresAt: Date;
+  readonly internalUserId: string;
+  readonly lastSeenAt: Date;
+  readonly locale: Locale;
+  readonly rotatedAt: Date;
+  readonly sessionId: string;
+  readonly userStatus: 'ACTIVE' | 'DISABLED';
+  readonly version: number;
+}
+
+export interface RotateAuthSessionInput {
+  readonly audit: AuthorizationAuditInput;
+  readonly csrfTokenHash: string;
+  readonly idleExpiresAt: Date;
+  readonly rotatedAt: Date;
+  readonly sessionId: string;
+  readonly tokenHash: string;
+  readonly version: number;
+}
+
+export interface RevokeAuthSessionInput {
+  readonly auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]];
+  readonly reasonCode: string;
+  readonly revokedAt: Date;
+  readonly sessionId: string;
+}
+
+export interface AuthenticationRepository {
+  appendAuthenticationAuditEvent(input: AuthorizationAuditInput): Promise<void>;
+  cleanupAuthenticationState(
+    now: Date,
+  ): Promise<{ readonly sessions: number; readonly transactions: number }>;
+  consumeAuthTransaction(
+    stateHash: string,
+    consumedAt: Date,
+  ): Promise<ConsumedAuthTransaction | undefined>;
+  createAuthSession(input: CreateAuthSessionInput): Promise<void>;
+  createAuthTransaction(input: CreateAuthTransactionInput): Promise<void>;
+  findActiveSessionByTokenHash(tokenHash: string): Promise<AuthenticatedSession | undefined>;
+  hasActiveAssignment(internalUserId: string, now: Date): Promise<boolean>;
+  jitResolveIdentity(input: JitIdentityInput): Promise<JitIdentityResult>;
+  markAuthTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void>;
+  replaceCsrfToken(sessionId: string, csrfTokenHash: string): Promise<boolean>;
+  revokeAuthSession(input: RevokeAuthSessionInput): Promise<boolean>;
+  rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean>;
+  touchAuthSession(sessionId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void>;
+}

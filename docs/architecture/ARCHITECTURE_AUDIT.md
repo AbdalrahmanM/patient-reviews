@@ -18,6 +18,8 @@
 
 > Phase 3A update (2026-08-02): the repository implements the approved identity/authorization core and audit persistence described in `docs/phase-3/`: canonical RBAC, effective typed scopes, explicit deny, independent doctor eligibility, authentication-strength decisions, central NestJS enforcement, and transactional append-only audit/outbox evidence. This closes the implementation portion of the audit's baseline authorization-semantics and audit-integrity findings for Phase 3A only. Entra validation, production sessions/step-up, typed scope foreign keys to future owner tables, Azure operations, retention, and other production findings remain open.
 
+> Phase 3B1 update (2026-08-02): the repository now implements a typed single-tenant Entra OIDC boundary, PKCE S256 and single-use authorization transactions, strict issuer/audience/signature/lifetime/tenant/object/nonce validation, immutable-key JIT without grants, opaque hashed server sessions with rotation/revocation and local/link-state revalidation, synchronizer CSRF, and transactional authentication audit/outbox evidence. This closes the implementation-core portion of the audit's identity/session and CSRF findings only. Real Entra registration, Conditional Access/MFA frequency, full step-up, concurrent-session rules, final production durations/cookies, Azure operations, retention, and independent production review remain open under DEC-017 and the other recorded decisions.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |

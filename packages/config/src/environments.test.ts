@@ -12,8 +12,28 @@ const validApiEnvironment = {
   API_CORS_ORIGINS: 'http://localhost:3000, https://example.test/path',
   API_HOST: '127.0.0.1',
   API_PORT: '3001',
+  AUTH_COOKIE_SAME_SITE: 'lax',
+  AUTH_COOKIE_SECURE: 'false',
+  AUTH_CSRF_COOKIE_NAME: 'm_c',
+  AUTH_SESSION_ABSOLUTE_TIMEOUT_SECONDS: '28800',
+  AUTH_SESSION_COOKIE_NAME: 'm_s',
+  AUTH_SESSION_IDLE_TIMEOUT_SECONDS: '1800',
+  AUTH_SESSION_ROTATION_SECONDS: '900',
+  AUTH_TRANSACTION_ENCRYPTION_KEY: 'c3ludGhldGljLWRldmVsb3BtZW50LWtleS0zMmJ5dGU=',
+  AUTH_TRANSACTION_TTL_SECONDS: '600',
+  AUTH_TRUST_PROXY: 'false',
   DATABASE_URL: 'postgresql://synthetic:synthetic@127.0.0.1:5432/synthetic',
+  ENTRA_ALLOWED_ISSUER:
+    'https://login.microsoftonline.com/11111111-1111-4111-8111-111111111111/v2.0',
+  ENTRA_AUTHORITY: 'https://login.microsoftonline.com/11111111-1111-4111-8111-111111111111',
+  ENTRA_CLIENT_ID: '22222222-2222-4222-8222-222222222222',
+  ENTRA_CLIENT_SECRET: 'synthetic-test-client-secret',
+  ENTRA_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/tr/staff/signed-out',
+  ENTRA_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/callback',
+  ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
   NODE_ENV: 'test',
+  STAFF_DEFAULT_RETURN_PATH: '/tr/staff',
+  STAFF_WEB_ORIGIN: 'http://localhost:3000',
 } as const;
 
 describe('environment parsing', () => {
@@ -46,8 +66,36 @@ describe('environment parsing', () => {
       parseWebPublicEnvironment({
         DATABASE_URL: validApiEnvironment.DATABASE_URL,
         NEXT_PUBLIC_APP_ENV: 'staging',
+        NEXT_PUBLIC_API_BASE_URL: 'http://127.0.0.1:3001',
         NODE_ENV: 'production',
       }),
-    ).toEqual({ NEXT_PUBLIC_APP_ENV: 'staging', NODE_ENV: 'production' });
+    ).toEqual({
+      NEXT_PUBLIC_API_BASE_URL: 'http://127.0.0.1:3001',
+      NEXT_PUBLIC_APP_ENV: 'staging',
+      NODE_ENV: 'production',
+    });
+  });
+
+  it('rejects tenant and issuer confusion', () => {
+    expect(() =>
+      parseApiEnvironment({
+        ...validApiEnvironment,
+        ENTRA_ALLOWED_ISSUER:
+          'https://login.microsoftonline.com/33333333-3333-4333-8333-333333333333/v2.0',
+      }),
+    ).toThrow();
+  });
+
+  it('requires secure HTTPS authentication configuration in production', () => {
+    expect(() => parseApiEnvironment({ ...validApiEnvironment, NODE_ENV: 'production' })).toThrow();
+  });
+
+  it('rejects invalid timeout ordering and encryption keys', () => {
+    expect(() =>
+      parseApiEnvironment({ ...validApiEnvironment, AUTH_SESSION_IDLE_TIMEOUT_SECONDS: '30000' }),
+    ).toThrow();
+    expect(() =>
+      parseApiEnvironment({ ...validApiEnvironment, AUTH_TRANSACTION_ENCRYPTION_KEY: 'short' }),
+    ).toThrow();
   });
 });

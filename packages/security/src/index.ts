@@ -1,4 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 
 import type { CorrelationId } from '@medar/types';
 
@@ -52,6 +59,93 @@ export const redactSensitiveValues = (value: unknown, key = ''): unknown => {
 };
 
 export const createCorrelationId = (): CorrelationId => randomUUID() as CorrelationId;
+
+export const createOpaqueToken = (byteLength = 32): string =>
+  randomBytes(byteLength).toString('base64url');
+
+export const hashOpaqueToken = (value: string): string =>
+  createHash('sha256').update(value, 'utf8').digest('hex');
+
+export const createPkceChallenge = (verifier: string): string =>
+  createHash('sha256').update(verifier, 'ascii').digest('base64url');
+
+const containsControlCharacter = (value: string): boolean => {
+  for (let index = 0; index < value.length; index += 1) {
+    const codeUnit = value.charCodeAt(index);
+    if (codeUnit <= 31 || codeUnit === 127) {
+      return true;
+    }
+  }
+  return false;
+};
+
+export const isValidLocalReturnPath = (value: string): boolean => {
+  if (
+    value.length === 0 ||
+    value.length > 512 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    value.includes('?') ||
+    value.includes('#') ||
+    containsControlCharacter(value)
+  ) {
+    return false;
+  }
+
+  try {
+    return new URL(value, 'https://local.invalid').origin === 'https://local.invalid';
+  } catch (_error: unknown) {
+    return false;
+  }
+};
+
+export interface ProtectedValue {
+  readonly authTag: string;
+  readonly ciphertext: string;
+  readonly iv: string;
+}
+
+export const protectValue = (plaintext: string, base64Key: string): ProtectedValue => {
+  const key = Buffer.from(base64Key, 'base64');
+  if (key.byteLength !== 32) {
+    throw new Error('Protection key must be 32 bytes.');
+  }
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  return {
+    authTag: cipher.getAuthTag().toString('base64url'),
+    ciphertext: ciphertext.toString('base64url'),
+    iv: iv.toString('base64url'),
+  };
+};
+
+export const unprotectValue = (value: ProtectedValue, base64Key: string): string => {
+  const key = Buffer.from(base64Key, 'base64');
+  if (key.byteLength !== 32) {
+    throw new Error('Protection key must be 32 bytes.');
+  }
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(value.iv, 'base64url'));
+  decipher.setAuthTag(Buffer.from(value.authTag, 'base64url'));
+  return Buffer.concat([
+    decipher.update(Buffer.from(value.ciphertext, 'base64url')),
+    decipher.final(),
+  ]).toString('utf8');
+};
+
+export const matchesOpaqueTokenHash = (value: string, expectedHexHash: string): boolean => {
+  const actual = Buffer.from(hashOpaqueToken(value), 'hex');
+  const expected = Buffer.from(expectedHexHash, 'hex');
+  return actual.byteLength === expected.byteLength && timingSafeEqual(actual, expected);
+};
+
+export const authenticationStrengthFromClaims = (
+  claims: Readonly<Record<string, unknown>>,
+): 'STANDARD' | 'MFA' => {
+  const methods = claims['amr'];
+  return Array.isArray(methods) && methods.some((method) => method === 'mfa') ? 'MFA' : 'STANDARD';
+};
 
 export const parseCorrelationId = (value: string | undefined): CorrelationId | undefined =>
   value !== undefined && correlationIdPattern.test(value) ? (value as CorrelationId) : undefined;

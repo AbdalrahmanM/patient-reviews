@@ -5,10 +5,10 @@
 - Project: Medar Patient Experience Platform
 - Date: August 2, 2026
 - Current phase: Phase 3 - Identity and Authorization
-- Phase status: **PHASE 3 IN PROGRESS — AUTHORIZATION CORE COMPLETE**
-- Current workstream: Phase 3A authorization core accepted; Entra integration and production sessions remain unimplemented Phase 3B work
-- Repository: pnpm Modular Monolith with pinned lockfile, CI, and Phase 3A identity/authorization persistence
-- Application code: Next.js/Worker foundations plus a central NestJS authorization engine, guards, administration services, and shared persistence/security contracts
+- Phase status: **PHASE 3 IN PROGRESS — STAFF AUTHENTICATION AND SESSION CORE COMPLETE**
+- Current workstream: Phase 3A authorization core and Phase 3B1 staff authentication/session core accepted; complete step-up remains Phase 3B2
+- Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
+- Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
 - Cloud resources created: None
 
@@ -30,13 +30,15 @@ Phase 1C adds a complete public/staff/Admin information architecture; permission
 
 ## Phase 2 progress
 
-Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource was added. This is not production approval. Identity and Authorization implementation has not started.
+Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource had been added at that checkpoint. This was not production approval.
 
 ## Phase 3 progress
 
-Phase 3A implements the approved authorization core: internal/external identity linkage, canonical RBAC catalogs, effective scoped assignments, explicit denies, independent doctor-data eligibility, authentication-strength representation, central default-deny policy evaluation, NestJS guard/decorator infrastructure, auditable administration, and transactional append-only audit/outbox persistence. Its additive migration was reviewed and applied to an isolated local database; canonical seed and test evidence are documented in `docs/phase-3/`.
+Phase 3A implements the approved authorization core: internal/external identity linkage, canonical RBAC catalogs, effective scoped assignments, explicit denies, independent doctor-data eligibility, authentication-strength representation, central default-deny policy evaluation, NestJS guard/decorator infrastructure, auditable administration, and transactional append-only audit/outbox persistence.
 
-Microsoft Entra token validation, JIT at a live identity boundary, production sessions, and production step-up/break-glass behavior are not implemented. Phase 3 is not complete and this status is not production approval.
+Phase 3B1 implements typed single-tenant Microsoft Entra OIDC configuration, PKCE S256 and single-use authorization transactions, strict synthetic callback/JWKS validation, immutable-key JIT without assignments, opaque hashed server sessions with rotation/revocation and user/link-state revalidation, synchronizer CSRF, safe authentication APIs, transactional audit/outbox evidence, and minimal TR/AR/EN staff authentication UX with Arabic RTL. Its additive migration passed isolated PostgreSQL and clean Linux verification; evidence is in `docs/phase-3/`.
+
+Real production Entra registration/Conditional Access values, complete step-up, production MFA frequency, break-glass behavior, concurrent-session limits, final production durations/cookies, and Admin user-management UX are not implemented or approved. Phase 3 is not complete and this status is not production approval.
 
 ## Open production and pilot gates
 

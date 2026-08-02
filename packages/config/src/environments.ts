@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 const nodeEnvironmentSchema = z.enum(['development', 'test', 'production']);
 const publicEnvironmentSchema = z.enum(['development', 'test', 'staging', 'production']);
+const uuidSchema = z.uuid();
 
 const numericStringSchema = z
   .string()
@@ -37,14 +38,124 @@ const corsOriginsSchema = z
   .pipe(z.array(httpOriginSchema).min(1))
   .transform((origins) => [...new Set(origins)]);
 
-const apiEnvironmentSchema = z.object({
-  API_BODY_LIMIT_BYTES: byteLimitSchema,
-  API_CORS_ORIGINS: corsOriginsSchema,
-  API_HOST: z.string().trim().min(1).max(255),
-  API_PORT: portSchema,
-  DATABASE_URL: databaseUrlSchema,
-  NODE_ENV: nodeEnvironmentSchema,
-});
+const booleanStringSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+const positiveSecondsSchema = numericStringSchema.pipe(z.number().int().positive().max(31_536_000));
+
+const absoluteHttpUrlSchema = z.url().refine((value) => {
+  const protocol = new URL(value).protocol;
+  return protocol === 'http:' || protocol === 'https:';
+}, 'must use http or https');
+
+const localPathSchema = z
+  .string()
+  .startsWith('/')
+  .max(512)
+  .refine((value) => !value.startsWith('//') && !value.includes('\\'), 'must be a local path');
+
+const base64KeySchema = z.string().refine((value) => {
+  try {
+    return Buffer.from(value, 'base64').byteLength === 32;
+  } catch (_error: unknown) {
+    return false;
+  }
+}, 'must be a base64-encoded 32-byte key');
+
+const apiEnvironmentSchema = z
+  .object({
+    API_BODY_LIMIT_BYTES: byteLimitSchema,
+    API_CORS_ORIGINS: corsOriginsSchema,
+    API_HOST: z.string().trim().min(1).max(255),
+    API_PORT: portSchema,
+    AUTH_COOKIE_SAME_SITE: z.enum(['lax', 'strict']),
+    AUTH_COOKIE_SECURE: booleanStringSchema,
+    AUTH_CSRF_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
+    AUTH_SESSION_ABSOLUTE_TIMEOUT_SECONDS: positiveSecondsSchema,
+    AUTH_SESSION_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
+    AUTH_SESSION_IDLE_TIMEOUT_SECONDS: positiveSecondsSchema,
+    AUTH_SESSION_ROTATION_SECONDS: positiveSecondsSchema,
+    AUTH_TRANSACTION_ENCRYPTION_KEY: base64KeySchema,
+    AUTH_TRANSACTION_TTL_SECONDS: positiveSecondsSchema,
+    AUTH_TRUST_PROXY: booleanStringSchema,
+    DATABASE_URL: databaseUrlSchema,
+    ENTRA_ALLOWED_ISSUER: absoluteHttpUrlSchema,
+    ENTRA_AUTHORITY: absoluteHttpUrlSchema,
+    ENTRA_CLIENT_ID: uuidSchema,
+    ENTRA_CLIENT_SECRET: z.string().min(16).max(2048),
+    ENTRA_POST_LOGOUT_REDIRECT_URI: absoluteHttpUrlSchema,
+    ENTRA_REDIRECT_URI: absoluteHttpUrlSchema,
+    ENTRA_TENANT_ID: uuidSchema,
+    NODE_ENV: nodeEnvironmentSchema,
+    STAFF_DEFAULT_RETURN_PATH: localPathSchema,
+    STAFF_WEB_ORIGIN: httpOriginSchema,
+  })
+  .superRefine((value, context) => {
+    const tenantAuthority = `https://login.microsoftonline.com/${value.ENTRA_TENANT_ID}`;
+    const expectedIssuer = `${tenantAuthority}/v2.0`;
+    if (new URL(value.ENTRA_AUTHORITY).href.replace(/\/$/, '') !== tenantAuthority) {
+      context.addIssue({
+        code: 'custom',
+        message: 'ENTRA_AUTHORITY must use the configured tenant',
+        path: ['ENTRA_AUTHORITY'],
+      });
+    }
+    if (new URL(value.ENTRA_ALLOWED_ISSUER).href.replace(/\/$/, '') !== expectedIssuer) {
+      context.addIssue({
+        code: 'custom',
+        message: 'ENTRA_ALLOWED_ISSUER must use the configured tenant v2 issuer',
+        path: ['ENTRA_ALLOWED_ISSUER'],
+      });
+    }
+    if (value.AUTH_SESSION_IDLE_TIMEOUT_SECONDS > value.AUTH_SESSION_ABSOLUTE_TIMEOUT_SECONDS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'idle timeout cannot exceed absolute timeout',
+        path: ['AUTH_SESSION_IDLE_TIMEOUT_SECONDS'],
+      });
+    }
+    if (value.AUTH_SESSION_ROTATION_SECONDS > value.AUTH_SESSION_IDLE_TIMEOUT_SECONDS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'rotation interval cannot exceed idle timeout',
+        path: ['AUTH_SESSION_ROTATION_SECONDS'],
+      });
+    }
+    const urls = [
+      value.ENTRA_REDIRECT_URI,
+      value.ENTRA_POST_LOGOUT_REDIRECT_URI,
+      value.STAFF_WEB_ORIGIN,
+    ];
+    if (value.NODE_ENV === 'production' && urls.some((url) => new URL(url).protocol !== 'https:')) {
+      context.addIssue({
+        code: 'custom',
+        message: 'production authentication URLs must use HTTPS',
+      });
+    }
+    if (value.NODE_ENV === 'production' && !value.AUTH_COOKIE_SECURE) {
+      context.addIssue({
+        code: 'custom',
+        message: 'production session cookies must be Secure',
+        path: ['AUTH_COOKIE_SECURE'],
+      });
+    }
+    if (
+      value.NODE_ENV === 'production' &&
+      /synthetic|replace|example/i.test(value.ENTRA_CLIENT_SECRET)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'production client secret must not be an example value',
+        path: ['ENTRA_CLIENT_SECRET'],
+      });
+    }
+    if (new URL(value.ENTRA_POST_LOGOUT_REDIRECT_URI).origin !== value.STAFF_WEB_ORIGIN) {
+      context.addIssue({
+        code: 'custom',
+        message: 'post-logout redirect must use STAFF_WEB_ORIGIN',
+        path: ['ENTRA_POST_LOGOUT_REDIRECT_URI'],
+      });
+    }
+  });
 
 const workerEnvironmentSchema = z.object({
   DATABASE_URL: databaseUrlSchema,
@@ -60,6 +171,7 @@ export type WorkerEnvironment = z.output<typeof workerEnvironmentSchema>;
 export type DatabaseEnvironment = z.output<typeof databaseEnvironmentSchema>;
 
 export interface WebPublicEnvironment {
+  readonly NEXT_PUBLIC_API_BASE_URL: string;
   readonly NEXT_PUBLIC_APP_ENV: z.output<typeof publicEnvironmentSchema>;
   readonly NODE_ENV: z.output<typeof nodeEnvironmentSchema>;
 }
@@ -86,8 +198,27 @@ export const parseApiEnvironment = (source: EnvironmentSource): ApiEnvironment =
       'API_CORS_ORIGINS',
       'API_HOST',
       'API_PORT',
+      'AUTH_COOKIE_SAME_SITE',
+      'AUTH_COOKIE_SECURE',
+      'AUTH_CSRF_COOKIE_NAME',
+      'AUTH_SESSION_ABSOLUTE_TIMEOUT_SECONDS',
+      'AUTH_SESSION_COOKIE_NAME',
+      'AUTH_SESSION_IDLE_TIMEOUT_SECONDS',
+      'AUTH_SESSION_ROTATION_SECONDS',
+      'AUTH_TRANSACTION_ENCRYPTION_KEY',
+      'AUTH_TRANSACTION_TTL_SECONDS',
+      'AUTH_TRUST_PROXY',
       'DATABASE_URL',
+      'ENTRA_ALLOWED_ISSUER',
+      'ENTRA_AUTHORITY',
+      'ENTRA_CLIENT_ID',
+      'ENTRA_CLIENT_SECRET',
+      'ENTRA_POST_LOGOUT_REDIRECT_URI',
+      'ENTRA_REDIRECT_URI',
+      'ENTRA_TENANT_ID',
       'NODE_ENV',
+      'STAFF_DEFAULT_RETURN_PATH',
+      'STAFF_WEB_ORIGIN',
     ] as const),
   );
 
@@ -104,6 +235,9 @@ export const parseWebPublicEnvironment = (source: EnvironmentSource): WebPublicE
   );
 
   return {
+    NEXT_PUBLIC_API_BASE_URL: absoluteHttpUrlSchema.parse(
+      source['NEXT_PUBLIC_API_BASE_URL'] ?? 'http://127.0.0.1:3001',
+    ),
     NEXT_PUBLIC_APP_ENV: publicEnvironment,
     NODE_ENV: nodeEnvironment,
   };

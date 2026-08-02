@@ -2,11 +2,15 @@ import { DatabaseClient } from '@medar/database';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { AUTHORIZATION_REPOSITORY, DATABASE_PORT } from './database.constants';
+import {
+  AUTHENTICATION_REPOSITORY,
+  AUTHORIZATION_REPOSITORY,
+  DATABASE_PORT,
+} from './database.constants';
 import { DatabaseLifecycle } from './database.lifecycle';
 
 @Module({
-  exports: [AUTHORIZATION_REPOSITORY, DATABASE_PORT],
+  exports: [AUTHENTICATION_REPOSITORY, AUTHORIZATION_REPOSITORY, DATABASE_PORT],
   providers: [
     {
       inject: [ConfigService],
@@ -20,6 +24,10 @@ import { DatabaseLifecycle } from './database.lifecycle';
     },
     {
       provide: AUTHORIZATION_REPOSITORY,
+      useExisting: DatabaseClient,
+    },
+    {
+      provide: AUTHENTICATION_REPOSITORY,
       useExisting: DatabaseClient,
     },
     DatabaseLifecycle,

@@ -1,4 +1,3 @@
-import type { ApiEnvironment } from '@medar/config';
 import type { DatabasePort } from '@medar/database';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -10,20 +9,13 @@ import { AppModule } from '../src/app.module';
 import { configureApiApplication, createApiValidationPipe } from '../src/bootstrap';
 import { DATABASE_PORT } from '../src/database/database.constants';
 
+import { apiTestEnvironment as environment } from './api-test-environment';
+
 class ProbeBody {
   @IsString()
   @MinLength(2)
   public name = '';
 }
-
-const environment: ApiEnvironment = {
-  API_BODY_LIMIT_BYTES: 16_384,
-  API_CORS_ORIGINS: ['http://localhost:3000'],
-  API_HOST: '127.0.0.1',
-  API_PORT: 3001,
-  DATABASE_URL: 'postgresql://foundation:foundation@127.0.0.1:5432/foundation',
-  NODE_ENV: 'test',
-};
 
 interface DatabaseDouble extends DatabasePort {
   readonly connects: number;

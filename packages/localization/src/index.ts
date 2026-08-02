@@ -51,6 +51,85 @@ const dictionaries: Readonly<Record<Locale, FoundationMessages>> = {
 
 export type FoundationMessageKey = keyof FoundationMessages;
 
+export interface StaffAuthenticationMessages {
+  readonly accessPendingBody: string;
+  readonly accessPendingHeading: string;
+  readonly authenticatedBody: string;
+  readonly authenticatedHeading: string;
+  readonly authenticationErrorBody: string;
+  readonly authenticationErrorHeading: string;
+  readonly loadingSession: string;
+  readonly sessionExpiredBody: string;
+  readonly signInBody: string;
+  readonly signInButton: string;
+  readonly signInHeading: string;
+  readonly signOutButton: string;
+  readonly signedOutBody: string;
+  readonly signedOutHeading: string;
+}
+
+const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticationMessages>> = {
+  ar: {
+    accessPendingBody:
+      'تم التحقق من هويتك، ولكن لم يتم تعيين صلاحية لاستخدام المنصة. تواصل مع مسؤول النظام.',
+    accessPendingHeading: 'الوصول غير متاح',
+    authenticatedBody:
+      'تم إنشاء جلسة آمنة. ستظهر وظائف الموظفين هنا عند تنفيذها في المراحل المعتمدة.',
+    authenticatedHeading: 'تم تسجيل الدخول بأمان',
+    authenticationErrorBody: 'تعذر إكمال تسجيل الدخول. حاول مرة أخرى أو تواصل مع مسؤول النظام.',
+    authenticationErrorHeading: 'تعذر تسجيل الدخول',
+    loadingSession: 'جارٍ التحقق من الجلسة الآمنة',
+    sessionExpiredBody: 'انتهت الجلسة أو لم تعد صالحة. سجّل الدخول مرة أخرى للمتابعة.',
+    signInBody: 'استخدم حساب العمل المؤسسي في Microsoft للمتابعة. لا تخزن المنصة كلمة مرور الموظف.',
+    signInButton: 'تسجيل الدخول باستخدام Microsoft',
+    signInHeading: 'دخول الموظفين',
+    signOutButton: 'تسجيل الخروج',
+    signedOutBody: 'تم إلغاء جلسة المنصة المحلية. يمكنك إغلاق هذه الصفحة بأمان.',
+    signedOutHeading: 'تم تسجيل الخروج',
+  },
+  en: {
+    accessPendingBody:
+      'Your identity is verified, but no application access has been assigned. Contact the system administrator.',
+    accessPendingHeading: 'Access unavailable',
+    authenticatedBody:
+      'A secure session is active. Staff functions will appear here only as later phases are approved and implemented.',
+    authenticatedHeading: 'Securely signed in',
+    authenticationErrorBody:
+      'Sign-in could not be completed. Try again or contact the system administrator.',
+    authenticationErrorHeading: 'Sign-in unavailable',
+    loadingSession: 'Checking your secure session',
+    sessionExpiredBody: 'Your session expired or is no longer valid. Sign in again to continue.',
+    signInBody:
+      'Continue with your organizational Microsoft work account. The platform does not store staff passwords.',
+    signInButton: 'Sign in with Microsoft',
+    signInHeading: 'Staff sign-in',
+    signOutButton: 'Sign out',
+    signedOutBody: 'Your local platform session has been revoked. You may safely close this page.',
+    signedOutHeading: 'Signed out',
+  },
+  tr: {
+    accessPendingBody:
+      'Kimliğiniz doğrulandı ancak uygulama erişimi atanmadı. Sistem yöneticisiyle iletişime geçin.',
+    accessPendingHeading: 'Erişim kullanılamıyor',
+    authenticatedBody:
+      'Güvenli oturum etkin. Personel işlevleri yalnızca sonraki aşamalarda onaylanıp uygulandıkça burada görünecektir.',
+    authenticatedHeading: 'Güvenli şekilde oturum açıldı',
+    authenticationErrorBody:
+      'Oturum açma tamamlanamadı. Yeniden deneyin veya sistem yöneticisiyle iletişime geçin.',
+    authenticationErrorHeading: 'Oturum açılamıyor',
+    loadingSession: 'Güvenli oturumunuz denetleniyor',
+    sessionExpiredBody:
+      'Oturumunuz sona erdi veya artık geçerli değil. Devam etmek için yeniden oturum açın.',
+    signInBody:
+      'Kurumsal Microsoft iş hesabınızla devam edin. Platform personel parolalarını saklamaz.',
+    signInButton: 'Microsoft ile oturum aç',
+    signInHeading: 'Personel girişi',
+    signOutButton: 'Oturumu kapat',
+    signedOutBody: 'Yerel platform oturumunuz iptal edildi. Bu sayfayı güvenle kapatabilirsiniz.',
+    signedOutHeading: 'Oturum kapatıldı',
+  },
+};
+
 export const isLocale = (value: string): value is Locale =>
   supportedLocales.some((locale) => locale === value);
 
@@ -62,3 +141,6 @@ export const getFoundationMessage = (
   locale: Locale,
   key: FoundationMessageKey,
 ): FoundationMessages[FoundationMessageKey] => dictionaries[locale][key];
+
+export const getStaffAuthenticationMessages = (locale: Locale): StaffAuthenticationMessages =>
+  staffAuthenticationDictionaries[locale];

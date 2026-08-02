@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultLocale,
   getFoundationMessage,
+  getStaffAuthenticationMessages,
   getTextDirection,
   isLocale,
   supportedLocales,
@@ -14,6 +15,12 @@ describe('localization foundation', () => {
     expect(defaultLocale).toBe('tr');
     expect(isLocale('ar')).toBe(true);
     expect(isLocale('de')).toBe(false);
+  });
+
+  it('provides complete localized staff-authentication content', () => {
+    expect(getStaffAuthenticationMessages('tr').signInButton).toContain('Microsoft');
+    expect(getStaffAuthenticationMessages('ar').accessPendingHeading).toBe('الوصول غير متاح');
+    expect(getStaffAuthenticationMessages('en').signedOutHeading).toBe('Signed out');
   });
 
   it('maps Arabic to RTL and Turkish/English to LTR', () => {

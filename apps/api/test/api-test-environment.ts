@@ -1,0 +1,30 @@
+import type { ApiEnvironment } from '@medar/config';
+
+export const apiTestEnvironment: ApiEnvironment = {
+  API_BODY_LIMIT_BYTES: 16_384,
+  API_CORS_ORIGINS: ['http://localhost:3000'],
+  API_HOST: '127.0.0.1',
+  API_PORT: 3001,
+  AUTH_COOKIE_SAME_SITE: 'lax',
+  AUTH_COOKIE_SECURE: false,
+  AUTH_CSRF_COOKIE_NAME: 'm_c',
+  AUTH_SESSION_ABSOLUTE_TIMEOUT_SECONDS: 28_800,
+  AUTH_SESSION_COOKIE_NAME: 'm_s',
+  AUTH_SESSION_IDLE_TIMEOUT_SECONDS: 1_800,
+  AUTH_SESSION_ROTATION_SECONDS: 900,
+  AUTH_TRANSACTION_ENCRYPTION_KEY: 'c3ludGhldGljLWRldmVsb3BtZW50LWtleS0zMmJ5dGU=',
+  AUTH_TRANSACTION_TTL_SECONDS: 600,
+  AUTH_TRUST_PROXY: false,
+  DATABASE_URL: 'postgresql://foundation:foundation@127.0.0.1:5432/foundation',
+  ENTRA_ALLOWED_ISSUER:
+    'https://login.microsoftonline.com/11111111-1111-4111-8111-111111111111/v2.0',
+  ENTRA_AUTHORITY: 'https://login.microsoftonline.com/11111111-1111-4111-8111-111111111111',
+  ENTRA_CLIENT_ID: '22222222-2222-4222-8222-222222222222',
+  ENTRA_CLIENT_SECRET: 'synthetic-test-client-secret',
+  ENTRA_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/tr/staff/signed-out',
+  ENTRA_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/callback',
+  ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
+  NODE_ENV: 'test',
+  STAFF_DEFAULT_RETURN_PATH: '/tr/staff',
+  STAFF_WEB_ORIGIN: 'http://localhost:3000',
+};

@@ -41,8 +41,8 @@ Status values:
 | R-025 | Monthly report measures and prior-month comparison | §10 | Reporting | Unit, aggregate integration, E2E | 8–9 | Metric baseline documented: DEC-014/015; delivery gates open |
 | R-026 | Senior-management KPIs, trends, heatmap | §10 | Reporting/staff web | Unit, integration, E2E | 8 | Metric baseline documented: DEC-014 |
 | R-027 | Do not calculate true response rate before denominator integration | §10, §18 | Reporting | Unit, UI E2E | Version 1 | Baseline documented |
-| R-028 | Production staff auth through Entra ID and secure session | §11 | Identity/session | Integration, E2E, security | 3 | Phase 3A internal/external identity model only; Entra validation/session remains Phase 3B and DEC-017 |
-| R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Phase 3A strength representation and deny decision implemented; production protocol remains DEC-017 |
+| R-028 | Production staff auth through Entra ID and secure session | §11 | `apps/api/src/authentication`, authentication persistence/security packages | Unit, integration, OIDC, HTTP/E2E, security | 3 | Phase 3B1 OIDC/JIT/server-session core implemented and verified with synthetic fixtures; production tenant/CA/settings remain DEC-017 |
+| R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Phase 3B1 maps validated provider MFA conservatively; `STEP_UP_VERIFIED` protocol remains Phase 3B2 and DEC-017 |
 | R-030 | Application-level phone encryption, Key Vault, mask, audit decryption | §12 | Sensitive data/key adapter/audit | Unit, integration, security | 6, 10 | Logical baseline DEC-013; production key gate DEC-023 |
 | R-031 | HTTPS, HSTS, Front Door/WAF, private DB, restricted API/CORS | §13 | Cloud/perimeter/API | Security, deployment | 10–11 | Decision required |
 | R-032 | CSP, CSRF, secure cookies, validation, safe errors, request limits | §13 | Web/API security | Unit, integration, E2E, security | 5, 10 | Decision required |
@@ -143,4 +143,18 @@ Phase 1C maps patient, dashboard, authorization, accessibility, localization, re
 | Quality and supply chain | `pnpm-lock.yaml`, strict configs, Vitest coverage, `.github/workflows/ci.yml`, zero-known-vulnerability audit |
 | Formal Phase 2 review and approval | `docs/phase-2/PHASE_2_FINAL_REVIEW.md`, `docs/phase-2/PHASE_2_OWNER_APPROVAL.md`; approved implementation commit `90f8a2e7c510df6bce589430c9b05412e0903472` |
 
-Phase 2 is approved for project setup and implementation foundations only. Phase 2A contains no business implementation. Identity and Authorization implementation has not started. Existing requirement statuses for authorization, surveys, QR, patient responses, cases, reporting, notifications, auditing, integrations, privacy, Azure, and pilot controls remain unchanged, and synthetic data remains mandatory.
+Phase 2 is approved for project setup and implementation foundations only. Phase 2A contained no business implementation; identity and authorization had not started at its approval checkpoint. Phase 3 evidence is recorded below. Survey, QR, patient-response, case, reporting, notification, integration, privacy-production, Azure, and pilot controls remain unchanged, and synthetic data remains mandatory.
+
+## Phase 3B1 authentication/session evidence
+
+| Concern | Evidence |
+| --- | --- |
+| Typed single-tenant Entra configuration and fail-fast production rules | `packages/config/src/environments.ts` and tests; `.env.example`; `docs/phase-3/ENTRA_OIDC_FOUNDATION.md` |
+| PKCE transaction and strict callback validation | `apps/api/src/authentication/oidc.client.ts`, `authentication.service.ts`, synthetic OIDC/JWKS and service tests |
+| Immutable-identity JIT with no assignments | `packages/database/src/authentication.repository.ts`, integration tests, `docs/phase-3/JIT_PROVISIONING.md` |
+| Hashed opaque server sessions, rotation/revocation, user/link recheck | authentication middleware/service/repository and `docs/phase-3/SESSION_SECURITY_MODEL.md` |
+| CSRF and safe HTTP/browser boundaries | `csrf.guard.ts`, authentication controller/cookie helpers, HTTP/E2E and web tests |
+| Authentication audit/outbox atomicity | database repository/integration tests and approved Phase 3A audit foundation |
+| Additive persistence | `prisma/migrations/20260802190000_phase_3b1_authentication_sessions/`, `docs/phase-3/MIGRATION_3B1_REVIEW.md` |
+
+Phase 3B1 supplies a synthetic-tested implementation core, not production Entra approval. Complete step-up, real tenant/secret/CA values, Admin user management, and all unrelated business modules remain unimplemented.
