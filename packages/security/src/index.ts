@@ -63,3 +63,183 @@ export const toSafeErrorMessage = (error: unknown): string =>
   error instanceof Error && error.name === 'ValidationError'
     ? 'The request could not be validated.'
     : 'The operation could not be completed.';
+
+export const canonicalRoleCodes = [
+  'SUPER_ADMIN',
+  'GENERAL_MANAGER',
+  'CHIEF_MEDICAL_OFFICER',
+  'DEPARTMENT_MANAGER',
+  'QUALITY_PATIENT_EXPERIENCE',
+] as const;
+export type CanonicalRoleCode = (typeof canonicalRoleCodes)[number];
+
+export const canonicalPermissionCatalog = [
+  ['department.read', 'Read department and approved child structure', 'CONFIDENTIAL'],
+  ['department.manage', 'Manage departments, units, floors, and locations', 'RESTRICTED_SENSITIVE'],
+  ['response.read', 'Read authorized survey responses', 'RESTRICTED_SENSITIVE'],
+  ['response.export', 'Export or print authorized response records', 'RESTRICTED_SENSITIVE'],
+  ['doctor_response.read', 'Read authorized doctor-evaluation details', 'RESTRICTED_SENSITIVE'],
+  ['case.read', 'Read authorized follow-up cases', 'RESTRICTED_SENSITIVE'],
+  ['case.assign', 'Assign or reassign an authorized case', 'RESTRICTED_SENSITIVE'],
+  ['case.update_status', 'Execute authorized non-close case transitions', 'RESTRICTED_SENSITIVE'],
+  ['case.add_internal_note', 'Add an authorized internal case note', 'RESTRICTED_SENSITIVE'],
+  [
+    'case.record_contact',
+    'Record an authorized contact attempt or outcome',
+    'RESTRICTED_SENSITIVE',
+  ],
+  ['case.close', 'Close an authorized case', 'RESTRICTED_SENSITIVE'],
+  ['case.reopen', 'Reopen an authorized case', 'RESTRICTED_SENSITIVE'],
+  ['phone.masked_read', 'Read an authorized masked phone representation', 'RESTRICTED_SENSITIVE'],
+  [
+    'phone.decrypt',
+    'Decrypt an authorized phone number for approved purpose',
+    'RESTRICTED_SENSITIVE',
+  ],
+  ['survey.read', 'Read survey templates, versions, and content', 'CONFIDENTIAL'],
+  ['survey.create', 'Create a survey template and initial draft', 'RESTRICTED_SENSITIVE'],
+  ['survey.edit_draft', 'Edit draft survey content and rules', 'RESTRICTED_SENSITIVE'],
+  ['survey.translation.manage', 'Manage draft survey translations', 'RESTRICTED_SENSITIVE'],
+  ['survey.publish', 'Publish or withdraw survey versions', 'RESTRICTED_SENSITIVE'],
+  ['qr_source.read', 'Read QR source inventory and assignments', 'CONFIDENTIAL'],
+  ['qr_source.manage', 'Manage QR source lifecycle', 'RESTRICTED_SENSITIVE'],
+  ['user.read', 'Read staff users and authorization assignments', 'RESTRICTED_SENSITIVE'],
+  ['user.manage', 'Provision, disable, or update internal staff users', 'RESTRICTED_SENSITIVE'],
+  ['role.manage', 'Manage role definitions where allowed', 'RESTRICTED_SENSITIVE'],
+  [
+    'permission.assign',
+    'Grant or revoke permissions, scopes, or Super Admin',
+    'RESTRICTED_SENSITIVE',
+  ],
+  ['audit.read', 'Read administrative and security audit events', 'RESTRICTED_SENSITIVE'],
+  ['report.read', 'Read authorized reports and KPIs', 'CONFIDENTIAL'],
+  ['report.export', 'Export authorized report artifacts', 'RESTRICTED_SENSITIVE'],
+  ['report.print', 'Render or print authorized reports', 'CONFIDENTIAL'],
+  ['notification.read', 'Read authorized in-app notifications', 'CONFIDENTIAL'],
+  ['system_settings.manage', 'Manage non-retention system settings', 'RESTRICTED_SENSITIVE'],
+  ['retention_settings.manage', 'Manage approved retention settings', 'RESTRICTED_SENSITIVE'],
+] as const;
+export type CanonicalPermissionCode = (typeof canonicalPermissionCatalog)[number][0];
+
+export const canonicalRolePermissions = {
+  SUPER_ADMIN: [
+    'department.read',
+    'department.manage',
+    'response.read',
+    'response.export',
+    'doctor_response.read',
+    'case.read',
+    'survey.read',
+    'survey.create',
+    'survey.edit_draft',
+    'survey.translation.manage',
+    'survey.publish',
+    'qr_source.read',
+    'qr_source.manage',
+    'user.read',
+    'user.manage',
+    'role.manage',
+    'permission.assign',
+    'audit.read',
+    'report.read',
+    'report.export',
+    'report.print',
+    'notification.read',
+    'system_settings.manage',
+    'retention_settings.manage',
+  ],
+  GENERAL_MANAGER: [
+    'department.read',
+    'response.read',
+    'response.export',
+    'doctor_response.read',
+    'case.read',
+    'report.read',
+    'report.export',
+    'report.print',
+    'notification.read',
+  ],
+  CHIEF_MEDICAL_OFFICER: [
+    'department.read',
+    'doctor_response.read',
+    'case.read',
+    'report.read',
+    'report.export',
+    'report.print',
+    'notification.read',
+  ],
+  DEPARTMENT_MANAGER: [
+    'department.read',
+    'response.read',
+    'response.export',
+    'case.read',
+    'case.add_internal_note',
+    'report.print',
+    'notification.read',
+  ],
+  QUALITY_PATIENT_EXPERIENCE: [
+    'case.read',
+    'case.update_status',
+    'case.add_internal_note',
+    'report.read',
+    'notification.read',
+  ],
+} as const satisfies Readonly<Record<CanonicalRoleCode, readonly CanonicalPermissionCode[]>>;
+
+export const doctorDataEligibleRoleCodes = [
+  'SUPER_ADMIN',
+  'GENERAL_MANAGER',
+  'CHIEF_MEDICAL_OFFICER',
+] as const satisfies readonly CanonicalRoleCode[];
+
+export const phoneDecryptEligibleRoleCodes = [
+  'SUPER_ADMIN',
+  'DEPARTMENT_MANAGER',
+  'QUALITY_PATIENT_EXPERIENCE',
+] as const satisfies readonly CanonicalRoleCode[];
+
+export const superAdminOnlyPermissionCodes = [
+  'department.manage',
+  'survey.read',
+  'survey.create',
+  'survey.edit_draft',
+  'survey.translation.manage',
+  'survey.publish',
+  'qr_source.read',
+  'qr_source.manage',
+  'user.read',
+  'user.manage',
+  'role.manage',
+  'permission.assign',
+  'audit.read',
+  'system_settings.manage',
+  'retention_settings.manage',
+] as const satisfies readonly CanonicalPermissionCode[];
+
+export const isCanonicalPermissionCode = (value: string): value is CanonicalPermissionCode =>
+  canonicalPermissionCatalog.some(([code]) => code === value);
+
+const authorizationAuditMetadataKeys = [
+  'doctorData',
+  'effectiveFrom',
+  'expiresAt',
+  'permissionCode',
+  'requiredPermission',
+  'roleCode',
+  'scopeTypes',
+  'state',
+] as const;
+
+export const assertSafeAuthorizationAuditMetadata = (
+  metadata: Readonly<Record<string, unknown>>,
+): void => {
+  for (const key of Object.keys(metadata)) {
+    if (isSensitiveKey(key)) {
+      throw new Error('Audit metadata contains a prohibited field.');
+    }
+
+    if (!authorizationAuditMetadataKeys.some((allowedKey) => allowedKey === key)) {
+      throw new Error('Audit metadata contains a non-allowlisted field.');
+    }
+  }
+};

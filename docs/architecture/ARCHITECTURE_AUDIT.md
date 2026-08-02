@@ -16,6 +16,8 @@
 
 > Phase 2A update (2026-08-02): the repository now implements only the approved pnpm Modular Monolith and toolchain foundation: separate Next.js web, NestJS API, and non-HTTP NestJS Worker compositions; private shared packages; a model-free Prisma/PostgreSQL adapter boundary; local PostgreSQL; strict quality gates; tests; and non-deploying CI. This is implementation evidence for R-001 through R-005 and R-036 plus localization/security foundations; it does not implement or approve any business or production capability, and all production/pilot findings remain open.
 
+> Phase 3A update (2026-08-02): the repository implements the approved identity/authorization core and audit persistence described in `docs/phase-3/`: canonical RBAC, effective typed scopes, explicit deny, independent doctor eligibility, authentication-strength decisions, central NestJS enforcement, and transactional append-only audit/outbox evidence. This closes the implementation portion of the audit's baseline authorization-semantics and audit-integrity findings for Phase 3A only. Entra validation, production sessions/step-up, typed scope foreign keys to future owner tables, Azure operations, retention, and other production findings remain open.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |

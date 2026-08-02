@@ -2,6 +2,25 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-02 - Phase 3A identity and authorization core
+
+### Added
+
+- Additive Prisma identity/authorization/audit schema and reviewed migration.
+- Canonical five-role, 32-permission, 52-mapping idempotent seed without users.
+- Central default-deny authorization engine, scope/doctor/strength policies, NestJS guard/decorators, and authorization-administration service.
+- Transactional append-only audit/outbox persistence and deterministic unit, RBAC, security, and isolated PostgreSQL integration tests.
+- Phase 3A model, engine, seed, migration, test-matrix, and review documentation in `docs/phase-3/`.
+
+### Changed
+
+- Set project status to **PHASE 3 IN PROGRESS — AUTHORIZATION CORE COMPLETE** after the Phase 3A acceptance gate.
+- Extended non-deploying CI with isolated PostgreSQL migration, repeat seed, and integration tests.
+
+### Scope
+
+- Entra integration and production sessions remain unimplemented. No survey, QR, response, case, report, notification, patient-data, production-secret, or cloud-resource feature was added. No commit, push, pull request, merge, or main-branch change was performed by this task.
+
 ## 2026-08-02 - Phase 2 project-owner approval
 
 ### Added

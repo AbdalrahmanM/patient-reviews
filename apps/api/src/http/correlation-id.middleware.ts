@@ -8,8 +8,9 @@ export const correlationIdMiddleware = (
   response: Response,
   next: NextFunction,
 ): void => {
-  const inboundValue = request.header('x-request-id');
-  request.correlationId = getOrCreateCorrelationId(inboundValue);
-  response.setHeader('x-request-id', request.correlationId);
+  request.requestId = getOrCreateCorrelationId(request.header('x-request-id'));
+  request.correlationId = getOrCreateCorrelationId(request.header('x-correlation-id'));
+  response.setHeader('x-request-id', request.requestId);
+  response.setHeader('x-correlation-id', request.correlationId);
   next();
 };

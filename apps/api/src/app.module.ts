@@ -2,7 +2,9 @@ import type { ApiEnvironment } from '@medar/config';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
+import { AuthorizationModule } from './authorization/authorization.module';
 import { HealthModule } from './health/health.module';
+import { UsersModule } from './users/users.module';
 
 @Module({})
 export class AppModule {
@@ -16,6 +18,8 @@ export class AppModule {
           load: [() => environment],
         }),
         HealthModule,
+        AuthorizationModule,
+        UsersModule,
       ],
       module: AppModule,
     };

@@ -3,9 +3,15 @@ import type { ApiError } from '@medar/types';
 import { ArgumentsHost, Catch, HttpException, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 
+import { AuthorizationBoundaryException } from '../authorization/authorization.exception';
+
 import type { CorrelatedRequest } from './request-context';
 
-const errorCodeForStatus = (status: number): string => {
+const errorCodeForException = (exception: unknown, status: number): string => {
+  if (exception instanceof AuthorizationBoundaryException) {
+    return exception.safeErrorCode;
+  }
+
   if (status === 404) {
     return 'NOT_FOUND';
   }
@@ -30,10 +36,14 @@ export class SafeExceptionFilter implements ExceptionFilter {
     const status = exception instanceof HttpException ? exception.getStatus() : 500;
     const body: ApiError = {
       error: {
-        code: errorCodeForStatus(status),
+        code: errorCodeForException(exception, status),
         correlationId: request.correlationId,
         message:
-          status === 400 ? 'The request could not be validated.' : toSafeErrorMessage(exception),
+          status === 400
+            ? 'The request could not be validated.'
+            : status === 401 || status === 403
+              ? 'The request is not authorized.'
+              : toSafeErrorMessage(exception),
       },
     };
 

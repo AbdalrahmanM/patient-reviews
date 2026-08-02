@@ -4,11 +4,11 @@
 
 - Project: Medar Patient Experience Platform
 - Date: August 2, 2026
-- Current phase: Phase 2 - Project Setup
-- Phase status: **PHASE 2 APPROVED — READY FOR IDENTITY AND AUTHORIZATION IMPLEMENTATION**
-- Current workstream: Phase 2 owner approval recorded; Identity and Authorization implementation has not started
-- Repository: pnpm Modular Monolith foundation with pinned lockfile and CI
-- Application code: Foundation-only Next.js web, NestJS API, non-HTTP NestJS Worker, and shared packages
+- Current phase: Phase 3 - Identity and Authorization
+- Phase status: **PHASE 3 IN PROGRESS — AUTHORIZATION CORE COMPLETE**
+- Current workstream: Phase 3A authorization core accepted; Entra integration and production sessions remain unimplemented Phase 3B work
+- Repository: pnpm Modular Monolith with pinned lockfile, CI, and Phase 3A identity/authorization persistence
+- Application code: Next.js/Worker foundations plus a central NestJS authorization engine, guards, administration services, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
 - Cloud resources created: None
 
@@ -31,6 +31,12 @@ Phase 1C adds a complete public/staff/Admin information architecture; permission
 ## Phase 2 progress
 
 Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource was added. This is not production approval. Identity and Authorization implementation has not started.
+
+## Phase 3 progress
+
+Phase 3A implements the approved authorization core: internal/external identity linkage, canonical RBAC catalogs, effective scoped assignments, explicit denies, independent doctor-data eligibility, authentication-strength representation, central default-deny policy evaluation, NestJS guard/decorator infrastructure, auditable administration, and transactional append-only audit/outbox persistence. Its additive migration was reviewed and applied to an isolated local database; canonical seed and test evidence are documented in `docs/phase-3/`.
+
+Microsoft Entra token validation, JIT at a live identity boundary, production sessions, and production step-up/break-glass behavior are not implemented. Phase 3 is not complete and this status is not production approval.
 
 ## Open production and pilot gates
 

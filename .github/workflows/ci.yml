@@ -20,8 +20,23 @@ jobs:
     name: Quality gates
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.3-alpine
+        env:
+          POSTGRES_DB: medar_phase3a_test
+          POSTGRES_PASSWORD: medar_ci
+          POSTGRES_USER: medar_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medar_ci -d medar_phase3a_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     env:
-      DATABASE_URL: postgresql://medar_ci:medar_ci@127.0.0.1:5432/medar_ci
+      DATABASE_URL: postgresql://medar_ci:medar_ci@127.0.0.1:5432/medar_phase3a_test
+      INTEGRATION_DATABASE_URL: postgresql://medar_ci:medar_ci@127.0.0.1:5432/medar_phase3a_test
       NEXT_PUBLIC_APP_ENV: test
       NODE_ENV: test
     steps:
@@ -54,6 +69,15 @@ jobs:
 
       - name: Run tests with coverage
         run: pnpm test:coverage
+
+      - name: Apply database migrations
+        run: pnpm db:migrate:deploy
+
+      - name: Seed canonical authorization data twice
+        run: pnpm db:seed && pnpm db:seed
+
+      - name: Run PostgreSQL integration tests
+        run: pnpm test:integration
 
       - name: Validate Prisma schema
         run: pnpm db:validate
