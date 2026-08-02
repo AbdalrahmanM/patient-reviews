@@ -14,11 +14,11 @@ Status values:
 
 | Req ID | Major requirement | Source section | Planned module/boundary | Planned test category | Phase | Current status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R-001 | Modular Monolith; no initial Microservices | §1 | Platform architecture | Architecture/conformance | 1–2 | Baseline documented |
-| R-002 | Next.js patient and shared staff web application | §2.1, §3 | Web application | E2E, accessibility | 2, 4–8 | Baseline documented |
-| R-003 | Modular standalone NestJS API | §2.2 | API composition | Integration, architecture | 2 | Baseline documented |
-| R-004 | PostgreSQL with Prisma and separate environment databases | §2.3 | Persistence | Migration, integration | 2 | Baseline documented |
-| R-005 | Separate Worker for scheduled reports/notifications | §1, §9 | Worker/jobs | Unit, integration, job E2E | 2, 9 | Baseline documented |
+| R-001 | Modular Monolith; no initial Microservices | §1 | Platform architecture | Architecture/conformance | 1–2 | Phase 2A foundation implemented; no business modules |
+| R-002 | Next.js patient and shared staff web application | §2.1, §3 | `apps/web` | Build, unit, accessibility foundation | 2, 4–8 | Phase 2A App Router/localization foundation implemented; patient/staff features pending |
+| R-003 | Modular standalone NestJS API | §2.2 | `apps/api` | Integration, architecture | 2 | Phase 2A API composition/health/security foundation implemented |
+| R-004 | PostgreSQL with Prisma and separate environment databases | §2.3 | `packages/database`, `prisma/`, `infrastructure/local` | Schema, readiness, local connectivity | 2 | Phase 2A model-free persistence foundation implemented; migrations pending approved models |
+| R-005 | Separate Worker for scheduled reports/notifications | §1, §9 | `apps/worker` | Unit, lifecycle, future job E2E | 2, 9 | Phase 2A non-HTTP application context implemented; jobs intentionally absent |
 | R-006 | Azure target services and private database networking | §2.4, §13, §17 Phase 11 | Cloud platform | Security, deployment, restore | 10–11 | Decision required |
 | R-007 | Single dashboard changes menus/data by permission | §3 | Staff web + access policy | E2E, authorization | 3, 7–8 | Baseline documented |
 | R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | Access policy/admin | Unit, integration, E2E | 3–4 | Baseline documented: DEC-003 |
@@ -49,7 +49,7 @@ Status values:
 | R-033 | Multi-signal survey-abuse and duplicate protection | §13 | Public survey/abuse | Unit, integration, security/load | 5 | Decision required |
 | R-034 | Separate audit and technical logging with Azure telemetry | §14 | Audit/observability | Integration, security, operational | 3, 9–11 | Logical audit baseline DEC-024; production gates open |
 | R-035 | Integration outbox for future connectors | §15 | Integration outbox | Transaction integration, contract | 6/future | Baseline documented |
-| R-036 | pnpm monorepo separates web, API, and Worker | §16 | Repository/build | Build/conformance | 2 | Baseline documented |
+| R-036 | pnpm monorepo separates web, API, and Worker | §16 | Root workspace, `apps/`, `packages/` | Build/conformance | 2 | Phase 2A implemented and verified |
 | R-037 | Phase 0–12 implementation sequence | §17 | Governance/delivery | Gate review | 0–12 | Baseline documented |
 | R-038 | Pilot scope and monitored outcomes | §17 Phase 12 | Pilot/operations | Pilot acceptance | 12 | Decision required |
 | R-039 | HIS integration deferred | §18 | Future connector | Contract/integration (future) | Future | Deferred by scope |
@@ -57,7 +57,7 @@ Status values:
 | R-041 | SMS/WhatsApp, mobile app, AI analysis, Power BI deferred | §18 | Future capabilities | To be defined | Future | Deferred by scope |
 | R-042 | Microservices deferred | §18 | Platform architecture | Architecture/conformance | Future | Deferred by scope |
 | R-043 | No-sign-in QR patient workflow with optional contact request | Owner item 2; §17 Phase 5 | Public survey | E2E, privacy, accessibility | 5 | Baseline documented |
-| R-044 | Turkish, Arabic, and English from launch; Arabic RTL; browser detection deferred | Owner items 3-4; §§2.1, 6-7 | Content/i18n | Unit, E2E, accessibility, visual | 4-5 | Decision required: DEC-031 production gate |
+| R-044 | Turkish, Arabic, and English from launch; Arabic RTL; browser detection deferred | Owner items 3-4; §§2.1, 6-7 | `packages/localization`, `apps/web` | Unit, build, accessibility foundation | 4-5 | Phase 2A locale/RTL foundation implemented; final content approval remains DEC-031 |
 | R-045 | Normal patient survey completes in approximately one minute | Owner item 1 | Public survey | Performance/usability/pilot | 5, 12 | Baseline documented |
 | R-046 | Daily/monthly reports plus printing, Excel, and PDF export | Owner item 24; §§10, 17 | Reporting/exports | Unit, integration, E2E | 7-9 | Metrics approved DEC-014; production export/artifact gates DEC-020/030 |
 | R-047 | Patient-facing versioned structured dissatisfaction reason plus mandatory free text; no AI | DEC-015 | Surveys/responses/reporting | Unit, integration, E2E | 4-9 | Baseline documented |
@@ -129,4 +129,17 @@ The complete crosswalk remains in `docs/phase-1/DESIGN_TRACEABILITY_MATRIX.md`. 
 | Requirement-to-UX coverage | `UX_TRACEABILITY_MATRIX.md` |
 | Phase reviews | `PHASE_1C_REVIEW_REPORT.md`, `PHASE_1_FINAL_REVIEW.md` |
 
-Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. DQ-013 through DQ-015 are approved as DL-059 through DL-061. Phase 1 is approved and ready for project setup; Phase 2 has not started, and implementation/test evidence does not yet exist.
+Phase 1C maps patient, dashboard, authorization, accessibility, localization, reporting, export, sensitive-data, case, survey and QR interactions to real SRS, API, workflow, threat, state and planned-test identifiers. DQ-013 through DQ-015 are approved as DL-059 through DL-061. Phase 1 is approved; Phase 2A now supplies only the implementation-foundation evidence listed below.
+
+## Phase 2A implementation evidence
+
+| Concern | Evidence |
+| --- | --- |
+| Modular Monolith/workspace boundaries | `pnpm-workspace.yaml`, `apps/`, `packages/`, typed ESLint boundary rules |
+| Next.js/localization/accessibility | `apps/web`, `packages/localization`, `packages/ui`, web foundation tests and production build |
+| API composition/security/health | `apps/api`, `packages/config`, `packages/security`, in-memory API integration tests |
+| Worker composition/lifecycle | `apps/worker`, injected `DatabasePort`, Worker bootstrap/shutdown tests |
+| PostgreSQL/Prisma boundary | `prisma/schema.prisma`, `prisma.config.ts`, `packages/database`, local Compose connectivity evidence |
+| Quality and supply chain | `pnpm-lock.yaml`, strict configs, Vitest coverage, `.github/workflows/ci.yml`, zero-known-vulnerability audit |
+
+Phase 2A contains no business implementation. Existing requirement statuses for authorization, surveys, QR, patient responses, cases, reporting, notifications, auditing, integrations, privacy, Azure, and pilot controls remain unchanged.

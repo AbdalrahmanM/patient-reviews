@@ -1,0 +1,9 @@
+{
+  "extends": "../config/tsconfig/test.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "types": ["@testing-library/jest-dom/vitest", "node", "vitest/globals"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

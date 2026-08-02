@@ -2,6 +2,23 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-02 - Phase 2A monorepo and toolchain foundation
+
+### Added
+
+- Pinned pnpm workspace with Next.js web, NestJS API, non-HTTP NestJS Worker, six private shared packages, strict TypeScript, typed ESLint, Prettier, Vitest coverage, and accessible TR/AR/EN/RTL foundation behavior.
+- Model-free Prisma 7 PostgreSQL adapter boundary, PostgreSQL 18 local Compose service, validated environment contracts, safe API health/error/request-ID controls, CI, dependency updates, and developer documentation.
+- Generated lockfile and deterministic foundation tests covering web, API, Worker, configuration, localization, security, database readiness, and UI primitives.
+
+### Verification and scope
+
+- Passed formatting, lint, typecheck, 32 tests, coverage, all workspace builds, Prisma validation/generation, Compose validation, PostgreSQL health/connectivity, runtime smoke checks, Git whitespace checks, and dependency audit after patched transitive overrides.
+- Implemented no business feature, domain model, migration, production secret, real patient data, cloud resource, or deployment. Phase 2 is in progress, not complete.
+
+### Repository state
+
+- Work remained on `phase-2/project-setup`; no commit, push, merge, or main-branch change was performed.
+
 ## 2026-08-01 - Phase 1 project-owner approval and closure
 
 ### Added
