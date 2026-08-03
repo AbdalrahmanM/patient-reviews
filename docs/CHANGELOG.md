@@ -2,6 +2,23 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-03 - Phase 3C1 identity administration backend
+
+### Added
+
+- Backend-authorized, privacy-minimized administration APIs for user and external-identity lifecycle, effective-dated assignments/scopes/periods, explicit denies, independent doctor eligibility, canonical read-only catalogs, effective access, sessions, and forced reauthentication.
+- Serializable transactions with bounded conflict retry, optimistic versions, authorization freshness, immediate session invalidation, transactional last-`SUPER_ADMIN` protection, audit/outbox evidence, keyset indexes, and an additive reviewed migration.
+- Unit, HTTP, RBAC/security, and PostgreSQL tests plus the eight required Phase 3C1 administration/review documents.
+
+### Verification and status
+
+- Windows and artifact-free Node v24.18.1 Linux gates pass with pnpm 11.18.0, a frozen 735-package install, secure temporary public-root trust, 139 unit/HTTP tests, 25 PostgreSQL integration tests, focused 13 service/HTTP and 8 administration-persistence tests, all four migrations on PostgreSQL 18.3, production build, both dependency audits, peer checks, combined `pnpm check`, and Compose validation.
+- Project status is **PHASE 3 IN PROGRESS — IDENTITY ADMINISTRATION BACKEND COMPLETE**. Phase 3 remains incomplete and this is not production deployment approval.
+
+### Scope
+
+- Final Admin UX, mutable canonical role-permission administration, production Conditional Access, break-glass authentication, and survey/QR/response/case/report/notification functionality remain unimplemented. No dependency, production secret, real identity, or patient data was added.
+
 ## 2026-08-03 - Phase 3B2 step-up and session freshness
 
 ### Added

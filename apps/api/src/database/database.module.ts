@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import {
+  ADMINISTRATION_REPOSITORY,
   AUTHENTICATION_REPOSITORY,
   AUTHORIZATION_REPOSITORY,
   DATABASE_PORT,
@@ -10,7 +11,12 @@ import {
 import { DatabaseLifecycle } from './database.lifecycle';
 
 @Module({
-  exports: [AUTHENTICATION_REPOSITORY, AUTHORIZATION_REPOSITORY, DATABASE_PORT],
+  exports: [
+    ADMINISTRATION_REPOSITORY,
+    AUTHENTICATION_REPOSITORY,
+    AUTHORIZATION_REPOSITORY,
+    DATABASE_PORT,
+  ],
   providers: [
     {
       inject: [ConfigService],
@@ -20,6 +26,10 @@ import { DatabaseLifecycle } from './database.lifecycle';
     },
     {
       provide: DATABASE_PORT,
+      useExisting: DatabaseClient,
+    },
+    {
+      provide: ADMINISTRATION_REPOSITORY,
       useExisting: DatabaseClient,
     },
     {

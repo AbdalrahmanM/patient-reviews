@@ -21,13 +21,13 @@ Status values:
 | R-005 | Separate Worker for scheduled reports/notifications | §1, §9 | `apps/worker` | Unit, lifecycle, future job E2E | 2, 9 | Phase 2A non-HTTP application context implemented; jobs intentionally absent |
 | R-006 | Azure target services and private database networking | §2.4, §13, §17 Phase 11 | Cloud platform | Security, deployment, restore | 10–11 | Decision required |
 | R-007 | Single dashboard changes menus/data by permission | §3 | Staff web + access policy | E2E, authorization | 3, 7–8 | Baseline documented |
-| R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | `packages/security`, API authorization/admin | Unit, integration, E2E | 3–4 | Phase 3A canonical restrictions and scoped engine implemented; feature endpoints pending |
+| R-008 | `SUPER_ADMIN` global system-management capabilities | §3; owner item 9 | `packages/security`, API authorization/admin | Unit, integration, E2E | 3–4 | Phase 3A canonical restrictions plus Phase 3C1 backend identity-administration endpoints and last-admin protection implemented; final Admin UX pending |
 | R-009 | General Manager read-only global reporting | §3 | Access policy/reporting | Authorization integration, E2E | 3, 8 | Phase 3A canonical permission policy implemented; reporting pending |
 | R-010 | CMO doctor-related scoped access | §3 | Access policy/cases | Authorization integration, E2E | 3, 8 | Phase 3A role plus independent doctor-eligibility policy implemented; domain endpoints pending |
 | R-011 | Department Manager assigned-scope access | §3–4 | API authorization | Negative authorization, E2E | 3, 7 | Phase 3A same-assignment scope enforcement implemented and tested |
 | R-012 | Quality/Patient Experience scoped follow-up; no doctor details | §3 | API authorization | Negative authorization, E2E | 3, 7–9 | Phase 3A canonical restriction and negative doctor-data tests implemented |
-| R-013 | Backend RBAC plus row/data-scope authorization | §4 | `apps/api/src/authorization` | Unit, integration, security | 3 | Phase 3A central default-deny engine and guard delegation implemented |
-| R-014 | Unauthorized access attempts are rejected and logged | §4, §14 | API authorization/audit | Integration, security | 3, 10 | Phase 3A denial decisions and transactional safe audit persistence implemented |
+| R-013 | Backend RBAC plus row/data-scope authorization | §4 | `apps/api/src/authorization` | Unit, integration, security | 3 | Phase 3A central default-deny engine/guard plus Phase 3C1 permission-, scope-, strength-, and deny-aware administration boundaries implemented |
+| R-014 | Unauthorized access attempts are rejected and logged | §4, §14 | API authorization/audit | Integration, security | 3, 10 | Phase 3A denial decisions plus Phase 3C1 conflict/last-admin/administration audit-outbox evidence implemented |
 | R-015 | Opaque QR code resolves template and location | §5 | QR sources/public survey | Unit, integration, E2E, security | 4–5 | Baseline documented |
 | R-016 | Reusable template with multiple location QR sources | §5 | QR sources/surveys | Integration, E2E | 4–5 | Baseline documented |
 | R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Baseline documented; production content gate DEC-031 |
@@ -45,9 +45,9 @@ Status values:
 | R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Phase 3B2 `STEP_UP_VERIFIED` protocol implemented and verified with synthetic provider evidence; production Conditional Access/MFA policy remains DEC-017 |
 | R-030 | Application-level phone encryption, Key Vault, mask, audit decryption | §12 | Sensitive data/key adapter/audit | Unit, integration, security | 6, 10 | Logical baseline DEC-013; production key gate DEC-023 |
 | R-031 | HTTPS, HSTS, Front Door/WAF, private DB, restricted API/CORS | §13 | Cloud/perimeter/API | Security, deployment | 10–11 | Decision required |
-| R-032 | CSP, CSRF, secure cookies, validation, safe errors, request limits | §13 | Web/API security | Unit, integration, E2E, security | 5, 10 | Decision required |
+| R-032 | CSP, CSRF, secure cookies, validation, safe errors, request limits | §13 | Web/API security | Unit, integration, E2E, security | 5, 10 | Phase 3B1/3C1 synchronizer CSRF, strict DTO validation, safe errors, cookies, headers and baseline limits implemented; later public-feature and production controls remain gated |
 | R-033 | Multi-signal survey-abuse and duplicate protection | §13 | Public survey/abuse | Unit, integration, security/load | 5 | Decision required |
-| R-034 | Separate audit and technical logging with Azure telemetry | §14 | Audit/observability | Integration, security, operational | 3, 9–11 | Phase 3A append-only audit/outbox persistence implemented; Azure operations remain open |
+| R-034 | Separate audit and technical logging with Azure telemetry | §14 | Audit/observability | Integration, security, operational | 3, 9–11 | Phase 3A append-only audit/outbox persistence and Phase 3C1 transactional administration events implemented; Azure operations remain open |
 | R-035 | Integration outbox for future connectors | §15 | Integration outbox | Transaction integration, contract | 6/future | Baseline documented |
 | R-036 | pnpm monorepo separates web, API, and Worker | §16 | Root workspace, `apps/`, `packages/` | Build/conformance | 2 | Phase 2A implemented and verified |
 | R-037 | Phase 0–12 implementation sequence | §17 | Governance/delivery | Gate review | 0–12 | Baseline documented |

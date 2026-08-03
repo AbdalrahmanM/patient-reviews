@@ -20,7 +20,7 @@ export const configureApiApplication = (
   application.enableCors({
     credentials: true,
     allowedHeaders: ['content-type', 'x-correlation-id', 'x-csrf-token', 'x-request-id'],
-    methods: ['GET', 'HEAD', 'OPTIONS', 'POST'],
+    methods: ['GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST'],
     origin: environment.API_CORS_ORIGINS,
   });
   application.use(

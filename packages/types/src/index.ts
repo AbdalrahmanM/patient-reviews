@@ -451,3 +451,266 @@ export interface AuthenticationRepository {
   rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean>;
   touchAuthSession(sessionId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void>;
 }
+
+export type AdministrationMutationResult =
+  'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'LAST_SUPER_ADMIN' | 'NOT_FOUND';
+
+export interface AdministrationAuditSet {
+  readonly conflict: AuthorizationAuditInput;
+  readonly lastSuperAdmin: AuthorizationAuditInput;
+  readonly success: AuthorizationAuditInput;
+}
+
+export interface AdministrationPageQuery {
+  readonly cursor?: string;
+  readonly limit: number;
+}
+
+export interface AdministrationPage<T> {
+  readonly items: readonly T[];
+  readonly nextCursor?: string;
+}
+
+export interface AdminUserSummary {
+  readonly createdAt: Date;
+  readonly reference: string;
+  readonly status: 'ACTIVE' | 'DISABLED';
+  readonly updatedAt: Date;
+  readonly version: number;
+}
+
+export interface AdminUserDetail extends AdminUserSummary {
+  readonly activeIdentityCount: number;
+  readonly effectiveRoleCodes: readonly string[];
+  readonly hasActiveAssignment: boolean;
+}
+
+export interface AdminIdentitySummary {
+  readonly createdAt: Date;
+  readonly deactivatedAt?: Date;
+  readonly lastObservedAt?: Date;
+  readonly provider: 'MICROSOFT_ENTRA';
+  readonly reference: string;
+  readonly status: 'ACTIVE' | 'INACTIVE';
+  readonly tenantClassification: 'CONFIGURED_TENANT';
+  readonly version: number;
+}
+
+export interface AdminAssignmentSummary {
+  readonly directPermissionCodes: readonly string[];
+  readonly effectiveFrom: Date;
+  readonly expiresAt?: Date;
+  readonly reference: string;
+  readonly roleCode: string;
+  readonly scopes: readonly ScopeReference[];
+  readonly status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  readonly version: number;
+}
+
+export interface AdminDenySummary {
+  readonly effectiveFrom: Date;
+  readonly expiresAt?: Date;
+  readonly permissionCode: string;
+  readonly reasonCode: string;
+  readonly reference: string;
+  readonly revokedAt?: Date;
+  readonly scope: ScopeReference;
+  readonly version: number;
+}
+
+export interface AdminDoctorEligibilitySummary {
+  readonly effectiveFrom: Date;
+  readonly expiresAt?: Date;
+  readonly reasonCode: string;
+  readonly reference: string;
+  readonly revokedAt?: Date;
+  readonly status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  readonly version: number;
+}
+
+export interface AdminSessionSummary extends SessionSummary {
+  readonly baselineAuthenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
+  readonly status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+}
+
+export interface AdminCatalogRole {
+  readonly code: string;
+  readonly description: string;
+  readonly permissionCodes: readonly string[];
+}
+
+export interface AdminCatalogPermission {
+  readonly code: string;
+  readonly dataClass: 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED_SENSITIVE';
+  readonly description: string;
+}
+
+export interface AdminAuthorizationCatalog {
+  readonly permissions: readonly AdminCatalogPermission[];
+  readonly roles: readonly AdminCatalogRole[];
+}
+
+export interface AdminEffectiveAccess {
+  readonly applicableDenies: readonly AdminDenySummary[];
+  readonly doctorDataEligible: boolean;
+  readonly effectivePermissionCodes: readonly string[];
+  readonly effectiveRoleCodes: readonly string[];
+  readonly scopes: readonly ScopeReference[];
+  readonly userReference: string;
+}
+
+export interface AdminUserListQuery extends AdministrationPageQuery {
+  readonly status?: 'ACTIVE' | 'DISABLED';
+}
+
+export interface VersionedAdminMutationInput {
+  readonly audit: AdministrationAuditSet;
+  readonly expectedVersion: number;
+}
+
+export interface SetUserStatusInput extends VersionedAdminMutationInput {
+  readonly actorInternalUserId: string;
+  readonly changedAt: Date;
+  readonly reasonCode: string;
+  readonly status: 'ACTIVE' | 'DISABLED';
+  readonly userReference: string;
+}
+
+export interface SetIdentityStatusInput extends VersionedAdminMutationInput {
+  readonly actorInternalUserId: string;
+  readonly changedAt: Date;
+  readonly identityReference: string;
+  readonly reasonCode: string;
+  readonly status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface CreateAdminAssignmentInput {
+  readonly assignmentReference: string;
+  readonly audit: AdministrationAuditSet;
+  readonly createdById: string;
+  readonly directPermissionCodes: readonly string[];
+  readonly effectiveFrom: Date;
+  readonly expectedUserVersion: number;
+  readonly expiresAt?: Date;
+  readonly reasonCode: string;
+  readonly roleCode: string;
+  readonly scopes: readonly ScopeReference[];
+  readonly userReference: string;
+}
+
+export interface RevokeAdminAssignmentInput extends VersionedAdminMutationInput {
+  readonly assignmentReference: string;
+  readonly reasonCode: string;
+  readonly revokedAt: Date;
+  readonly revokedById: string;
+}
+
+export interface ReplaceAdminAssignmentScopesInput extends VersionedAdminMutationInput {
+  readonly assignmentReference: string;
+  readonly changedById: string;
+  readonly reasonCode: string;
+  readonly scopes: readonly ScopeReference[];
+}
+
+export interface UpdateAdminAssignmentPeriodInput extends VersionedAdminMutationInput {
+  readonly assignmentReference: string;
+  readonly changedById: string;
+  readonly effectiveFrom: Date;
+  readonly expiresAt?: Date;
+  readonly reasonCode: string;
+}
+
+export interface CreateAdminDenyInput {
+  readonly audit: AdministrationAuditSet;
+  readonly createdById: string;
+  readonly denyReference: string;
+  readonly effectiveFrom: Date;
+  readonly expectedUserVersion: number;
+  readonly expiresAt?: Date;
+  readonly permissionCode: string;
+  readonly reasonCode: string;
+  readonly scope: ScopeReference;
+  readonly userReference: string;
+}
+
+export interface RevokeAdminDenyInput extends VersionedAdminMutationInput {
+  readonly denyReference: string;
+  readonly reasonCode: string;
+  readonly revokedAt: Date;
+  readonly revokedById: string;
+}
+
+export interface CreateAdminDoctorEligibilityInput {
+  readonly audit: AdministrationAuditSet;
+  readonly createdById: string;
+  readonly effectiveFrom: Date;
+  readonly eligibilityReference: string;
+  readonly expectedUserVersion: number;
+  readonly expiresAt?: Date;
+  readonly reasonCode: string;
+  readonly userReference: string;
+}
+
+export interface RevokeAdminDoctorEligibilityInput extends VersionedAdminMutationInput {
+  readonly eligibilityReference: string;
+  readonly reasonCode: string;
+  readonly revokedAt: Date;
+  readonly revokedById: string;
+}
+
+export interface AdminSessionMutationInput {
+  readonly audit: AuthorizationAuditInput;
+  readonly reasonCode: string;
+  readonly revokedAt: Date;
+  readonly sessionReference?: string;
+  readonly userReference?: string;
+}
+
+export interface AdministrationRepository {
+  createAdminAssignment(input: CreateAdminAssignmentInput): Promise<AdministrationMutationResult>;
+  createAdminDeny(input: CreateAdminDenyInput): Promise<AdministrationMutationResult>;
+  createAdminDoctorEligibility(
+    input: CreateAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult>;
+  findEffectiveAccess(userReference: string, now: Date): Promise<AdminEffectiveAccess | undefined>;
+  getAuthorizationCatalog(): Promise<AdminAuthorizationCatalog>;
+  getUser(userReference: string, now: Date): Promise<AdminUserDetail | undefined>;
+  listAssignments(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminAssignmentSummary> | undefined>;
+  listDenies(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDenySummary> | undefined>;
+  listDoctorEligibility(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDoctorEligibilitySummary> | undefined>;
+  listIdentities(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminIdentitySummary> | undefined>;
+  listSessions(
+    userReference: string,
+    query: AdministrationPageQuery,
+    now: Date,
+  ): Promise<AdministrationPage<AdminSessionSummary> | undefined>;
+  listUsers(query: AdminUserListQuery): Promise<AdministrationPage<AdminUserSummary>>;
+  replaceAdminAssignmentScopes(
+    input: ReplaceAdminAssignmentScopesInput,
+  ): Promise<AdministrationMutationResult>;
+  resolveInternalUserId(userReference: string): Promise<string | undefined>;
+  revokeAllAdminSessions(input: AdminSessionMutationInput): Promise<number | undefined>;
+  revokeAdminAssignment(input: RevokeAdminAssignmentInput): Promise<AdministrationMutationResult>;
+  revokeAdminDeny(input: RevokeAdminDenyInput): Promise<AdministrationMutationResult>;
+  revokeAdminDoctorEligibility(
+    input: RevokeAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult>;
+  revokeAdminSession(input: AdminSessionMutationInput): Promise<boolean | undefined>;
+  setIdentityStatus(input: SetIdentityStatusInput): Promise<AdministrationMutationResult>;
+  setUserStatus(input: SetUserStatusInput): Promise<AdministrationMutationResult>;
+  updateAdminAssignmentPeriod(
+    input: UpdateAdminAssignmentPeriodInput,
+  ): Promise<AdministrationMutationResult>;
+}

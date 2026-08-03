@@ -107,6 +107,7 @@ enum StepUpPurpose {
 
 model InternalUser {
   id                       String                  @id @default(uuid()) @db.Uuid
+  administrationReference  String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
   status                   InternalUserStatus      @default(ACTIVE)
   createdAt                DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -131,25 +132,29 @@ model InternalUser {
   doctorEligibilityRevoked DoctorDataEligibility[] @relation("EligibilityRevoker")
 
   @@index([status])
+  @@index([status, administrationReference])
   @@map("internal_user")
 }
 
 model ExternalIdentity {
-  id                String                   @id @default(uuid()) @db.Uuid
-  internalUserId    String                   @map("internal_user_id") @db.Uuid
-  provider          ExternalIdentityProvider
-  tenantId          String                   @map("tenant_id") @db.Uuid
-  externalSubjectId String                   @map("external_subject_id") @db.Uuid
-  status            ExternalIdentityStatus   @default(ACTIVE)
-  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  lastObservedAt    DateTime?                @map("last_observed_at") @db.Timestamptz(6)
-  deactivatedAt     DateTime?                @map("deactivated_at") @db.Timestamptz(6)
-  internalUser      InternalUser             @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
-  authSessions      AuthSession[]
-  stepUpTransactions StepUpTransaction[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  administrationReference String                   @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String                   @map("internal_user_id") @db.Uuid
+  provider                ExternalIdentityProvider
+  tenantId                String                   @map("tenant_id") @db.Uuid
+  externalSubjectId       String                   @map("external_subject_id") @db.Uuid
+  status                  ExternalIdentityStatus   @default(ACTIVE)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastObservedAt          DateTime?                @map("last_observed_at") @db.Timestamptz(6)
+  deactivatedAt           DateTime?                @map("deactivated_at") @db.Timestamptz(6)
+  version                 Int                      @default(1)
+  internalUser            InternalUser             @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
+  authSessions            AuthSession[]
+  stepUpTransactions      StepUpTransaction[]
 
   @@unique([provider, tenantId, externalSubjectId])
   @@index([internalUserId, status])
+  @@index([internalUserId, administrationReference])
   @@map("external_identity")
 }
 
@@ -198,26 +203,28 @@ model RolePermission {
 }
 
 model UserAssignment {
-  id                   String                 @id @default(uuid()) @db.Uuid
-  internalUserId       String                 @map("internal_user_id") @db.Uuid
-  roleId               String                 @map("role_id") @db.Uuid
-  status               AssignmentStatus       @default(ACTIVE)
-  effectiveFrom        DateTime               @map("effective_from") @db.Timestamptz(6)
-  expiresAt            DateTime?              @map("expires_at") @db.Timestamptz(6)
-  revokedAt            DateTime?              @map("revoked_at") @db.Timestamptz(6)
-  revokedById          String?                @map("revoked_by_id") @db.Uuid
-  revocationReasonCode String?                @map("revocation_reason_code") @db.VarChar(80)
-  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdById          String                 @map("created_by_id") @db.Uuid
-  version              Int                    @default(1)
-  internalUser         InternalUser           @relation("AssignmentUser", fields: [internalUserId], references: [id], onDelete: Restrict)
-  role                 Role                   @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  createdBy            InternalUser           @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  revokedBy            InternalUser?          @relation("AssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
-  scopes               AssignmentScope[]
-  permissionGrants     AssignmentPermission[]
+  id                      String                 @id @default(uuid()) @db.Uuid
+  administrationReference String                 @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String                 @map("internal_user_id") @db.Uuid
+  roleId                  String                 @map("role_id") @db.Uuid
+  status                  AssignmentStatus       @default(ACTIVE)
+  effectiveFrom           DateTime               @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?              @map("expires_at") @db.Timestamptz(6)
+  revokedAt               DateTime?              @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?                @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?                @map("revocation_reason_code") @db.VarChar(80)
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById             String                 @map("created_by_id") @db.Uuid
+  version                 Int                    @default(1)
+  internalUser            InternalUser           @relation("AssignmentUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  role                    Role                   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser           @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser?          @relation("AssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  scopes                  AssignmentScope[]
+  permissionGrants        AssignmentPermission[]
 
   @@index([internalUserId, status, effectiveFrom, expiresAt])
+  @@index([internalUserId, administrationReference])
   @@index([roleId, status])
   @@map("user_assignment")
 }
@@ -252,46 +259,52 @@ model AssignmentPermission {
 }
 
 model ExplicitDeny {
-  id                   String        @id @default(uuid()) @db.Uuid
-  internalUserId       String        @map("internal_user_id") @db.Uuid
-  permissionId         String        @map("permission_id") @db.Uuid
-  scopeType            ScopeType     @map("scope_type")
-  scopeReferenceId     String?       @map("scope_reference_id") @db.Uuid
-  effectiveFrom        DateTime      @map("effective_from") @db.Timestamptz(6)
-  expiresAt            DateTime?     @map("expires_at") @db.Timestamptz(6)
-  reasonCode           String        @map("reason_code") @db.VarChar(80)
-  createdById          String        @map("created_by_id") @db.Uuid
-  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  revokedAt            DateTime?     @map("revoked_at") @db.Timestamptz(6)
-  revokedById          String?       @map("revoked_by_id") @db.Uuid
-  revocationReasonCode String?       @map("revocation_reason_code") @db.VarChar(80)
-  internalUser         InternalUser  @relation("DeniedUser", fields: [internalUserId], references: [id], onDelete: Restrict)
-  permission           Permission    @relation(fields: [permissionId], references: [id], onDelete: Restrict)
-  createdBy            InternalUser  @relation("DenyCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  revokedBy            InternalUser? @relation("DenyRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  id                      String        @id @default(uuid()) @db.Uuid
+  administrationReference String        @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String        @map("internal_user_id") @db.Uuid
+  permissionId            String        @map("permission_id") @db.Uuid
+  scopeType               ScopeType     @map("scope_type")
+  scopeReferenceId        String?       @map("scope_reference_id") @db.Uuid
+  effectiveFrom           DateTime      @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?     @map("expires_at") @db.Timestamptz(6)
+  reasonCode              String        @map("reason_code") @db.VarChar(80)
+  createdById             String        @map("created_by_id") @db.Uuid
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt               DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?       @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?       @map("revocation_reason_code") @db.VarChar(80)
+  version                 Int           @default(1)
+  internalUser            InternalUser  @relation("DeniedUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  permission              Permission    @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser  @relation("DenyCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser? @relation("DenyRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
 
   @@index([internalUserId, permissionId, effectiveFrom, expiresAt, revokedAt])
   @@index([scopeType, scopeReferenceId])
+  @@index([internalUserId, administrationReference])
   @@map("explicit_deny")
 }
 
 model DoctorDataEligibility {
-  id                   String            @id @default(uuid()) @db.Uuid
-  internalUserId       String            @map("internal_user_id") @db.Uuid
-  status               EligibilityStatus @default(ACTIVE)
-  effectiveFrom        DateTime          @map("effective_from") @db.Timestamptz(6)
-  expiresAt            DateTime?         @map("expires_at") @db.Timestamptz(6)
-  reasonCode           String            @map("reason_code") @db.VarChar(80)
-  createdById          String            @map("created_by_id") @db.Uuid
-  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  revokedAt            DateTime?         @map("revoked_at") @db.Timestamptz(6)
-  revokedById          String?           @map("revoked_by_id") @db.Uuid
-  revocationReasonCode String?           @map("revocation_reason_code") @db.VarChar(80)
-  internalUser         InternalUser      @relation("EligibleUser", fields: [internalUserId], references: [id], onDelete: Restrict)
-  createdBy            InternalUser      @relation("EligibilityCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  revokedBy            InternalUser?     @relation("EligibilityRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  id                      String            @id @default(uuid()) @db.Uuid
+  administrationReference String            @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String            @map("internal_user_id") @db.Uuid
+  status                  EligibilityStatus @default(ACTIVE)
+  effectiveFrom           DateTime          @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?         @map("expires_at") @db.Timestamptz(6)
+  reasonCode              String            @map("reason_code") @db.VarChar(80)
+  createdById             String            @map("created_by_id") @db.Uuid
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt               DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?           @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?           @map("revocation_reason_code") @db.VarChar(80)
+  version                 Int               @default(1)
+  internalUser            InternalUser      @relation("EligibleUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser      @relation("EligibilityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser?     @relation("EligibilityRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
 
   @@index([internalUserId, status, effectiveFrom, expiresAt])
+  @@index([internalUserId, administrationReference])
   @@map("doctor_data_eligibility")
 }
 

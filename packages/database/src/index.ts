@@ -1,4 +1,19 @@
 import type {
+  AdminAuthorizationCatalog,
+  AdminEffectiveAccess,
+  AdminAssignmentSummary,
+  AdminDenySummary,
+  AdminDoctorEligibilitySummary,
+  AdminIdentitySummary,
+  AdministrationMutationResult,
+  AdministrationPage,
+  AdministrationPageQuery,
+  AdministrationRepository,
+  AdminSessionMutationInput,
+  AdminSessionSummary,
+  AdminUserDetail,
+  AdminUserListQuery,
+  AdminUserSummary,
   AuthorizationAdministrationRepository,
   AuthenticationRepository,
   AuthenticatedSession,
@@ -22,8 +37,19 @@ import type {
   RevokeAssignmentPersistenceInput,
   RotateAuthSessionInput,
   SessionSummary,
+  CreateAdminAssignmentInput,
+  CreateAdminDenyInput,
+  CreateAdminDoctorEligibilityInput,
+  ReplaceAdminAssignmentScopesInput,
+  RevokeAdminAssignmentInput,
+  RevokeAdminDenyInput,
+  RevokeAdminDoctorEligibilityInput,
+  SetIdentityStatusInput,
+  SetUserStatusInput,
+  UpdateAdminAssignmentPeriodInput,
 } from '@medar/types';
 
+import { PrismaAdministrationRepository } from './administration.repository';
 import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
 import { createPrismaClient } from './prisma-client';
@@ -46,16 +72,22 @@ export const evaluateDatabaseReadiness = async (
 };
 
 export class DatabaseClient
-  implements DatabasePort, AuthorizationAdministrationRepository, AuthenticationRepository
+  implements
+    AdministrationRepository,
+    AuthenticationRepository,
+    AuthorizationAdministrationRepository,
+    DatabasePort
 {
   readonly #client;
   readonly #authorizationRepository;
   readonly #authenticationRepository;
+  readonly #administrationRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
     this.#authorizationRepository = new PrismaAuthorizationRepository(this.#client);
     this.#authenticationRepository = new PrismaAuthenticationRepository(this.#client);
+    this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -274,6 +306,129 @@ export class DatabaseClient
     now: Date,
   ): Promise<{ readonly sessions: number; readonly transactions: number }> {
     return this.#authenticationRepository.cleanupAuthenticationState(now);
+  }
+
+  public async listUsers(query: AdminUserListQuery): Promise<AdministrationPage<AdminUserSummary>> {
+    return this.#administrationRepository.listUsers(query);
+  }
+
+  public async getUser(userReference: string, now: Date): Promise<AdminUserDetail | undefined> {
+    return this.#administrationRepository.getUser(userReference, now);
+  }
+
+  public async listIdentities(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminIdentitySummary> | undefined> {
+    return this.#administrationRepository.listIdentities(userReference, query);
+  }
+
+  public async listAssignments(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminAssignmentSummary> | undefined> {
+    return this.#administrationRepository.listAssignments(userReference, query);
+  }
+
+  public async listDenies(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDenySummary> | undefined> {
+    return this.#administrationRepository.listDenies(userReference, query);
+  }
+
+  public async listDoctorEligibility(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDoctorEligibilitySummary> | undefined> {
+    return this.#administrationRepository.listDoctorEligibility(userReference, query);
+  }
+
+  public async listSessions(
+    userReference: string,
+    query: AdministrationPageQuery,
+    now: Date,
+  ): Promise<AdministrationPage<AdminSessionSummary> | undefined> {
+    return this.#administrationRepository.listSessions(userReference, query, now);
+  }
+
+  public async getAuthorizationCatalog(): Promise<AdminAuthorizationCatalog> {
+    return this.#administrationRepository.getAuthorizationCatalog();
+  }
+
+  public async findEffectiveAccess(
+    userReference: string,
+    now: Date,
+  ): Promise<AdminEffectiveAccess | undefined> {
+    return this.#administrationRepository.findEffectiveAccess(userReference, now);
+  }
+
+  public async resolveInternalUserId(userReference: string): Promise<string | undefined> {
+    return this.#administrationRepository.resolveInternalUserId(userReference);
+  }
+
+  public async setUserStatus(input: SetUserStatusInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.setUserStatus(input);
+  }
+
+  public async setIdentityStatus(
+    input: SetIdentityStatusInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.setIdentityStatus(input);
+  }
+
+  public async createAdminAssignment(
+    input: CreateAdminAssignmentInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminAssignment(input);
+  }
+
+  public async revokeAdminAssignment(
+    input: RevokeAdminAssignmentInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminAssignment(input);
+  }
+
+  public async replaceAdminAssignmentScopes(
+    input: ReplaceAdminAssignmentScopesInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.replaceAdminAssignmentScopes(input);
+  }
+
+  public async updateAdminAssignmentPeriod(
+    input: UpdateAdminAssignmentPeriodInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.updateAdminAssignmentPeriod(input);
+  }
+
+  public async createAdminDeny(input: CreateAdminDenyInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminDeny(input);
+  }
+
+  public async revokeAdminDeny(input: RevokeAdminDenyInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminDeny(input);
+  }
+
+  public async createAdminDoctorEligibility(
+    input: CreateAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminDoctorEligibility(input);
+  }
+
+  public async revokeAdminDoctorEligibility(
+    input: RevokeAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminDoctorEligibility(input);
+  }
+
+  public async revokeAdminSession(input: AdminSessionMutationInput): Promise<boolean | undefined> {
+    return this.#administrationRepository.revokeAdminSession(input);
+  }
+
+  public async revokeAllAdminSessions(
+    input: AdminSessionMutationInput,
+  ): Promise<number | undefined> {
+    return this.#administrationRepository.revokeAllAdminSessions(input);
   }
 }
 

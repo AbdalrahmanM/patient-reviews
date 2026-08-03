@@ -143,6 +143,10 @@ DEC-013 and DEC-022 approve the logical records, contact purpose/evidence, phone
 
 The approved Modular Monolith now contains a dedicated API-owned step-up transaction and session-freshness boundary. It preserves frontend/API/database separation, central backend authorization, transactional audit/outbox writes, restrictive persistence, and synthetic-only identity testing. No new runtime, service boundary, external connector, cloud resource, or technology-stack change was introduced.
 
+## Phase 3C1 implementation checkpoint
+
+The Modular Monolith now contains an API-owned identity-administration application boundary and a database-owned transactional persistence boundary. Global permission and scope checks, `STEP_UP_VERIFIED`, CSRF, strict DTO allowlists, explicit deny, independent doctor eligibility, authorization freshness, session invalidation, optimistic concurrency, and the final-`SUPER_ADMIN` invariant remain server-authoritative. Canonical RBAC mappings remain read-only. The additive migration adds only administration versions, constraints, and keyset/access-path indexes. No frontend Admin UX, runtime, service boundary, external connector, cloud resource, dependency, or technology-stack change was introduced.
+
 Production Conditional Access/authentication-context configuration, break-glass, real Entra values, final session policy, and operational revocation procedures remain `[DECISION REQUIRED: DEC-017]` and are not inferred from the implementation.
 
 ## Risks for a solo developer

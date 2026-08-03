@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 3 is in progress. Phase 3A implements the authorization core, Phase 3B1 implements staff Entra OIDC/server sessions, and Phase 3B2 is accepted for its approved step-up/session-freshness scope after completing the clean Linux gate. This is not production Entra, Conditional Access, or deployment readiness.
+Phase 3 is in progress. Phase 3A implements the authorization core, Phase 3B1 implements staff Entra OIDC/server sessions, Phase 3B2 implements step-up/session freshness, and Phase 3C1 is accepted for its approved backend identity-administration scope after completing the clean Linux gate. This is not final Admin UX, production Entra, Conditional Access, break-glass, or deployment readiness.
 
 ## Implemented scope
 
@@ -17,10 +17,12 @@ Phase 3 is in progress. Phase 3A implements the authorization core, Phase 3B1 im
 - Minimal accessible TR/AR/EN staff authentication states with Arabic RTL and authenticated-but-no-assignment handling.
 - Server-started, purpose-allowlisted and session/user/identity-bound step-up with strict synthetic provider evidence and account-switch rejection.
 - Time-bounded `STEP_UP_VERIFIED`, token/CSRF rotation, fixed absolute expiry, safe downgrade, authorization/security-stamp freshness, forced reauthentication, and ownership-safe session controls.
+- Backend-authorized, step-up/CSRF-protected user and identity lifecycle, assignment/scope/period, explicit-deny, independent doctor-eligibility, effective-access, and administrative session operations.
+- Bounded privacy-minimized pagination, optimistic concurrency, transactional last-`SUPER_ADMIN` protection, additive concurrency indexes/versions, and Phase 3C1 audit/outbox evidence.
 
 ## Boundaries
 
-No survey, QR, response, case, report, notification, patient-data, production cloud, external connector, local authentication, or break-glass feature is implemented. Admin user-management UI, Admin role-management UI, full interactive session-management UX, mutable role-permission administration, real Entra values, final Conditional Access/MFA policy, production session-duration governance, concurrent-session rules, final cookie-domain configuration, and approved break-glass policy remain deferred or open under DEC-017.
+No survey, QR, response, case, report, notification, patient-data, production cloud, external connector, local authentication, or break-glass feature is implemented. Final Admin UX, mutable role-permission administration, bulk administration, real Entra values, final Conditional Access/MFA policy, production session-duration governance, concurrent-session rules, final cookie-domain configuration, and approved break-glass policy remain deferred or open under DEC-017.
 
 ## Evidence
 
@@ -46,3 +48,11 @@ No survey, QR, response, case, report, notification, patient-data, production cl
 - [Phase 3B2 test matrix](PHASE_3B2_TEST_MATRIX.md)
 - [Phase 3B2 migration review](MIGRATION_3B2_REVIEW.md)
 - [Phase 3B2 review report](PHASE_3B2_REVIEW_REPORT.md)
+- [Administration API](ADMINISTRATION_API.md)
+- [User lifecycle administration](USER_LIFECYCLE_ADMINISTRATION.md)
+- [Assignment administration](ASSIGNMENT_ADMINISTRATION.md)
+- [Explicit deny administration](EXPLICIT_DENY_ADMINISTRATION.md)
+- [Doctor-data eligibility administration](DOCTOR_ELIGIBILITY_ADMINISTRATION.md)
+- [Last SUPER_ADMIN protection](LAST_SUPER_ADMIN_PROTECTION.md)
+- [Phase 3C1 test matrix](PHASE_3C1_TEST_MATRIX.md)
+- [Phase 3C1 review report](PHASE_3C1_REVIEW_REPORT.md)
