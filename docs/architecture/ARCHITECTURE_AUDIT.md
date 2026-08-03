@@ -149,6 +149,10 @@ The Modular Monolith now contains an API-owned identity-administration applicati
 
 Production Conditional Access/authentication-context configuration, break-glass, real Entra values, final session policy, and operational revocation procedures remain `[DECISION REQUIRED: DEC-017]` and are not inferred from the implementation.
 
+## Phase 3C2 implementation checkpoint
+
+The shared Next.js staff application now contains a localized, accessible identity-administration presentation boundary over the approved NestJS API. It runtime-validates privacy-minimized contracts, obtains fresh synchronizer CSRF for unsafe requests, never asserts identity/role/strength, never imports database types, never persists tokens or mutation payloads, and never replays a mutation after step-up. Canonical role-permission mappings remain read-only; effective access remains backend-calculated. The Modular Monolith, application boundaries, technology stack, and deployment topology are unchanged.
+
 ## Risks for a solo developer
 
 | Risk | Consequence | Architectural recommendation (not yet approved) |

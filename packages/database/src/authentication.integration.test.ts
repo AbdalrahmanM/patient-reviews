@@ -18,6 +18,7 @@ if (
 
 const client = createPrismaClient(integrationDatabaseUrl);
 const repository = new PrismaAuthenticationRepository(client);
+const randomHash = (): string => randomUUID().replaceAll('-', '').padEnd(64, '0');
 
 const audit = (
   action: string,
@@ -154,7 +155,7 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
     });
     const createdAt = new Date();
     const sessionId = randomUUID();
-    const oldHash = 'd'.repeat(64);
+    const oldHash = randomHash();
     await repository.createAuthSession({
       absoluteExpiresAt: new Date(createdAt.getTime() + 60_000),
       auditEvents: [
@@ -177,7 +178,7 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
     });
     const active = await repository.findActiveSessionByTokenHash(oldHash);
     expect(active).toMatchObject({ locale: 'ar', sessionId, userStatus: 'ACTIVE' });
-    const newHash = 'f'.repeat(64);
+    const newHash = randomHash();
     await expect(
       repository.rotateAuthSession({
         audit: audit('AUTH_SESSION_ROTATED', identity.internalUserId),
@@ -236,7 +237,7 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
         locale: 'en',
         securityStampAtIssue: identity.securityStamp,
         sessionReference: randomUUID(),
-        tokenHash: '3'.repeat(64),
+        tokenHash: randomHash(),
       }),
     ).rejects.toThrow();
     expect(await client.authSession.count({ where: { id: sessionId } })).toBe(0);
@@ -255,7 +256,7 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
     const createdAt = new Date();
     const sessionId = randomUUID();
     const sessionReference = randomUUID();
-    const oldHash = '4'.repeat(64);
+    const oldHash = randomHash();
     await repository.createAuthSession({
       absoluteExpiresAt: new Date(createdAt.getTime() + 600_000),
       auditEvents: [
@@ -306,7 +307,7 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
     ).resolves.toBeUndefined();
 
     const active = await repository.findActiveSessionByTokenHash(oldHash);
-    const newHash = '8'.repeat(64);
+    const newHash = randomHash();
     const verifiedAt = new Date(createdAt.getTime() + 1_000);
     await expect(
       repository.elevateSession({

@@ -293,7 +293,7 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ expectedVersion: 1, reasonCode: 'EMPLOYMENT_ENDED' })
       .expect(409);
-    expect(conflict.body).toMatchObject({ error: { code: 'REQUEST_FAILED' } });
+    expect(conflict.body).toMatchObject({ error: { code: 'ADMINISTRATION_STALE_WRITE' } });
     expect(JSON.stringify(conflict.body)).not.toMatch(/version|constraint|assignment|stamp/iu);
   });
 

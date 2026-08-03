@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactElement, ReactNode } from 'react';
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 const joinClassNames = (...classNames: readonly (string | undefined)[]): string =>
   classNames.filter((className): className is string => className !== undefined).join(' ');
@@ -7,27 +13,28 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly children: ReactNode;
 }
 
-export const Button = ({
-  children,
-  className,
-  type = 'button',
-  ...props
-}: ButtonProps): ReactElement => (
-  <button
-    className={joinClassNames(
-      'inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)]',
-      'bg-[var(--color-action-primary)] px-5 py-2.5 font-semibold text-[var(--color-text-on-action)]',
-      'transition-colors hover:bg-[var(--color-action-primary-hover)]',
-      'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-focus-ring)]',
-      'disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none',
-      className,
-    )}
-    type={type}
-    {...props}
-  >
-    {children}
-  </button>
-);
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { children, className, type = 'button', ...props },
+  ref,
+): ReactElement {
+  return (
+    <button
+      className={joinClassNames(
+        'inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)]',
+        'bg-[var(--color-action-primary)] px-5 py-2.5 font-semibold text-[var(--color-text-on-action)]',
+        'transition-colors hover:bg-[var(--color-action-primary-hover)]',
+        'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-focus-ring)]',
+        'disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none',
+        className,
+      )}
+      type={type}
+      ref={ref}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+});
 
 export interface VisuallyHiddenProps extends HTMLAttributes<HTMLSpanElement> {
   readonly children: ReactNode;

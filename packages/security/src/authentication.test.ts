@@ -38,9 +38,13 @@ describe('authentication security primitives', () => {
     const protectedValue = protectValue('synthetic-verifier', syntheticKey);
     expect(protectedValue.ciphertext).not.toContain('synthetic-verifier');
     expect(unprotectValue(protectedValue, syntheticKey)).toBe('synthetic-verifier');
+    const tamperedFirstCharacter = protectedValue.authTag.startsWith('A') ? 'B' : 'A';
     expect(() =>
       unprotectValue(
-        { ...protectedValue, authTag: `A${protectedValue.authTag.slice(1)}` },
+        {
+          ...protectedValue,
+          authTag: `${tamperedFirstCharacter}${protectedValue.authTag.slice(1)}`,
+        },
         syntheticKey,
       ),
     ).toThrow();

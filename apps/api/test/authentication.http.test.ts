@@ -77,7 +77,6 @@ const createAuthenticationDouble = (): AuthenticationDouble => ({
       authenticated: true,
       authenticationStrength: 'MFA',
       locale: 'en',
-      userReference: principal.internalUserId,
     }),
   ),
   issueCsrfToken: vi.fn(() => Promise.resolve('synthetic-csrf-token')),
@@ -180,6 +179,7 @@ describe('authentication HTTP boundary', () => {
     expect(response.body).toMatchObject({
       data: { accessStatus: 'NO_ASSIGNMENT', authenticated: true, authenticationStrength: 'MFA' },
     });
+    expect(JSON.stringify(response.body)).not.toContain('userReference');
     expect(JSON.stringify(response.body)).not.toMatch(/token|claim|tenant|objectId/iu);
   });
 

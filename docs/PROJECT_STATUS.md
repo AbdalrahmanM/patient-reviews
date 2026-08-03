@@ -5,8 +5,8 @@
 - Project: Medar Patient Experience Platform
 - Date: August 3, 2026
 - Current phase: Phase 3 - Identity and Authorization
-- Phase status: **PHASE 3 IN PROGRESS — IDENTITY ADMINISTRATION BACKEND COMPLETE**
-- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, and Phase 3C1 accepted for their approved scopes; final Admin UX, later Phase 3C2 work, and production governance remain deferred
+- Phase status: **PHASE 3 READY FOR OWNER REVIEW — IDENTITY AND AUTHORIZATION IMPLEMENTATION COMPLETE**
+- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 implementation and closure review complete; separate project-owner and production approvals remain pending
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -42,7 +42,9 @@ Phase 3B2 implements bound step-up transactions, time-bounded elevation, authori
 
 Phase 3C1 implements the backend identity-administration boundary: privacy-minimized user/identity lifecycle controls, effective-dated assignment/scope/period administration, explicit deny, independent doctor eligibility, canonical read-only catalog, effective-access inspection, administrative session revocation/forced reauthentication, optimistic concurrency, and transactional last-`SUPER_ADMIN` protection. Windows and clean Node 24 Linux gates pass with all four migrations, 139 unit/HTTP tests, and 25 PostgreSQL integration tests. Evidence is recorded in `docs/phase-3/PHASE_3C1_REVIEW_REPORT.md`.
 
-Final Admin UX, mutable role-permission administration, bulk administration, later Phase 3C2 work, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules also remain deferred. Phase 3 is not complete and this status is not production approval.
+Phase 3C2 implements the protected TR/AR/EN administration shell, bounded user list/detail, lifecycle and external-identity controls, assignment/scope/period/deny/eligibility administration, read-only catalog, backend-calculated effective access, administrative and self-service sessions, forced reauthentication, step-up review-and-retry, concurrency and last-admin recovery, and accessible Arabic RTL behavior. Clean Node 24 Linux verification passes with 158 unit/HTTP/component tests, 25 PostgreSQL integration tests, 19 focused Phase 3C2 tests, a 50-route build, both audits, peer checks, and the combined quality gate.
+
+Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules also remain deferred. Phase 3 is ready for separate owner review; this status is not owner approval or production approval.
 
 ## Open production and pilot gates
 

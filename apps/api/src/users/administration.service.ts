@@ -32,7 +32,6 @@ import {
 } from '@medar/types';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -53,6 +52,7 @@ import type {
   UpdateEffectivePeriodDto,
   VersionedReasonDto,
 } from './administration.dto';
+import { AdministrationConflictException } from './administration.exception';
 
 export const administrationReasonCodes = [
   'ACCESS_APPROVED',
@@ -572,9 +572,15 @@ export class AdministrationService {
     if (result === 'APPLIED') return;
     if (result === 'NOT_FOUND') throw new NotFoundException();
     if (result === 'LAST_SUPER_ADMIN') {
-      throw new ConflictException('The final Super Admin authorization path must be preserved.');
+      throw new AdministrationConflictException('ADMINISTRATION_LAST_SUPER_ADMIN');
     }
-    throw new ConflictException('The administrative mutation conflicts with current state.');
+    if (result === 'DUPLICATE') {
+      throw new AdministrationConflictException('ADMINISTRATION_DUPLICATE');
+    }
+    if (result === 'INVALID_STATE') {
+      throw new AdministrationConflictException('ADMINISTRATION_INVALID_STATE');
+    }
+    throw new AdministrationConflictException('ADMINISTRATION_STALE_WRITE');
   }
 
   private auditSet(

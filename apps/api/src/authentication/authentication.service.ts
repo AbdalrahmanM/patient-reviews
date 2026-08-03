@@ -695,7 +695,6 @@ export class AuthenticationService {
       authenticated: true,
       authenticationStrength: session.principal.authenticationStrength,
       locale: session.locale,
-      userReference: session.principal.internalUserId,
     };
   }
 

@@ -1,5 +1,8 @@
 import type { Locale, TextDirection } from '@medar/types';
 
+export { getAdministrationMessages } from './administration';
+export type { AdministrationMessages } from './administration';
+
 export const supportedLocales = ['tr', 'ar', 'en'] as const satisfies readonly Locale[];
 export const defaultLocale: Locale = 'tr';
 

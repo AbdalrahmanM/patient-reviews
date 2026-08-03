@@ -4,11 +4,16 @@ import { ArgumentsHost, Catch, HttpException, type ExceptionFilter } from '@nest
 import type { Response } from 'express';
 
 import { AuthorizationBoundaryException } from '../authorization/authorization.exception';
+import { AdministrationConflictException } from '../users/administration.exception';
 
 import type { CorrelatedRequest } from './request-context';
 
 const errorCodeForException = (exception: unknown, status: number): string => {
   if (exception instanceof AuthorizationBoundaryException) {
+    return exception.safeErrorCode;
+  }
+
+  if (exception instanceof AdministrationConflictException) {
     return exception.safeErrorCode;
   }
 

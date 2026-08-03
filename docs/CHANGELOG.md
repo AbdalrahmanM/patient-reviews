@@ -2,6 +2,24 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-03 - Phase 3C2 administration UX and Phase 3 closure review
+
+### Added
+
+- Protected TR/AR/EN identity-administration navigation, bounded user list/detail, lifecycle, identity, assignment/scope/period, explicit-deny, doctor-eligibility, effective-access, administrative-session, forced-reauthentication, and self-service-session experiences with Arabic RTL and accessible confirmation/focus states.
+- A runtime-validating API client with safe error classification, fresh CSRF for unsafe requests, optimistic-concurrency recovery, last-`SUPER_ADMIN` protection, and a same-origin step-up handoff that never persists or replays mutation payloads.
+- Phase 3C2 component/contract/localization/accessibility/security tests and the ten required Phase 3C2/closure documents.
+
+### Verification and status
+
+- Windows and clean `node:24-bookworm` verification pass on Node 24.18.1 and pnpm 11.18.0 with a frozen 735-package install, all four migrations on PostgreSQL 18.3, 158 unit/HTTP/component tests, 25 integration tests, 19 focused Phase 3C2 tests, 50 built routes, 56.37% statement coverage, both audits, peer checks, `pnpm check`, and Compose validation.
+- A repeat-run session-hash fixture and a probabilistic auth-tag tampering fixture were made deterministic after the gates exposed them. All disposable resources and the temporary public Norton root export were removed.
+- Project status is **PHASE 3 READY FOR OWNER REVIEW — IDENTITY AND AUTHORIZATION IMPLEMENTATION COMPLETE**. No owner or production approval is implied.
+
+### Scope
+
+- No dependency, migration, canonical RBAC mutation, production Conditional Access, break-glass behavior, production secret, real identity, patient data, or survey/QR/response/case/report/notification feature was added.
+
 ## 2026-08-03 - Phase 3C1 identity administration backend
 
 ### Added
