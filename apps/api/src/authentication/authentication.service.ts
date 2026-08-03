@@ -16,6 +16,7 @@ import type {
   Locale,
   VerifiedRequestPrincipal,
 } from '@medar/types';
+import type { StepUpPurpose } from '@medar/types';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -51,11 +52,25 @@ export interface CallbackResult {
 export interface SessionAuthenticationResult {
   readonly absoluteExpiresAt: Date;
   readonly csrfTokenHash: string;
+  readonly externalIdentityId: string;
   readonly locale: Locale;
   readonly principal: VerifiedRequestPrincipal;
   readonly replacementSessionToken?: string;
   readonly sessionId: string;
+  readonly sessionReference: string;
+  readonly version: number;
 }
+
+const stepUpPolicies: Readonly<Record<StepUpPurpose, { readonly retryRequired: boolean }>> = {
+  PHONE_DECRYPT: { retryRequired: true },
+  SECURITY_ADMINISTRATION: { retryRequired: true },
+  SESSION_REVOCATION: { retryRequired: true },
+  SENSITIVE_EXPORT: { retryRequired: true },
+  OTHER_APPROVED_SENSITIVE_ACTION: { retryRequired: true },
+};
+
+const isStepUpPurpose = (value: string): value is StepUpPurpose =>
+  Object.hasOwn(stepUpPolicies, value);
 
 const isLocale = (value: string): value is Locale => locales.some((locale) => locale === value);
 
@@ -246,6 +261,8 @@ export class AuthenticationService {
           ),
         ],
         authenticationStrength: identity.authenticationStrength,
+        authorizationVersionAtIssue: identityResult.authorizationVersion,
+        baselineAuthenticationStrength: identity.authenticationStrength,
         createdAt: now,
         csrfTokenHash: hashOpaqueToken(csrfToken),
         externalIdentityId: identityResult.externalIdentityId,
@@ -253,6 +270,8 @@ export class AuthenticationService {
         idleExpiresAt,
         internalUserId: identityResult.internalUserId,
         locale: transaction.locale,
+        securityStampAtIssue: identityResult.securityStamp,
+        sessionReference: randomUUID(),
         tokenHash: hashOpaqueToken(sessionToken),
       });
       return {
@@ -353,9 +372,70 @@ export class AuthenticationService {
       });
       return undefined;
     }
+    if (
+      session.securityStampAtIssue !== session.securityStamp ||
+      session.authorizationVersionAtIssue !== session.authorizationVersion ||
+      session.createdAt < session.sessionsValidAfter
+    ) {
+      await this.repository.revokeAuthSession({
+        auditEvents: [
+          this.audit(
+            'AUTH_STALE_SESSION_REJECTED',
+            'DENIED',
+            context,
+            now,
+            session.internalUserId,
+            'REAUTHENTICATION_REQUIRED',
+          ),
+          this.audit(
+            'AUTH_SESSION_REAUTH_REQUIRED',
+            'DENIED',
+            context,
+            now,
+            session.internalUserId,
+            'REAUTHENTICATION_REQUIRED',
+          ),
+        ],
+        reasonCode: 'REAUTHENTICATION_REQUIRED',
+        revokedAt: now,
+        sessionId: session.sessionId,
+      });
+      return undefined;
+    }
+
+    let currentStrength = session.authenticationStrength;
+    if (
+      currentStrength === 'STEP_UP_VERIFIED' &&
+      (session.stepUpExpiresAt === undefined || session.stepUpExpiresAt <= now)
+    ) {
+      const downgraded = await this.repository.downgradeSessionStrength(
+        session.sessionId,
+        now,
+        this.audit(
+          'AUTH_SESSION_STRENGTH_DOWNGRADED',
+          'SUCCESS',
+          context,
+          now,
+          session.internalUserId,
+          'STEP_UP_EXPIRED',
+        ),
+      );
+      if (!downgraded) return undefined;
+      await this.repository.appendAuthenticationAuditEvent(
+        this.audit(
+          'AUTH_STEP_UP_EXPIRED',
+          'DENIED',
+          context,
+          now,
+          session.internalUserId,
+          'STEP_UP_EXPIRED',
+        ),
+      );
+      currentStrength = session.baselineAuthenticationStrength;
+    }
 
     const principal: VerifiedRequestPrincipal = {
-      authenticationStrength: session.authenticationStrength,
+      authenticationStrength: currentStrength,
       externalIdentityId: session.externalIdentityId,
       internalUserId: session.internalUserId,
       kind: 'VERIFIED_INTERNAL',
@@ -393,10 +473,13 @@ export class AuthenticationService {
       return {
         absoluteExpiresAt: session.absoluteExpiresAt,
         csrfTokenHash: '',
+        externalIdentityId: session.externalIdentityId,
         locale: session.locale,
         principal,
         replacementSessionToken,
         sessionId: session.sessionId,
+        sessionReference: session.sessionReference,
+        version: session.version + 1,
       };
     }
     if (now.getTime() - session.lastSeenAt.getTime() >= 60_000) {
@@ -405,10 +488,199 @@ export class AuthenticationService {
     return {
       absoluteExpiresAt: session.absoluteExpiresAt,
       csrfTokenHash: session.csrfTokenHash,
+      externalIdentityId: session.externalIdentityId,
       locale: session.locale,
       principal,
       sessionId: session.sessionId,
+      sessionReference: session.sessionReference,
+      version: session.version,
     };
+  }
+
+  public async startStepUp(
+    purpose: string,
+    returnPathValue: string | undefined,
+    session: SessionAuthenticationResult,
+    context: AuthenticationRequestContext,
+  ): Promise<LoginStartResult> {
+    if (!isStepUpPurpose(purpose)) {
+      throw new AuthenticationBoundaryError('AUTH_STEP_UP_PURPOSE_REJECTED', session.locale);
+    }
+    const returnPath = returnPathValue ?? `/${session.locale}/staff`;
+    if (!isValidLocalReturnPath(returnPath) || !returnPath.startsWith(`/${session.locale}/staff`)) {
+      throw new AuthenticationBoundaryError('AUTH_RETURN_PATH_REJECTED', session.locale);
+    }
+    const now = this.clock.now();
+    const state = createOpaqueToken(32);
+    const nonce = createOpaqueToken(32);
+    const verifier = createOpaqueToken(48);
+    const protectedVerifier = protectValue(
+      verifier,
+      this.environment.AUTH_TRANSACTION_ENCRYPTION_KEY,
+    );
+    await this.repository.createStepUpTransaction({
+      audit: this.audit(
+        'AUTH_STEP_UP_STARTED',
+        'SUCCESS',
+        context,
+        now,
+        session.principal.internalUserId,
+        'STARTED',
+      ),
+      correlationId: context.correlationId,
+      expiresAt: new Date(
+        now.getTime() + this.environment.AUTH_STEP_UP_TRANSACTION_TTL_SECONDS * 1_000,
+      ),
+      externalIdentityId: session.externalIdentityId,
+      id: randomUUID(),
+      internalUserId: session.principal.internalUserId,
+      locale: session.locale,
+      nonceHash: hashOpaqueToken(nonce),
+      pkceVerifierAuthTag: protectedVerifier.authTag,
+      pkceVerifierCiphertext: protectedVerifier.ciphertext,
+      pkceVerifierIv: protectedVerifier.iv,
+      purpose,
+      requestId: context.requestId,
+      returnPath,
+      sessionId: session.sessionId,
+      stateHash: hashOpaqueToken(state),
+    });
+    return {
+      authorizationUrl: await this.oidcClient.createStepUpAuthorizationUrl({
+        codeChallenge: createPkceChallenge(verifier),
+        nonce,
+        policyHint: this.environment.ENTRA_STEP_UP_POLICY_HINT,
+        state,
+      }),
+    };
+  }
+
+  public async completeStepUpCallback(
+    input: Readonly<{ code?: string; error?: string; state?: string }>,
+    session: SessionAuthenticationResult,
+    context: AuthenticationRequestContext,
+  ): Promise<CallbackResult> {
+    const now = this.clock.now();
+    if (input.error !== undefined || input.code === undefined || input.state === undefined) {
+      await this.repository.appendAuthenticationAuditEvent(
+        this.audit(
+          'AUTH_STEP_UP_REJECTED',
+          'DENIED',
+          context,
+          now,
+          session.principal.internalUserId,
+          'CALLBACK_MALFORMED',
+        ),
+      );
+      throw new AuthenticationBoundaryError('AUTH_STEP_UP_REJECTED', session.locale);
+    }
+    const transaction = await this.repository.consumeStepUpTransaction(
+      hashOpaqueToken(input.state),
+      session.sessionId,
+      now,
+    );
+    if (transaction === undefined) {
+      await this.repository.appendAuthenticationAuditEvent(
+        this.audit(
+          'AUTH_STEP_UP_REJECTED',
+          'DENIED',
+          context,
+          now,
+          session.principal.internalUserId,
+          'TRANSACTION_REJECTED',
+        ),
+      );
+      throw new AuthenticationBoundaryError('AUTH_STEP_UP_REJECTED', session.locale);
+    }
+    try {
+      const verifier = unprotectValue(
+        {
+          authTag: transaction.pkceVerifierAuthTag,
+          ciphertext: transaction.pkceVerifierCiphertext,
+          iv: transaction.pkceVerifierIv,
+        },
+        this.environment.AUTH_TRANSACTION_ENCRYPTION_KEY,
+      );
+      const identity = await this.oidcClient.exchangeAndValidateStepUpCode(
+        input.code,
+        verifier,
+        transaction.nonceHash,
+      );
+      if (
+        identity.objectId.toLowerCase() !==
+          (await this.expectedObjectId(transaction.externalIdentityId)) ||
+        transaction.internalUserId !== session.principal.internalUserId ||
+        transaction.externalIdentityId !== session.externalIdentityId
+      ) {
+        await this.repository.appendAuthenticationAuditEvent(
+          this.audit(
+            'AUTH_STEP_UP_ACCOUNT_MISMATCH',
+            'DENIED',
+            context,
+            now,
+            session.principal.internalUserId,
+            'ACCOUNT_MISMATCH',
+          ),
+        );
+        throw new AuthenticationBoundaryError('AUTH_STEP_UP_ACCOUNT_MISMATCH', session.locale);
+      }
+      const token = createOpaqueToken(32);
+      const expiresAt = new Date(
+        Math.min(
+          now.getTime() + this.environment.AUTH_STEP_UP_FRESHNESS_SECONDS * 1_000,
+          session.absoluteExpiresAt.getTime(),
+        ),
+      );
+      const elevated = await this.repository.elevateSession({
+        audit: this.audit(
+          'AUTH_STEP_UP_SUCCEEDED',
+          'SUCCESS',
+          context,
+          now,
+          session.principal.internalUserId,
+          'VERIFIED',
+        ),
+        csrfTokenHash: hashOpaqueToken(createOpaqueToken(32)),
+        expiresAt,
+        purpose: transaction.purpose,
+        sessionId: session.sessionId,
+        tokenHash: hashOpaqueToken(token),
+        verifiedAt: now,
+        version: session.version,
+      });
+      if (!elevated) throw new AuthenticationBoundaryError('AUTH_STEP_UP_REJECTED', session.locale);
+      return {
+        absoluteExpiresAt: session.absoluteExpiresAt,
+        locale: session.locale,
+        returnPath: transaction.returnPath,
+        sessionToken: token,
+      };
+    } catch (error: unknown) {
+      const reasonCode =
+        error instanceof AuthenticationBoundaryError ? error.reasonCode : 'AUTH_STEP_UP_FAILED';
+      await this.repository.markStepUpTransactionFailed(
+        transaction.id,
+        now,
+        reasonCode,
+        this.audit(
+          'AUTH_STEP_UP_FAILED',
+          'DENIED',
+          context,
+          now,
+          session.principal.internalUserId,
+          reasonCode,
+        ),
+      );
+      throw error instanceof AuthenticationBoundaryError
+        ? error
+        : new AuthenticationBoundaryError('AUTH_STEP_UP_FAILED', session.locale);
+    }
+  }
+
+  private async expectedObjectId(externalIdentityId: string): Promise<string> {
+    const identity = await this.repository.findExternalIdentityObjectId(externalIdentityId);
+    if (identity === undefined) throw new AuthenticationBoundaryError('AUTH_STEP_UP_REJECTED');
+    return identity.toLowerCase();
   }
 
   public async getSessionStatus(
@@ -489,6 +761,77 @@ export class AuthenticationService {
       sessionId: session.sessionId,
     });
     return this.oidcClient.getProviderLogoutUrl();
+  }
+
+  public async listSessions(
+    session: SessionAuthenticationResult,
+    context: AuthenticationRequestContext,
+  ): Promise<readonly Readonly<Record<string, unknown>>[]> {
+    const rows = await this.repository.listUserSessions(session.principal.internalUserId);
+    await this.repository.appendAuthenticationAuditEvent(
+      this.audit(
+        'AUTH_SESSION_LIST_ACCESSED',
+        'SUCCESS',
+        context,
+        this.clock.now(),
+        session.principal.internalUserId,
+        'LISTED',
+      ),
+    );
+    return rows.map((row) => ({
+      absoluteExpiresAt: row.absoluteExpiresAt,
+      authenticationStrength: row.authenticationStrength,
+      createdAt: row.createdAt,
+      current: row.reference === session.sessionReference,
+      lastSeenAt: row.lastSeenAt,
+      reference: row.reference,
+      revoked: row.revoked,
+    }));
+  }
+
+  public async revokeOtherSessions(
+    session: SessionAuthenticationResult,
+    context: AuthenticationRequestContext,
+  ): Promise<number> {
+    const now = this.clock.now();
+    return this.repository.revokeOtherUserSessions(
+      session.principal.internalUserId,
+      session.sessionId,
+      now,
+      'REVOKED_BY_USER',
+      this.audit(
+        'AUTH_OTHER_SESSIONS_REVOKED',
+        'SUCCESS',
+        context,
+        now,
+        session.principal.internalUserId,
+        'REVOKED',
+      ),
+    );
+  }
+
+  public async revokeOwnSession(
+    reference: string,
+    session: SessionAuthenticationResult,
+    context: AuthenticationRequestContext,
+  ): Promise<{ readonly current: boolean; readonly revoked: boolean }> {
+    const now = this.clock.now();
+    const current = reference === session.sessionReference;
+    const result = await this.repository.revokeUserSessionByReference(
+      session.principal.internalUserId,
+      reference,
+      now,
+      'REVOKED_BY_USER',
+      this.audit(
+        'AUTH_SESSION_REVOKED_BY_USER',
+        'SUCCESS',
+        context,
+        now,
+        session.principal.internalUserId,
+        'REVOKED',
+      ),
+    );
+    return { current: result.revoked && current, revoked: result.revoked };
   }
 
   private audit(

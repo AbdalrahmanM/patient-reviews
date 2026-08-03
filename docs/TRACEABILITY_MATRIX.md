@@ -42,7 +42,7 @@ Status values:
 | R-026 | Senior-management KPIs, trends, heatmap | §10 | Reporting/staff web | Unit, integration, E2E | 8 | Metric baseline documented: DEC-014 |
 | R-027 | Do not calculate true response rate before denominator integration | §10, §18 | Reporting | Unit, UI E2E | Version 1 | Baseline documented |
 | R-028 | Production staff auth through Entra ID and secure session | §11 | `apps/api/src/authentication`, authentication persistence/security packages | Unit, integration, OIDC, HTTP/E2E, security | 3 | Phase 3B1 OIDC/JIT/server-session core implemented and verified with synthetic fixtures; production tenant/CA/settings remain DEC-017 |
-| R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Phase 3B1 maps validated provider MFA conservatively; `STEP_UP_VERIFIED` protocol remains Phase 3B2 and DEC-017 |
+| R-029 | Step-up MFA for source-listed sensitive operations | §11 | Identity/access policy | Integration, E2E, security | 3, 10 | Phase 3B2 `STEP_UP_VERIFIED` protocol implemented and verified with synthetic provider evidence; production Conditional Access/MFA policy remains DEC-017 |
 | R-030 | Application-level phone encryption, Key Vault, mask, audit decryption | §12 | Sensitive data/key adapter/audit | Unit, integration, security | 6, 10 | Logical baseline DEC-013; production key gate DEC-023 |
 | R-031 | HTTPS, HSTS, Front Door/WAF, private DB, restricted API/CORS | §13 | Cloud/perimeter/API | Security, deployment | 10–11 | Decision required |
 | R-032 | CSP, CSRF, secure cookies, validation, safe errors, request limits | §13 | Web/API security | Unit, integration, E2E, security | 5, 10 | Decision required |
@@ -157,4 +157,19 @@ Phase 2 is approved for project setup and implementation foundations only. Phase
 | Authentication audit/outbox atomicity | database repository/integration tests and approved Phase 3A audit foundation |
 | Additive persistence | `prisma/migrations/20260802190000_phase_3b1_authentication_sessions/`, `docs/phase-3/MIGRATION_3B1_REVIEW.md` |
 
-Phase 3B1 supplies a synthetic-tested implementation core, not production Entra approval. Complete step-up, real tenant/secret/CA values, Admin user management, and all unrelated business modules remain unimplemented.
+At the Phase 3B1 checkpoint, the synthetic-tested implementation core was not production Entra approval and complete step-up remained unimplemented. Real tenant/secret/Conditional Access values, Admin user management, and all unrelated business modules remain unimplemented.
+
+## Phase 3B2 step-up/session-freshness evidence
+
+| Concern | Evidence |
+| --- | --- |
+| Server-started, purpose-allowlisted, session/user/identity-bound PKCE step-up | authentication controller/service/repository; `STEP_UP_AUTHENTICATION.md` |
+| Strict provider evidence and account-switch rejection | `oidc.client.ts`, synthetic OIDC tests, service account-match tests |
+| Time-bounded elevation, fixed absolute expiry, token/CSRF rotation and downgrade | session service/repository unit and PostgreSQL tests |
+| Authorization/security-stamp freshness and immediate user/link checks | schema, middleware, authorization repository and `AUTHORIZATION_FRESHNESS.md` |
+| Forced reauthentication and server-side revocation | `session-administration.service.ts`, repository transaction, tests |
+| Ownership-safe privacy-minimized self-service session APIs | HTTP tests and `SELF_SERVICE_SESSION_MANAGEMENT.md` |
+| Transactional safe audit/outbox evidence | authentication/authorization repositories and integration tests |
+| Additive reviewed persistence | `20260803120000_phase_3b2_step_up_session_freshness`, `MIGRATION_3B2_REVIEW.md` |
+
+This implementation does not close DEC-017, configure production Conditional Access, or implement break-glass/Admin UX/unrelated business functionality.

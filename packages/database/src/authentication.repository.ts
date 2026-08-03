@@ -5,10 +5,14 @@ import type {
   ConsumedAuthTransaction,
   CreateAuthSessionInput,
   CreateAuthTransactionInput,
+  CreateStepUpTransactionInput,
+  ConsumedStepUpTransaction,
+  ElevateSessionInput,
   JitIdentityInput,
   JitIdentityResult,
   RevokeAuthSessionInput,
   RotateAuthSessionInput,
+  SessionSummary,
 } from '@medar/types';
 
 import { appendAuditEvent } from './authorization.repository';
@@ -86,6 +90,21 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
     });
   }
 
+  public async markStepUpTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void> {
+    await this.client.$transaction(async (transaction) => {
+      await transaction.stepUpTransaction.updateMany({
+        data: { failedAt, failureReasonCode: reasonCode, status: 'FAILED' },
+        where: { id, status: 'CONSUMED' },
+      });
+      await appendAuditEvent(transaction, audit);
+    });
+  }
+
   public async jitResolveIdentity(input: JitIdentityInput): Promise<JitIdentityResult> {
     const existing = await this.findIdentity(input.tenantId, input.externalSubjectId);
     if (existing !== undefined) {
@@ -114,9 +133,11 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
         }
         return {
           created: true,
+          authorizationVersion: 1,
           externalIdentityId: input.externalIdentityId,
           identityStatus: 'ACTIVE' as const,
           internalUserId: input.internalUserId,
+          securityStamp: 1,
           userStatus: 'ACTIVE' as const,
         };
       });
@@ -135,6 +156,8 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
         data: {
           absoluteExpiresAt: input.absoluteExpiresAt,
           authenticationStrength: input.authenticationStrength,
+          authorizationVersionAtIssue: input.authorizationVersionAtIssue,
+          baselineAuthenticationStrength: input.baselineAuthenticationStrength,
           createdAt: input.createdAt,
           createdCorrelationId: input.auditEvents[0].correlationId,
           createdRequestId: input.auditEvents[0].requestId,
@@ -145,6 +168,8 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
           internalUserId: input.internalUserId,
           lastSeenAt: input.createdAt,
           locale: input.locale,
+          securityStampAtIssue: input.securityStampAtIssue,
+          sessionReference: input.sessionReference,
           rotatedAt: input.createdAt,
           tokenHash: input.tokenHash,
         },
@@ -167,9 +192,13 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
     }
     return {
       absoluteExpiresAt: session.absoluteExpiresAt,
-      authenticationStrength:
-        session.authenticationStrength as AuthenticatedSession['authenticationStrength'],
+      authenticationStrength: session.authenticationStrength,
+      authorizationVersion: session.internalUser.authorizationVersion,
+      authorizationVersionAtIssue: session.authorizationVersionAtIssue,
+      baselineAuthenticationStrength:
+        session.baselineAuthenticationStrength as AuthenticatedSession['baselineAuthenticationStrength'],
       csrfTokenHash: session.csrfTokenHash,
+      createdAt: session.createdAt,
       externalIdentityId: session.externalIdentityId,
       identityStatus: session.externalIdentity.status,
       idleExpiresAt: session.idleExpiresAt,
@@ -178,9 +207,55 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
       locale: session.locale as AuthenticatedSession['locale'],
       rotatedAt: session.rotatedAt,
       sessionId: session.id,
+      sessionReference: session.sessionReference,
+      securityStamp: session.internalUser.securityStamp,
+      securityStampAtIssue: session.securityStampAtIssue,
+      sessionsValidAfter: session.internalUser.sessionsValidAfter,
+      ...(session.stepUpExpiresAt === null ? {} : { stepUpExpiresAt: session.stepUpExpiresAt }),
+      ...(session.stepUpPurpose === null
+        ? {}
+        : {
+            stepUpPurpose: session.stepUpPurpose as NonNullable<
+              AuthenticatedSession['stepUpPurpose']
+            >,
+          }),
+      ...(session.stepUpVerifiedAt === null ? {} : { stepUpVerifiedAt: session.stepUpVerifiedAt }),
       userStatus: session.internalUser.status,
       version: session.version,
     };
+  }
+
+  public async findExternalIdentityObjectId(
+    externalIdentityId: string,
+  ): Promise<string | undefined> {
+    const identity = await this.client.externalIdentity.findUnique({
+      select: { externalSubjectId: true },
+      where: { id: externalIdentityId },
+    });
+    return identity?.externalSubjectId;
+  }
+
+  public async forceUserReauthentication(
+    internalUserId: string,
+    invalidAfter: Date,
+    auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]],
+  ): Promise<number> {
+    return this.client.$transaction(async (transaction) => {
+      await transaction.internalUser.update({
+        data: { securityStamp: { increment: 1 }, sessionsValidAfter: invalidAfter },
+        where: { id: internalUserId },
+      });
+      const revoked = await transaction.authSession.updateMany({
+        data: {
+          revocationReasonCode: 'FORCED_REAUTHENTICATION',
+          revokedAt: invalidAfter,
+          version: { increment: 1 },
+        },
+        where: { internalUserId, revokedAt: null },
+      });
+      for (const audit of auditEvents) await appendAuditEvent(transaction, audit);
+      return revoked.count;
+    });
   }
 
   public async rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean> {
@@ -210,6 +285,161 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
       where: { id: sessionId, revokedAt: null },
     });
     return updated.count === 1;
+  }
+
+  public async createStepUpTransaction(input: CreateStepUpTransactionInput): Promise<void> {
+    await this.client.$transaction(async (transaction) => {
+      await transaction.stepUpTransaction.create({
+        data: {
+          correlationId: input.correlationId,
+          expiresAt: input.expiresAt,
+          externalIdentityId: input.externalIdentityId,
+          id: input.id,
+          internalUserId: input.internalUserId,
+          locale: input.locale,
+          nonceHash: input.nonceHash,
+          pkceVerifierAuthTag: input.pkceVerifierAuthTag,
+          pkceVerifierCiphertext: input.pkceVerifierCiphertext,
+          pkceVerifierIv: input.pkceVerifierIv,
+          purpose: input.purpose,
+          requestId: input.requestId,
+          returnPath: input.returnPath,
+          sessionId: input.sessionId,
+          stateHash: input.stateHash,
+        },
+      });
+      await appendAuditEvent(transaction, input.audit);
+    });
+  }
+
+  public async consumeStepUpTransaction(
+    stateHash: string,
+    sessionId: string,
+    consumedAt: Date,
+  ): Promise<ConsumedStepUpTransaction | undefined> {
+    return this.client.$transaction(async (transaction) => {
+      const updated = await transaction.stepUpTransaction.updateMany({
+        data: { consumedAt, status: 'CONSUMED' },
+        where: { expiresAt: { gt: consumedAt }, sessionId, stateHash, status: 'PENDING' },
+      });
+      if (updated.count !== 1) return undefined;
+      const value = await transaction.stepUpTransaction.findUniqueOrThrow({ where: { stateHash } });
+      return {
+        correlationId: value.correlationId,
+        externalIdentityId: value.externalIdentityId,
+        id: value.id,
+        internalUserId: value.internalUserId,
+        locale: value.locale as ConsumedStepUpTransaction['locale'],
+        nonceHash: value.nonceHash,
+        pkceVerifierAuthTag: value.pkceVerifierAuthTag,
+        pkceVerifierCiphertext: value.pkceVerifierCiphertext,
+        pkceVerifierIv: value.pkceVerifierIv,
+        purpose: value.purpose,
+        requestId: value.requestId,
+        returnPath: value.returnPath,
+        sessionId: value.sessionId,
+      };
+    });
+  }
+
+  public async elevateSession(input: ElevateSessionInput): Promise<boolean> {
+    return this.client.$transaction(async (transaction) => {
+      const updated = await transaction.authSession.updateMany({
+        data: {
+          authenticationStrength: 'STEP_UP_VERIFIED',
+          csrfTokenHash: input.csrfTokenHash,
+          stepUpExpiresAt: input.expiresAt,
+          stepUpPurpose: input.purpose,
+          stepUpVerifiedAt: input.verifiedAt,
+          tokenHash: input.tokenHash,
+          rotatedAt: input.verifiedAt,
+          version: { increment: 1 },
+        },
+        where: { id: input.sessionId, revokedAt: null, version: input.version },
+      });
+      if (updated.count !== 1) return false;
+      await appendAuditEvent(transaction, input.audit);
+      return true;
+    });
+  }
+
+  public async downgradeSessionStrength(
+    sessionId: string,
+    downgradedAt: Date,
+    audit: AuthorizationAuditInput,
+  ): Promise<boolean> {
+    return this.client.$transaction(async (transaction) => {
+      const session = await transaction.authSession.findUnique({ where: { id: sessionId } });
+      if (session?.authenticationStrength !== 'STEP_UP_VERIFIED') return false;
+      const updated = await transaction.authSession.updateMany({
+        data: {
+          authenticationStrength: session.baselineAuthenticationStrength,
+          stepUpExpiresAt: null,
+          stepUpPurpose: null,
+          stepUpVerifiedAt: null,
+          version: { increment: 1 },
+        },
+        where: { id: sessionId, revokedAt: null, version: session.version },
+      });
+      if (updated.count !== 1) return false;
+      await appendAuditEvent(transaction, audit);
+      return true;
+    });
+  }
+
+  public async listUserSessions(internalUserId: string): Promise<readonly SessionSummary[]> {
+    const sessions = await this.client.authSession.findMany({
+      orderBy: { createdAt: 'desc' },
+      where: { internalUserId },
+    });
+    return sessions.map((session) => ({
+      absoluteExpiresAt: session.absoluteExpiresAt,
+      authenticationStrength: session.authenticationStrength,
+      createdAt: session.createdAt,
+      lastSeenAt: session.lastSeenAt,
+      reference: session.sessionReference,
+      revoked: session.revokedAt !== null,
+    }));
+  }
+
+  public async revokeUserSessionByReference(
+    internalUserId: string,
+    reference: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<{ readonly current: boolean; readonly revoked: boolean }> {
+    return this.client.$transaction(async (transaction) => {
+      const session = await transaction.authSession.findUnique({
+        where: { sessionReference: reference },
+      });
+      if (session?.internalUserId !== internalUserId || session.revokedAt !== null) {
+        return { current: false, revoked: false };
+      }
+      await transaction.authSession.update({
+        data: { revocationReasonCode: reasonCode, revokedAt, version: { increment: 1 } },
+        where: { id: session.id },
+      });
+      await appendAuditEvent(transaction, audit);
+      return { current: false, revoked: true };
+    });
+  }
+
+  public async revokeOtherUserSessions(
+    internalUserId: string,
+    currentSessionId: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<number> {
+    return this.client.$transaction(async (transaction) => {
+      const result = await transaction.authSession.updateMany({
+        data: { revocationReasonCode: reasonCode, revokedAt, version: { increment: 1 } },
+        where: { id: { not: currentSessionId }, internalUserId, revokedAt: null },
+      });
+      await appendAuditEvent(transaction, audit);
+      return result.count;
+    });
   }
 
   public async revokeAuthSession(input: RevokeAuthSessionInput): Promise<boolean> {
@@ -285,15 +515,28 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
         ],
       },
     });
-    const [transactions, sessions] = await this.client.$transaction([
-      this.client.authTransaction.deleteMany({
+    const stepUpRows = await this.client.stepUpTransaction.findMany({
+      select: { id: true },
+      take: cleanupBatchSize,
+      where: {
+        OR: [{ expiresAt: { lte: now } }, { sessionId: { in: sessionRows.map(({ id }) => id) } }],
+      },
+    });
+    return this.client.$transaction(async (transaction) => {
+      const stepUpTransactions = await transaction.stepUpTransaction.deleteMany({
+        where: { id: { in: stepUpRows.map(({ id }) => id) } },
+      });
+      const transactions = await transaction.authTransaction.deleteMany({
         where: { id: { in: transactionRows.map(({ id }) => id) } },
-      }),
-      this.client.authSession.deleteMany({
+      });
+      const sessions = await transaction.authSession.deleteMany({
         where: { id: { in: sessionRows.map(({ id }) => id) } },
-      }),
-    ]);
-    return { sessions: sessions.count, transactions: transactions.count };
+      });
+      return {
+        sessions: sessions.count,
+        transactions: transactions.count + stepUpTransactions.count,
+      };
+    });
   }
 
   private async findIdentity(
@@ -314,9 +557,11 @@ export class PrismaAuthenticationRepository implements AuthenticationRepository 
       ? undefined
       : {
           created: false,
+          authorizationVersion: identity.internalUser.authorizationVersion,
           externalIdentityId: identity.id,
           identityStatus: identity.status,
           internalUserId: identity.internalUserId,
+          securityStamp: identity.internalUser.securityStamp,
           userStatus: identity.internalUser.status,
         };
   }

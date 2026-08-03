@@ -32,3 +32,15 @@ All real local values belong in ignored `.env` files. Committed examples contain
 | `NEXT_PUBLIC_API_BASE_URL`                                                                                                                    | web      | Browser-safe API origin only; never contains Entra or session secrets                      | Browser-public       |
 
 The web parser selects only public keys and cannot return `DATABASE_URL` or any `ENTRA_*`/`AUTH_*` secret. API and Worker schemas parse only their own server contract and fail before bootstrap on missing or malformed required values. Development/test defaults are synthetic and non-production. No secret or production session duration has a production default; final production values remain DEC-017 decisions.
+
+## Phase 3B2 step-up additions
+
+| Variable                               | Consumer | Required or behavior                                                              | Exposure             |
+| -------------------------------------- | -------- | --------------------------------------------------------------------------------- | -------------------- |
+| `ENTRA_STEP_UP_REDIRECT_URI`           | API      | Dedicated absolute step-up callback; HTTPS in production                          | Server only          |
+| `ENTRA_STEP_UP_POLICY_HINT`            | API      | Typed authentication-context identifier; committed value is synthetic             | Server only          |
+| `AUTH_STEP_UP_TRANSACTION_TTL_SECONDS` | API      | Positive and no longer than ordinary login transaction TTL                        | Server configuration |
+| `AUTH_STEP_UP_FRESHNESS_SECONDS`       | API      | Positive and shorter than/equal to idle timeout; bounded again by absolute expiry | Server configuration |
+| `AUTH_STEP_UP_MAX_AGE_SECONDS`         | API      | Maximum accepted age of validated numeric provider `auth_time` evidence           | Server configuration |
+
+These are implementation controls, not approved hospital governance values. Real policy identifiers, Conditional Access configuration, and final duration values remain DEC-017 inputs and have no usable production default.

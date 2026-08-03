@@ -74,6 +74,9 @@ const apiEnvironmentSchema = z
     AUTH_SESSION_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
     AUTH_SESSION_IDLE_TIMEOUT_SECONDS: positiveSecondsSchema,
     AUTH_SESSION_ROTATION_SECONDS: positiveSecondsSchema,
+    AUTH_STEP_UP_FRESHNESS_SECONDS: positiveSecondsSchema,
+    AUTH_STEP_UP_MAX_AGE_SECONDS: positiveSecondsSchema,
+    AUTH_STEP_UP_TRANSACTION_TTL_SECONDS: positiveSecondsSchema,
     AUTH_TRANSACTION_ENCRYPTION_KEY: base64KeySchema,
     AUTH_TRANSACTION_TTL_SECONDS: positiveSecondsSchema,
     AUTH_TRUST_PROXY: booleanStringSchema,
@@ -84,6 +87,8 @@ const apiEnvironmentSchema = z
     ENTRA_CLIENT_SECRET: z.string().min(16).max(2048),
     ENTRA_POST_LOGOUT_REDIRECT_URI: absoluteHttpUrlSchema,
     ENTRA_REDIRECT_URI: absoluteHttpUrlSchema,
+    ENTRA_STEP_UP_POLICY_HINT: z.string().regex(/^[A-Za-z0-9._:-]{1,200}$/),
+    ENTRA_STEP_UP_REDIRECT_URI: absoluteHttpUrlSchema,
     ENTRA_TENANT_ID: uuidSchema,
     NODE_ENV: nodeEnvironmentSchema,
     STAFF_DEFAULT_RETURN_PATH: localPathSchema,
@@ -120,8 +125,23 @@ const apiEnvironmentSchema = z
         path: ['AUTH_SESSION_ROTATION_SECONDS'],
       });
     }
+    if (value.AUTH_STEP_UP_FRESHNESS_SECONDS > value.AUTH_SESSION_IDLE_TIMEOUT_SECONDS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'step-up freshness cannot exceed idle timeout',
+        path: ['AUTH_STEP_UP_FRESHNESS_SECONDS'],
+      });
+    }
+    if (value.AUTH_STEP_UP_TRANSACTION_TTL_SECONDS > value.AUTH_TRANSACTION_TTL_SECONDS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'step-up transaction TTL cannot exceed login transaction TTL',
+        path: ['AUTH_STEP_UP_TRANSACTION_TTL_SECONDS'],
+      });
+    }
     const urls = [
       value.ENTRA_REDIRECT_URI,
+      value.ENTRA_STEP_UP_REDIRECT_URI,
       value.ENTRA_POST_LOGOUT_REDIRECT_URI,
       value.STAFF_WEB_ORIGIN,
     ];
@@ -205,6 +225,9 @@ export const parseApiEnvironment = (source: EnvironmentSource): ApiEnvironment =
       'AUTH_SESSION_COOKIE_NAME',
       'AUTH_SESSION_IDLE_TIMEOUT_SECONDS',
       'AUTH_SESSION_ROTATION_SECONDS',
+      'AUTH_STEP_UP_FRESHNESS_SECONDS',
+      'AUTH_STEP_UP_MAX_AGE_SECONDS',
+      'AUTH_STEP_UP_TRANSACTION_TTL_SECONDS',
       'AUTH_TRANSACTION_ENCRYPTION_KEY',
       'AUTH_TRANSACTION_TTL_SECONDS',
       'AUTH_TRUST_PROXY',
@@ -215,6 +238,8 @@ export const parseApiEnvironment = (source: EnvironmentSource): ApiEnvironment =
       'ENTRA_CLIENT_SECRET',
       'ENTRA_POST_LOGOUT_REDIRECT_URI',
       'ENTRA_REDIRECT_URI',
+      'ENTRA_STEP_UP_POLICY_HINT',
+      'ENTRA_STEP_UP_REDIRECT_URI',
       'ENTRA_TENANT_ID',
       'NODE_ENV',
       'STAFF_DEFAULT_RETURN_PATH',

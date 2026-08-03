@@ -6,6 +6,10 @@ export interface OidcAuthorizationRequest {
   readonly state: string;
 }
 
+export interface StepUpOidcAuthorizationRequest extends OidcAuthorizationRequest {
+  readonly policyHint: string;
+}
+
 export interface ValidatedOidcIdentity {
   readonly authenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
   readonly objectId: string;
@@ -15,6 +19,12 @@ export interface ValidatedOidcIdentity {
 export interface OidcClientPort {
   createAuthorizationUrl(input: OidcAuthorizationRequest): Promise<string>;
   exchangeAndValidateCode(
+    code: string,
+    codeVerifier: string,
+    expectedNonceHash: string,
+  ): Promise<ValidatedOidcIdentity>;
+  createStepUpAuthorizationUrl(input: StepUpOidcAuthorizationRequest): Promise<string>;
+  exchangeAndValidateStepUpCode(
     code: string,
     codeVerifier: string,
     expectedNonceHash: string,

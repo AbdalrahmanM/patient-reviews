@@ -21,6 +21,11 @@ describe('localization foundation', () => {
     expect(getStaffAuthenticationMessages('tr').signInButton).toContain('Microsoft');
     expect(getStaffAuthenticationMessages('ar').accessPendingHeading).toBe('الوصول غير متاح');
     expect(getStaffAuthenticationMessages('en').signedOutHeading).toBe('Signed out');
+    expect(getStaffAuthenticationMessages('en').stepUpRequiredHeading).toContain('verification');
+    expect(getStaffAuthenticationMessages('tr').reauthenticationRequiredHeading).toContain(
+      'oturum',
+    );
+    expect(getStaffAuthenticationMessages('ar').stepUpFailedHeading).toContain('التحقق');
   });
 
   it('maps Arabic to RTL and Turkish/English to LTR', () => {

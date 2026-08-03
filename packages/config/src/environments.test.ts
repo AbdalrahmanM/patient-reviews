@@ -19,6 +19,9 @@ const validApiEnvironment = {
   AUTH_SESSION_COOKIE_NAME: 'm_s',
   AUTH_SESSION_IDLE_TIMEOUT_SECONDS: '1800',
   AUTH_SESSION_ROTATION_SECONDS: '900',
+  AUTH_STEP_UP_FRESHNESS_SECONDS: '300',
+  AUTH_STEP_UP_MAX_AGE_SECONDS: '300',
+  AUTH_STEP_UP_TRANSACTION_TTL_SECONDS: '300',
   AUTH_TRANSACTION_ENCRYPTION_KEY: 'c3ludGhldGljLWRldmVsb3BtZW50LWtleS0zMmJ5dGU=',
   AUTH_TRANSACTION_TTL_SECONDS: '600',
   AUTH_TRUST_PROXY: 'false',
@@ -30,6 +33,8 @@ const validApiEnvironment = {
   ENTRA_CLIENT_SECRET: 'synthetic-test-client-secret',
   ENTRA_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/tr/staff/signed-out',
   ENTRA_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/callback',
+  ENTRA_STEP_UP_POLICY_HINT: 'synthetic-step-up-context',
+  ENTRA_STEP_UP_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/step-up/callback',
   ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
   NODE_ENV: 'test',
   STAFF_DEFAULT_RETURN_PATH: '/tr/staff',
@@ -96,6 +101,12 @@ describe('environment parsing', () => {
     ).toThrow();
     expect(() =>
       parseApiEnvironment({ ...validApiEnvironment, AUTH_TRANSACTION_ENCRYPTION_KEY: 'short' }),
+    ).toThrow();
+    expect(() =>
+      parseApiEnvironment({
+        ...validApiEnvironment,
+        AUTH_STEP_UP_FRESHNESS_SECONDS: '2000',
+      }),
     ).toThrow();
   });
 });

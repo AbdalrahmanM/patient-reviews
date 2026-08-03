@@ -1,6 +1,17 @@
 import type { ApiEnvironment } from '@medar/config';
 import type { ApiSuccess } from '@medar/types';
-import { Controller, Get, Post, Query, Req, Res, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 
@@ -67,6 +78,65 @@ export class AuthenticationController {
     }
   }
 
+  @Post('step-up')
+  public async stepUp(
+    @Body() body: Readonly<{ purpose?: string; returnPath?: string }>,
+    @Req() request: AuthorizedRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    const session = request.authenticatedSession;
+    if (session === undefined) throw new UnauthorizedException();
+    const result = await this.authentication.startStepUp(
+      body.purpose ?? '',
+      body.returnPath,
+      session,
+      request,
+    );
+    response.setHeader('cache-control', 'no-store');
+    response.redirect(303, result.authorizationUrl);
+  }
+
+  @Get('step-up/callback')
+  public async stepUpCallback(
+    @Query('code') code: string | undefined,
+    @Query('error') providerError: string | undefined,
+    @Query('state') state: string | undefined,
+    @Req() request: AuthorizedRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    const session = request.authenticatedSession;
+    response.setHeader('cache-control', 'no-store');
+    if (session === undefined) {
+      clearSessionCookie(response, this.environment);
+      response.redirect(
+        302,
+        `${this.environment.STAFF_WEB_ORIGIN}/tr/staff/reauthentication-required`,
+      );
+      return;
+    }
+    try {
+      const result = await this.authentication.completeStepUpCallback(
+        {
+          ...(code === undefined ? {} : { code }),
+          ...(providerError === undefined ? {} : { error: providerError }),
+          ...(state === undefined ? {} : { state }),
+        },
+        session,
+        request,
+      );
+      setSessionCookie(response, this.environment, result.sessionToken, result.absoluteExpiresAt);
+      response.redirect(
+        302,
+        new URL(result.returnPath, this.environment.STAFF_WEB_ORIGIN).toString(),
+      );
+    } catch (_error: unknown) {
+      response.redirect(
+        302,
+        `${this.environment.STAFF_WEB_ORIGIN}/${session.locale}/staff/step-up-failed`,
+      );
+    }
+  }
+
   @Get('session')
   public async session(
     @Req() request: AuthorizedRequest,
@@ -102,5 +172,36 @@ export class AuthenticationController {
     clearSessionCookie(response, this.environment);
     response.setHeader('cache-control', 'no-store');
     return { data: { providerLogoutUrl } };
+  }
+
+  @Get('sessions')
+  public async sessions(
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<readonly Readonly<Record<string, unknown>>[]>> {
+    const session = request.authenticatedSession;
+    if (session === undefined) throw new UnauthorizedException();
+    return { data: await this.authentication.listSessions(session, request) };
+  }
+
+  @Post('sessions/revoke-others')
+  public async revokeOthers(
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<{ readonly revoked: number }>> {
+    const session = request.authenticatedSession;
+    if (session === undefined) throw new UnauthorizedException();
+    return { data: { revoked: await this.authentication.revokeOtherSessions(session, request) } };
+  }
+
+  @Post('sessions/:sessionReference/revoke')
+  public async revokeSession(
+    @Param('sessionReference', new ParseUUIDPipe({ version: '4' })) sessionReference: string,
+    @Req() request: AuthorizedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiSuccess<{ readonly revoked: boolean }>> {
+    const session = request.authenticatedSession;
+    if (session === undefined) throw new UnauthorizedException();
+    const result = await this.authentication.revokeOwnSession(sessionReference, session, request);
+    if (result.current) clearSessionCookie(response, this.environment);
+    return { data: { revoked: result.revoked } };
   }
 }

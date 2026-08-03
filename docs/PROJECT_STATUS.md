@@ -3,10 +3,10 @@
 ## Current state
 
 - Project: Medar Patient Experience Platform
-- Date: August 2, 2026
+- Date: August 3, 2026
 - Current phase: Phase 3 - Identity and Authorization
-- Phase status: **PHASE 3 IN PROGRESS — STAFF AUTHENTICATION AND SESSION CORE COMPLETE**
-- Current workstream: Phase 3A authorization core and Phase 3B1 staff authentication/session core accepted; complete step-up remains Phase 3B2
+- Phase status: **PHASE 3 IN PROGRESS — STEP-UP AND SESSION FRESHNESS COMPLETE**
+- Current workstream: Phase 3A, Phase 3B1, and Phase 3B2 accepted for their approved scopes; later Phase 3 identity-administration and production-governance work remains deferred
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -38,7 +38,9 @@ Phase 3A implements the approved authorization core: internal/external identity 
 
 Phase 3B1 implements typed single-tenant Microsoft Entra OIDC configuration, PKCE S256 and single-use authorization transactions, strict synthetic callback/JWKS validation, immutable-key JIT without assignments, opaque hashed server sessions with rotation/revocation and user/link-state revalidation, synchronizer CSRF, safe authentication APIs, transactional audit/outbox evidence, and minimal TR/AR/EN staff authentication UX with Arabic RTL. Its additive migration passed isolated PostgreSQL and clean Linux verification; evidence is in `docs/phase-3/`.
 
-Real production Entra registration/Conditional Access values, complete step-up, production MFA frequency, break-glass behavior, concurrent-session limits, final production durations/cookies, and Admin user-management UX are not implemented or approved. Phase 3 is not complete and this status is not production approval.
+Phase 3B2 implements bound step-up transactions, time-bounded elevation, authorization/security-stamp freshness, forced reauthentication, server-side/self-service revocation, and localized security states. Windows and clean Node 24 Linux quality/build/security gates pass, as do all three migrations and the isolated PostgreSQL integration suites. Phase 3B2 is accepted for this approved scope; evidence is recorded in `docs/phase-3/PHASE_3B2_REVIEW_REPORT.md`.
+
+Admin user-management UI, Admin role-management UI, full interactive session-management UX, mutable role-permission administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules also remain deferred. Phase 3 is not complete and this status is not production approval.
 
 ## Open production and pilot gates
 

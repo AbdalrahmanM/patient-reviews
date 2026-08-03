@@ -30,6 +30,15 @@ export interface ApiError {
 export const authenticationStrengths = ['STANDARD', 'MFA', 'STEP_UP_VERIFIED'] as const;
 export type AuthenticationStrength = (typeof authenticationStrengths)[number];
 
+export const stepUpPurposes = [
+  'PHONE_DECRYPT',
+  'SECURITY_ADMINISTRATION',
+  'SESSION_REVOCATION',
+  'SENSITIVE_EXPORT',
+  'OTHER_APPROVED_SENSITIVE_ACTION',
+] as const;
+export type StepUpPurpose = (typeof stepUpPurposes)[number];
+
 export const authorizationScopeTypes = [
   'GLOBAL',
   'ORGANIZATION',
@@ -263,10 +272,12 @@ export interface JitIdentityInput {
 }
 
 export interface JitIdentityResult {
+  readonly authorizationVersion: number;
   readonly created: boolean;
   readonly externalIdentityId: string;
   readonly identityStatus: 'ACTIVE' | 'INACTIVE';
   readonly internalUserId: string;
+  readonly securityStamp: number;
   readonly userStatus: 'ACTIVE' | 'DISABLED';
 }
 
@@ -274,6 +285,8 @@ export interface CreateAuthSessionInput {
   readonly absoluteExpiresAt: Date;
   readonly auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]];
   readonly authenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
+  readonly authorizationVersionAtIssue: number;
+  readonly baselineAuthenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
   readonly createdAt: Date;
   readonly csrfTokenHash: string;
   readonly externalIdentityId: string;
@@ -281,13 +294,19 @@ export interface CreateAuthSessionInput {
   readonly idleExpiresAt: Date;
   readonly internalUserId: string;
   readonly locale: Locale;
+  readonly securityStampAtIssue: number;
+  readonly sessionReference: string;
   readonly tokenHash: string;
 }
 
 export interface AuthenticatedSession {
   readonly absoluteExpiresAt: Date;
-  readonly authenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
+  readonly authenticationStrength: AuthenticationStrength;
+  readonly authorizationVersion: number;
+  readonly authorizationVersionAtIssue: number;
+  readonly baselineAuthenticationStrength: Exclude<AuthenticationStrength, 'STEP_UP_VERIFIED'>;
   readonly csrfTokenHash: string;
+  readonly createdAt: Date;
   readonly externalIdentityId: string;
   readonly identityStatus: 'ACTIVE' | 'INACTIVE';
   readonly idleExpiresAt: Date;
@@ -296,6 +315,13 @@ export interface AuthenticatedSession {
   readonly locale: Locale;
   readonly rotatedAt: Date;
   readonly sessionId: string;
+  readonly sessionReference: string;
+  readonly securityStamp: number;
+  readonly securityStampAtIssue: number;
+  readonly sessionsValidAfter: Date;
+  readonly stepUpExpiresAt?: Date;
+  readonly stepUpPurpose?: StepUpPurpose;
+  readonly stepUpVerifiedAt?: Date;
   readonly userStatus: 'ACTIVE' | 'DISABLED';
   readonly version: number;
 }
@@ -308,6 +334,50 @@ export interface RotateAuthSessionInput {
   readonly sessionId: string;
   readonly tokenHash: string;
   readonly version: number;
+}
+
+export interface CreateStepUpTransactionInput {
+  readonly audit: AuthorizationAuditInput;
+  readonly correlationId: string;
+  readonly expiresAt: Date;
+  readonly externalIdentityId: string;
+  readonly id: string;
+  readonly internalUserId: string;
+  readonly locale: Locale;
+  readonly nonceHash: string;
+  readonly pkceVerifierAuthTag: string;
+  readonly pkceVerifierCiphertext: string;
+  readonly pkceVerifierIv: string;
+  readonly purpose: StepUpPurpose;
+  readonly requestId: string;
+  readonly returnPath: string;
+  readonly sessionId: string;
+  readonly stateHash: string;
+}
+
+export type ConsumedStepUpTransaction = Omit<
+  CreateStepUpTransactionInput,
+  'audit' | 'expiresAt' | 'stateHash'
+>;
+
+export interface ElevateSessionInput {
+  readonly audit: AuthorizationAuditInput;
+  readonly csrfTokenHash: string;
+  readonly expiresAt: Date;
+  readonly purpose: StepUpPurpose;
+  readonly sessionId: string;
+  readonly tokenHash: string;
+  readonly verifiedAt: Date;
+  readonly version: number;
+}
+
+export interface SessionSummary {
+  readonly absoluteExpiresAt: Date;
+  readonly authenticationStrength: AuthenticationStrength;
+  readonly createdAt: Date;
+  readonly lastSeenAt: Date;
+  readonly reference: string;
+  readonly revoked: boolean;
 }
 
 export interface RevokeAuthSessionInput {
@@ -326,9 +396,27 @@ export interface AuthenticationRepository {
     stateHash: string,
     consumedAt: Date,
   ): Promise<ConsumedAuthTransaction | undefined>;
+  consumeStepUpTransaction(
+    stateHash: string,
+    sessionId: string,
+    consumedAt: Date,
+  ): Promise<ConsumedStepUpTransaction | undefined>;
   createAuthSession(input: CreateAuthSessionInput): Promise<void>;
   createAuthTransaction(input: CreateAuthTransactionInput): Promise<void>;
+  createStepUpTransaction(input: CreateStepUpTransactionInput): Promise<void>;
+  downgradeSessionStrength(
+    sessionId: string,
+    downgradedAt: Date,
+    audit: AuthorizationAuditInput,
+  ): Promise<boolean>;
+  elevateSession(input: ElevateSessionInput): Promise<boolean>;
   findActiveSessionByTokenHash(tokenHash: string): Promise<AuthenticatedSession | undefined>;
+  findExternalIdentityObjectId(externalIdentityId: string): Promise<string | undefined>;
+  forceUserReauthentication(
+    internalUserId: string,
+    invalidAfter: Date,
+    auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]],
+  ): Promise<number>;
   hasActiveAssignment(internalUserId: string, now: Date): Promise<boolean>;
   jitResolveIdentity(input: JitIdentityInput): Promise<JitIdentityResult>;
   markAuthTransactionFailed(
@@ -337,8 +425,29 @@ export interface AuthenticationRepository {
     reasonCode: string,
     audit: AuthorizationAuditInput,
   ): Promise<void>;
+  markStepUpTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void>;
+  listUserSessions(internalUserId: string): Promise<readonly SessionSummary[]>;
   replaceCsrfToken(sessionId: string, csrfTokenHash: string): Promise<boolean>;
   revokeAuthSession(input: RevokeAuthSessionInput): Promise<boolean>;
+  revokeOtherUserSessions(
+    internalUserId: string,
+    currentSessionId: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<number>;
+  revokeUserSessionByReference(
+    internalUserId: string,
+    reference: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<{ readonly current: boolean; readonly revoked: boolean }>;
   rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean>;
   touchAuthSession(sessionId: string, lastSeenAt: Date, idleExpiresAt: Date): Promise<void>;
 }

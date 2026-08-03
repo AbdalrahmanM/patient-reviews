@@ -2,6 +2,22 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-03 - Phase 3B2 step-up and session freshness
+
+### Added
+
+- Server-started, allowlisted, session/user/identity-bound Entra step-up transactions with PKCE S256, strict provider evidence, account-switch rejection, time-bounded `STEP_UP_VERIFIED`, token/CSRF rotation, fixed absolute expiry, and safe downgrade.
+- Authorization/security-stamp freshness, forced reauthentication, ownership-safe self-service session controls, audit/outbox evidence, additive migration, synthetic tests, and TR/AR/EN staff security states.
+
+### Verification and status
+
+- Windows and clean Linux quality/build/dependency gates pass. The clean Linux run used Node v24.18.1, pnpm 11.18.0, secure temporary public-root trust without a TLS bypass, a frozen 735-package install, clean Prisma generation, 126 unit/HTTP/OIDC/web tests, 17 PostgreSQL integration tests, focused security tests, all three migrations on PostgreSQL 18.3, both audits, peer checks, the combined check, Compose validation, and a 34-page localized production build.
+- Phase 3B2 is accepted for its approved step-up/session-freshness scope and project status is **PHASE 3 IN PROGRESS — STEP-UP AND SESSION FRESHNESS COMPLETE**. This is not Phase 3 completion or production deployment approval. All disposable verification resources were cleaned, and the verification changed no repository file.
+
+### Scope
+
+- Production Conditional Access/MFA and session-duration governance, final cookie-domain configuration, approved break-glass policy, Admin user/role UI, full interactive session-management UX, mutable role-permission administration, and survey/QR/response/case/report/notification domains remain deferred or unimplemented.
+
 ## 2026-08-02 - Phase 3B1 staff authentication and session core
 
 ### Added

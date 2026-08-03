@@ -5,19 +5,23 @@ import type {
   AuthorizationAuditInput,
   AuthorizationSnapshot,
   ConsumedAuthTransaction,
+  ConsumedStepUpTransaction,
   CreateAuthSessionInput,
   CreateAuthTransactionInput,
+  CreateStepUpTransactionInput,
   CreateDoctorEligibilityPersistenceInput,
   CreateExplicitDenyPersistenceInput,
   CreateInternalUserIdentityPersistenceInput,
   DisableInternalUserPersistenceInput,
   ExpireAssignmentPersistenceInput,
+  ElevateSessionInput,
   GrantAssignmentPersistenceInput,
   JitIdentityInput,
   JitIdentityResult,
   RevokeAuthSessionInput,
   RevokeAssignmentPersistenceInput,
   RotateAuthSessionInput,
+  SessionSummary,
 } from '@medar/types';
 
 import { PrismaAuthenticationRepository } from './authentication.repository';
@@ -123,6 +127,34 @@ export class DatabaseClient
     return this.#authenticationRepository.consumeAuthTransaction(stateHash, consumedAt);
   }
 
+  public async createStepUpTransaction(input: CreateStepUpTransactionInput): Promise<void> {
+    await this.#authenticationRepository.createStepUpTransaction(input);
+  }
+
+  public async consumeStepUpTransaction(
+    stateHash: string,
+    sessionId: string,
+    consumedAt: Date,
+  ): Promise<ConsumedStepUpTransaction | undefined> {
+    return this.#authenticationRepository.consumeStepUpTransaction(
+      stateHash,
+      sessionId,
+      consumedAt,
+    );
+  }
+
+  public async elevateSession(input: ElevateSessionInput): Promise<boolean> {
+    return this.#authenticationRepository.elevateSession(input);
+  }
+
+  public async downgradeSessionStrength(
+    sessionId: string,
+    downgradedAt: Date,
+    audit: AuthorizationAuditInput,
+  ): Promise<boolean> {
+    return this.#authenticationRepository.downgradeSessionStrength(sessionId, downgradedAt, audit);
+  }
+
   public async markAuthTransactionFailed(
     id: string,
     failedAt: Date,
@@ -130,6 +162,20 @@ export class DatabaseClient
     audit: AuthorizationAuditInput,
   ): Promise<void> {
     await this.#authenticationRepository.markAuthTransactionFailed(id, failedAt, reasonCode, audit);
+  }
+
+  public async markStepUpTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void> {
+    await this.#authenticationRepository.markStepUpTransactionFailed(
+      id,
+      failedAt,
+      reasonCode,
+      audit,
+    );
   }
 
   public async jitResolveIdentity(input: JitIdentityInput): Promise<JitIdentityResult> {
@@ -144,6 +190,60 @@ export class DatabaseClient
     tokenHash: string,
   ): Promise<AuthenticatedSession | undefined> {
     return this.#authenticationRepository.findActiveSessionByTokenHash(tokenHash);
+  }
+
+  public async findExternalIdentityObjectId(
+    externalIdentityId: string,
+  ): Promise<string | undefined> {
+    return this.#authenticationRepository.findExternalIdentityObjectId(externalIdentityId);
+  }
+
+  public async forceUserReauthentication(
+    internalUserId: string,
+    invalidAfter: Date,
+    auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]],
+  ): Promise<number> {
+    return this.#authenticationRepository.forceUserReauthentication(
+      internalUserId,
+      invalidAfter,
+      auditEvents,
+    );
+  }
+
+  public async listUserSessions(internalUserId: string): Promise<readonly SessionSummary[]> {
+    return this.#authenticationRepository.listUserSessions(internalUserId);
+  }
+
+  public async revokeUserSessionByReference(
+    internalUserId: string,
+    reference: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<{ readonly current: boolean; readonly revoked: boolean }> {
+    return this.#authenticationRepository.revokeUserSessionByReference(
+      internalUserId,
+      reference,
+      revokedAt,
+      reasonCode,
+      audit,
+    );
+  }
+
+  public async revokeOtherUserSessions(
+    internalUserId: string,
+    currentSessionId: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<number> {
+    return this.#authenticationRepository.revokeOtherUserSessions(
+      internalUserId,
+      currentSessionId,
+      revokedAt,
+      reasonCode,
+      audit,
+    );
   }
 
   public async rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean> {

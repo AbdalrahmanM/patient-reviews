@@ -22,6 +22,15 @@ export const readApiEnvironment = (
   AUTH_SESSION_ROTATION_SECONDS: config.getOrThrow('AUTH_SESSION_ROTATION_SECONDS', {
     infer: true,
   }),
+  AUTH_STEP_UP_FRESHNESS_SECONDS: config.getOrThrow('AUTH_STEP_UP_FRESHNESS_SECONDS', {
+    infer: true,
+  }),
+  AUTH_STEP_UP_MAX_AGE_SECONDS: config.getOrThrow('AUTH_STEP_UP_MAX_AGE_SECONDS', {
+    infer: true,
+  }),
+  AUTH_STEP_UP_TRANSACTION_TTL_SECONDS: config.getOrThrow('AUTH_STEP_UP_TRANSACTION_TTL_SECONDS', {
+    infer: true,
+  }),
   AUTH_TRANSACTION_ENCRYPTION_KEY: config.getOrThrow('AUTH_TRANSACTION_ENCRYPTION_KEY', {
     infer: true,
   }),
@@ -36,6 +45,8 @@ export const readApiEnvironment = (
     infer: true,
   }),
   ENTRA_REDIRECT_URI: config.getOrThrow('ENTRA_REDIRECT_URI', { infer: true }),
+  ENTRA_STEP_UP_POLICY_HINT: config.getOrThrow('ENTRA_STEP_UP_POLICY_HINT', { infer: true }),
+  ENTRA_STEP_UP_REDIRECT_URI: config.getOrThrow('ENTRA_STEP_UP_REDIRECT_URI', { infer: true }),
   ENTRA_TENANT_ID: config.getOrThrow('ENTRA_TENANT_ID', { infer: true }),
   NODE_ENV: config.getOrThrow('NODE_ENV', { infer: true }),
   STAFF_DEFAULT_RETURN_PATH: config.getOrThrow('STAFF_DEFAULT_RETURN_PATH', { infer: true }),

@@ -80,6 +80,9 @@ describe('strict OIDC token validation', () => {
       AUTH_SESSION_COOKIE_NAME: 'm_s',
       AUTH_SESSION_IDLE_TIMEOUT_SECONDS: 1_800,
       AUTH_SESSION_ROTATION_SECONDS: 900,
+      AUTH_STEP_UP_FRESHNESS_SECONDS: 300,
+      AUTH_STEP_UP_MAX_AGE_SECONDS: 300,
+      AUTH_STEP_UP_TRANSACTION_TTL_SECONDS: 300,
       AUTH_TRANSACTION_ENCRYPTION_KEY: 'c3ludGhldGljLWRldmVsb3BtZW50LWtleS0zMmJ5dGU=',
       AUTH_TRANSACTION_TTL_SECONDS: 600,
       AUTH_TRUST_PROXY: false,
@@ -90,6 +93,8 @@ describe('strict OIDC token validation', () => {
       ENTRA_CLIENT_SECRET: 'synthetic-test-client-secret',
       ENTRA_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/en/staff/signed-out',
       ENTRA_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/callback',
+      ENTRA_STEP_UP_POLICY_HINT: 'synthetic-step-up-context',
+      ENTRA_STEP_UP_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/step-up/callback',
       ENTRA_TENANT_ID: tenantId,
       NODE_ENV: 'test',
       STAFF_DEFAULT_RETURN_PATH: '/en/staff',
@@ -134,6 +139,28 @@ describe('strict OIDC token validation', () => {
     await expect(
       new MsalOidcClient(environment).validateIdToken(fixture.token, hashOpaqueToken(nonce)),
     ).resolves.toEqual({ authenticationStrength: 'MFA', objectId, tenantId });
+  });
+
+  it('requires the configured authentication context and fresh auth_time for step-up', async () => {
+    const authTime = Math.floor(Date.now() / 1_000);
+    const valid = await createToken({
+      acr: environment.ENTRA_STEP_UP_POLICY_HINT,
+      auth_time: authTime,
+    });
+    provider.setJwks([valid.jwk]);
+    await expect(
+      new MsalOidcClient(environment).validateIdToken(valid.token, hashOpaqueToken(nonce), true),
+    ).resolves.toMatchObject({ objectId, tenantId });
+
+    const ambiguous = await createToken({ auth_time: authTime });
+    provider.setJwks([ambiguous.jwk]);
+    await expect(
+      new MsalOidcClient(environment).validateIdToken(
+        ambiguous.token,
+        hashOpaqueToken(nonce),
+        true,
+      ),
+    ).rejects.toMatchObject({ reasonCode: 'OIDC_STEP_UP_EVIDENCE_REJECTED' });
   });
 
   it.each([

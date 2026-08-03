@@ -26,19 +26,27 @@ const principal: VerifiedRequestPrincipal = {
 const session: SessionAuthenticationResult = {
   absoluteExpiresAt: new Date('2026-08-02T20:00:00.000Z'),
   csrfTokenHash: 'synthetic-csrf-hash',
+  externalIdentityId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   locale: 'en',
   principal,
   sessionId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  sessionReference: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  version: 1,
 };
 
 interface AuthenticationDouble {
   readonly auditCsrfRejected: Mock<AuthenticationService['auditCsrfRejected']>;
   readonly authenticateSession: Mock<AuthenticationService['authenticateSession']>;
   readonly completeCallback: Mock<AuthenticationService['completeCallback']>;
+  readonly completeStepUpCallback: Mock<AuthenticationService['completeStepUpCallback']>;
   readonly getSessionStatus: Mock<AuthenticationService['getSessionStatus']>;
   readonly issueCsrfToken: Mock<AuthenticationService['issueCsrfToken']>;
   readonly logout: Mock<AuthenticationService['logout']>;
+  readonly listSessions: Mock<AuthenticationService['listSessions']>;
+  readonly revokeOtherSessions: Mock<AuthenticationService['revokeOtherSessions']>;
+  readonly revokeOwnSession: Mock<AuthenticationService['revokeOwnSession']>;
   readonly startLogin: Mock<AuthenticationService['startLogin']>;
+  readonly startStepUp: Mock<AuthenticationService['startStepUp']>;
   readonly validateCsrfToken: Mock<AuthenticationService['validateCsrfToken']>;
 }
 
@@ -55,6 +63,14 @@ const createAuthenticationDouble = (): AuthenticationDouble => ({
       sessionToken: 'new-opaque-session-token',
     }),
   ),
+  completeStepUpCallback: vi.fn(() =>
+    Promise.resolve({
+      absoluteExpiresAt: session.absoluteExpiresAt,
+      locale: 'en' as const,
+      returnPath: '/en/staff/step-up-complete',
+      sessionToken: 'rotated-step-up-token',
+    }),
+  ),
   getSessionStatus: vi.fn(() =>
     Promise.resolve({
       accessStatus: 'NO_ASSIGNMENT',
@@ -65,9 +81,29 @@ const createAuthenticationDouble = (): AuthenticationDouble => ({
     }),
   ),
   issueCsrfToken: vi.fn(() => Promise.resolve('synthetic-csrf-token')),
+  listSessions: vi.fn(() =>
+    Promise.resolve([
+      {
+        absoluteExpiresAt: session.absoluteExpiresAt,
+        authenticationStrength: 'MFA',
+        createdAt: new Date('2026-08-02T12:00:00.000Z'),
+        current: true,
+        lastSeenAt: new Date('2026-08-02T12:05:00.000Z'),
+        reference: session.sessionReference,
+        revoked: false,
+      },
+    ]),
+  ),
   logout: vi.fn(() => Promise.resolve('https://login.example.test/logout')),
+  revokeOtherSessions: vi.fn(() => Promise.resolve(1)),
+  revokeOwnSession: vi.fn((reference: string) =>
+    Promise.resolve({ current: reference === session.sessionReference, revoked: true }),
+  ),
   startLogin: vi.fn(() =>
     Promise.resolve({ authorizationUrl: 'https://login.example.test/authorize?state=opaque' }),
+  ),
+  startStepUp: vi.fn(() =>
+    Promise.resolve({ authorizationUrl: 'https://login.example.test/authorize-step-up' }),
   ),
   validateCsrfToken: vi.fn((token: string | undefined) => token === 'synthetic-csrf-token'),
 });
@@ -188,5 +224,60 @@ describe('authentication HTTP boundary', () => {
       'http://localhost:3000/ar/staff/authentication-error',
     );
     expect(response.headers['location']).not.toContain('secret-provider-detail');
+  });
+
+  it('requires an active session and CSRF before server-started step-up', async () => {
+    const authentication = createAuthenticationDouble();
+    const application = await createApplication(authentication);
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .send({ purpose: 'PHONE_DECRYPT', returnPath: '/en/staff' })
+      .expect(403);
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set('Cookie', 'm_s=valid-session')
+      .send({ purpose: 'PHONE_DECRYPT', returnPath: '/en/staff' })
+      .expect(403);
+    const response = await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set('Cookie', 'm_s=valid-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ purpose: 'PHONE_DECRYPT', returnPath: '/en/staff' })
+      .expect(303);
+    expect(response.headers['location']).toContain('authorize-step-up');
+  });
+
+  it('rotates the callback cookie without placing tokens in the callback URL', async () => {
+    const application = await createApplication(createAuthenticationDouble());
+    const response = await request(application.getHttpServer())
+      .get('/api/v1/auth/step-up/callback?code=synthetic-code&state=synthetic-state')
+      .set('Cookie', 'm_s=valid-session')
+      .expect(302);
+    expect(response.headers['set-cookie']?.[0]).toContain('m_s=rotated-step-up-token');
+    expect(response.headers['location']).toBe('http://localhost:3000/en/staff/step-up-complete');
+    expect(response.headers['location']).not.toContain('token');
+  });
+
+  it('lists only privacy-minimized opaque sessions and protects revocation with CSRF', async () => {
+    const application = await createApplication(createAuthenticationDouble());
+    const listed = await request(application.getHttpServer())
+      .get('/api/v1/auth/sessions')
+      .set('Cookie', 'm_s=valid-session')
+      .expect(200);
+    const body = listed.body as { readonly data: readonly Readonly<Record<string, unknown>>[] };
+    expect(body.data[0]).toMatchObject({
+      current: true,
+      reference: session.sessionReference,
+    });
+    expect(JSON.stringify(body)).not.toMatch(/userAgent|ipAddress|sessionId|tokenHash/iu);
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/sessions/revoke-others')
+      .set('Cookie', 'm_s=valid-session')
+      .expect(403);
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/sessions/revoke-others')
+      .set('Cookie', 'm_s=valid-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .expect(201, { data: { revoked: 1 } });
   });
 });

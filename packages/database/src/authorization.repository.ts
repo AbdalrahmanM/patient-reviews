@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
 import type {
   AuthorizationAdministrationRepository,
@@ -124,12 +126,21 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
           },
         },
       });
+      await transaction.internalUser.update({
+        data: { authorizationVersion: { increment: 1 } },
+        where: { id: input.internalUserId },
+      });
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, input.internalUserId));
     });
   }
 
   public async revokeAssignment(input: RevokeAssignmentPersistenceInput): Promise<void> {
     await this.client.$transaction(async (transaction) => {
+      const assignment = await transaction.userAssignment.findUniqueOrThrow({
+        select: { internalUserId: true },
+        where: { id: input.assignmentId },
+      });
       const result = await transaction.userAssignment.updateMany({
         data: {
           revocationReasonCode: input.reasonCode,
@@ -143,12 +154,21 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
       if (result.count !== 1) {
         throw new Error('Assignment is not active.');
       }
+      await transaction.internalUser.update({
+        data: { authorizationVersion: { increment: 1 } },
+        where: { id: assignment.internalUserId },
+      });
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, assignment.internalUserId));
     });
   }
 
   public async expireAssignment(input: ExpireAssignmentPersistenceInput): Promise<void> {
     await this.client.$transaction(async (transaction) => {
+      const assignment = await transaction.userAssignment.findUniqueOrThrow({
+        select: { internalUserId: true },
+        where: { id: input.assignmentId },
+      });
       const result = await transaction.userAssignment.updateMany({
         data: { status: 'EXPIRED', version: { increment: 1 } },
         where: {
@@ -160,7 +180,12 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
       if (result.count !== 1) {
         throw new Error('Assignment is not eligible for expiry reconciliation.');
       }
+      await transaction.internalUser.update({
+        data: { authorizationVersion: { increment: 1 } },
+        where: { id: assignment.internalUserId },
+      });
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, assignment.internalUserId));
     });
   }
 
@@ -184,7 +209,12 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
           scopeType: input.scope.type,
         },
       });
+      await transaction.internalUser.update({
+        data: { authorizationVersion: { increment: 1 } },
+        where: { id: input.internalUserId },
+      });
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, input.internalUserId));
     });
   }
 
@@ -202,7 +232,12 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
           reasonCode: input.reasonCode,
         },
       });
+      await transaction.internalUser.update({
+        data: { authorizationVersion: { increment: 1 } },
+        where: { id: input.internalUserId },
+      });
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, input.internalUserId));
     });
   }
 
@@ -213,6 +248,9 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
           disabledAt: input.disabledAt,
           disabledReasonCode: input.reasonCode,
           status: 'DISABLED',
+          authorizationVersion: { increment: 1 },
+          securityStamp: { increment: 1 },
+          sessionsValidAfter: input.disabledAt,
           version: { increment: 1 },
         },
         where: { id: input.internalUserId, status: 'ACTIVE' },
@@ -221,6 +259,11 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
         throw new Error('Internal user is not active.');
       }
       await appendAuditEvent(transaction, input.audit);
+      await appendAuditEvent(transaction, freshnessAudit(input.audit, input.internalUserId));
+      await appendAuditEvent(
+        transaction,
+        freshnessAudit(input.audit, input.internalUserId, 'AUTH_SECURITY_STAMP_CHANGED'),
+      );
     });
   }
 
@@ -245,6 +288,19 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
     });
   }
 }
+
+const freshnessAudit = (
+  source: AuthorizationAuditInput,
+  targetId: string,
+  action = 'AUTH_AUTHORIZATION_VERSION_CHANGED',
+): AuthorizationAuditInput => ({
+  ...source,
+  action,
+  eventId: randomUUID(),
+  safeMetadata: { state: 'FRESHNESS_CHANGED' },
+  targetId,
+  targetType: 'InternalUser',
+});
 
 export const appendAuditEvent = async (
   transaction: Prisma.TransactionClient,

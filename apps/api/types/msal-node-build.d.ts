@@ -37,9 +37,11 @@ export class ConfidentialClientApplication {
   }): Promise<AuthenticationResult>;
 
   public getAuthCodeUrl(input: {
+    readonly claims?: string;
     readonly codeChallenge: string;
     readonly codeChallengeMethod: 'S256';
     readonly nonce: string;
+    readonly prompt?: 'login';
     readonly redirectUri: string;
     readonly responseMode: 'query';
     readonly scopes: readonly string[];

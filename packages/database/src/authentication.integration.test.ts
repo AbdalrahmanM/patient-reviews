@@ -162,6 +162,8 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
         audit('AUTH_LOGIN_SUCCEEDED', identity.internalUserId),
       ],
       authenticationStrength: 'STANDARD',
+      authorizationVersionAtIssue: identity.authorizationVersion,
+      baselineAuthenticationStrength: 'STANDARD',
       createdAt,
       csrfTokenHash: 'e'.repeat(64),
       externalIdentityId: identity.externalIdentityId,
@@ -169,6 +171,8 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
       idleExpiresAt: new Date(createdAt.getTime() + 30_000),
       internalUserId: identity.internalUserId,
       locale: 'ar',
+      securityStampAtIssue: identity.securityStamp,
+      sessionReference: randomUUID(),
       tokenHash: oldHash,
     });
     const active = await repository.findActiveSessionByTokenHash(oldHash);
@@ -221,6 +225,8 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
           audit('AUTH_LOGIN_SUCCEEDED', identity.internalUserId, duplicateEventId),
         ],
         authenticationStrength: 'STANDARD',
+        authorizationVersionAtIssue: identity.authorizationVersion,
+        baselineAuthenticationStrength: 'STANDARD',
         createdAt,
         csrfTokenHash: '2'.repeat(64),
         externalIdentityId: identity.externalIdentityId,
@@ -228,11 +234,99 @@ describe('PostgreSQL authentication transaction, JIT, session, and cleanup persi
         idleExpiresAt: new Date(createdAt.getTime() + 30_000),
         internalUserId: identity.internalUserId,
         locale: 'en',
+        securityStampAtIssue: identity.securityStamp,
+        sessionReference: randomUUID(),
         tokenHash: '3'.repeat(64),
       }),
     ).rejects.toThrow();
     expect(await client.authSession.count({ where: { id: sessionId } })).toBe(0);
     expect(await client.auditEvent.count({ where: { id: duplicateEventId } })).toBe(0);
+  });
+
+  it('persists a session-bound single-use step-up and atomically rotates elevation', async () => {
+    const identity = await repository.jitResolveIdentity({
+      auditEvents: [audit('AUTH_JIT_USER_CREATED'), audit('AUTH_EXTERNAL_IDENTITY_LINKED')],
+      externalIdentityId: randomUUID(),
+      externalSubjectId: randomUUID(),
+      internalUserId: randomUUID(),
+      observedAt: new Date(),
+      tenantId: randomUUID(),
+    });
+    const createdAt = new Date();
+    const sessionId = randomUUID();
+    const sessionReference = randomUUID();
+    const oldHash = '4'.repeat(64);
+    await repository.createAuthSession({
+      absoluteExpiresAt: new Date(createdAt.getTime() + 600_000),
+      auditEvents: [
+        audit('AUTH_SESSION_CREATED', identity.internalUserId),
+        audit('AUTH_LOGIN_SUCCEEDED', identity.internalUserId),
+      ],
+      authenticationStrength: 'MFA',
+      authorizationVersionAtIssue: identity.authorizationVersion,
+      baselineAuthenticationStrength: 'MFA',
+      createdAt,
+      csrfTokenHash: '5'.repeat(64),
+      externalIdentityId: identity.externalIdentityId,
+      id: sessionId,
+      idleExpiresAt: new Date(createdAt.getTime() + 300_000),
+      internalUserId: identity.internalUserId,
+      locale: 'en',
+      securityStampAtIssue: identity.securityStamp,
+      sessionReference,
+      tokenHash: oldHash,
+    });
+    const stateHash = randomUUID().replaceAll('-', '').padEnd(64, '6');
+    await repository.createStepUpTransaction({
+      audit: audit('AUTH_STEP_UP_STARTED', identity.internalUserId),
+      correlationId: 'correlation-step-up',
+      expiresAt: new Date(createdAt.getTime() + 60_000),
+      externalIdentityId: identity.externalIdentityId,
+      id: randomUUID(),
+      internalUserId: identity.internalUserId,
+      locale: 'en',
+      nonceHash: '7'.repeat(64),
+      pkceVerifierAuthTag: 'tag',
+      pkceVerifierCiphertext: 'ciphertext',
+      pkceVerifierIv: 'iv',
+      purpose: 'PHONE_DECRYPT',
+      requestId: 'request-step-up',
+      returnPath: '/en/staff/step-up-complete',
+      sessionId,
+      stateHash,
+    });
+    await expect(
+      repository.consumeStepUpTransaction(stateHash, randomUUID(), new Date()),
+    ).resolves.toBeUndefined();
+    await expect(
+      repository.consumeStepUpTransaction(stateHash, sessionId, new Date()),
+    ).resolves.toMatchObject({ purpose: 'PHONE_DECRYPT', sessionId });
+    await expect(
+      repository.consumeStepUpTransaction(stateHash, sessionId, new Date()),
+    ).resolves.toBeUndefined();
+
+    const active = await repository.findActiveSessionByTokenHash(oldHash);
+    const newHash = '8'.repeat(64);
+    const verifiedAt = new Date(createdAt.getTime() + 1_000);
+    await expect(
+      repository.elevateSession({
+        audit: audit('AUTH_STEP_UP_SUCCEEDED', identity.internalUserId),
+        csrfTokenHash: '9'.repeat(64),
+        expiresAt: new Date(verifiedAt.getTime() + 60_000),
+        purpose: 'PHONE_DECRYPT',
+        sessionId,
+        tokenHash: newHash,
+        verifiedAt,
+        version: active?.version ?? 0,
+      }),
+    ).resolves.toBe(true);
+    await expect(repository.findActiveSessionByTokenHash(oldHash)).resolves.toBeUndefined();
+    await expect(repository.findActiveSessionByTokenHash(newHash)).resolves.toMatchObject({
+      absoluteExpiresAt: new Date(createdAt.getTime() + 600_000),
+      authenticationStrength: 'STEP_UP_VERIFIED',
+      baselineAuthenticationStrength: 'MFA',
+      sessionReference,
+    });
   });
 
   it('performs bounded cleanup of expired transactions and revoked sessions', async () => {

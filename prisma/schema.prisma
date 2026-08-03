@@ -97,6 +97,14 @@ enum AuthTransactionStatus {
   FAILED
 }
 
+enum StepUpPurpose {
+  PHONE_DECRYPT
+  SECURITY_ADMINISTRATION
+  SESSION_REVOCATION
+  SENSITIVE_EXPORT
+  OTHER_APPROVED_SENSITIVE_ACTION
+}
+
 model InternalUser {
   id                       String                  @id @default(uuid()) @db.Uuid
   status                   InternalUserStatus      @default(ACTIVE)
@@ -105,8 +113,12 @@ model InternalUser {
   disabledAt               DateTime?               @map("disabled_at") @db.Timestamptz(6)
   disabledReasonCode       String?                 @map("disabled_reason_code") @db.VarChar(80)
   version                  Int                     @default(1)
+  authorizationVersion     Int                     @default(1) @map("authorization_version")
+  securityStamp            Int                     @default(1) @map("security_stamp")
+  sessionsValidAfter       DateTime                @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamptz")) @map("sessions_valid_after") @db.Timestamptz(6)
   externalIdentities       ExternalIdentity[]
   authSessions             AuthSession[]
+  stepUpTransactions       StepUpTransaction[]
   assignments              UserAssignment[]        @relation("AssignmentUser")
   assignmentsCreated       UserAssignment[]        @relation("AssignmentCreator")
   assignmentsRevoked       UserAssignment[]        @relation("AssignmentRevoker")
@@ -134,6 +146,7 @@ model ExternalIdentity {
   deactivatedAt     DateTime?                @map("deactivated_at") @db.Timestamptz(6)
   internalUser      InternalUser             @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
   authSessions      AuthSession[]
+  stepUpTransactions StepUpTransaction[]
 
   @@unique([provider, tenantId, externalSubjectId])
   @@index([internalUserId, status])
@@ -353,6 +366,13 @@ model AuthSession {
   tokenHash                String                 @unique @map("token_hash") @db.Char(64)
   csrfTokenHash            String                 @map("csrf_token_hash") @db.Char(64)
   authenticationStrength   AuthenticationStrength @default(STANDARD) @map("authentication_strength")
+  baselineAuthenticationStrength AuthenticationStrength @default(STANDARD) @map("baseline_authentication_strength")
+  stepUpVerifiedAt         DateTime?               @map("step_up_verified_at") @db.Timestamptz(6)
+  stepUpExpiresAt          DateTime?               @map("step_up_expires_at") @db.Timestamptz(6)
+  stepUpPurpose            StepUpPurpose?          @map("step_up_purpose")
+  sessionReference         String                  @unique @map("session_reference") @db.Uuid
+  securityStampAtIssue     Int                     @map("security_stamp_at_issue")
+  authorizationVersionAtIssue Int                  @map("authorization_version_at_issue")
   locale                   String                 @db.VarChar(2)
   createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   lastSeenAt               DateTime               @map("last_seen_at") @db.Timestamptz(6)
@@ -366,9 +386,43 @@ model AuthSession {
   version                  Int                    @default(1)
   internalUser             InternalUser           @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
   externalIdentity         ExternalIdentity       @relation(fields: [externalIdentityId], references: [id], onDelete: Restrict)
+  stepUpTransactions       StepUpTransaction[]
 
   @@index([internalUserId, revokedAt, idleExpiresAt, absoluteExpiresAt])
   @@index([externalIdentityId])
   @@index([revokedAt, absoluteExpiresAt])
+  @@index([internalUserId, securityStampAtIssue, authorizationVersionAtIssue])
+  @@index([stepUpExpiresAt])
   @@map("auth_session")
+}
+
+model StepUpTransaction {
+  id                     String                @id @default(uuid()) @db.Uuid
+  stateHash              String                @unique @map("state_hash") @db.Char(64)
+  nonceHash              String                @map("nonce_hash") @db.Char(64)
+  pkceVerifierCiphertext String                @map("pkce_verifier_ciphertext") @db.VarChar(2048)
+  pkceVerifierIv         String                @map("pkce_verifier_iv") @db.VarChar(64)
+  pkceVerifierAuthTag    String                @map("pkce_verifier_auth_tag") @db.VarChar(64)
+  sessionId              String                @map("session_id") @db.Uuid
+  internalUserId         String                @map("internal_user_id") @db.Uuid
+  externalIdentityId     String                @map("external_identity_id") @db.Uuid
+  purpose                StepUpPurpose
+  requiredStrength       AuthenticationStrength @default(STEP_UP_VERIFIED) @map("required_strength")
+  returnPath             String                @map("return_path") @db.VarChar(512)
+  locale                 String                @db.VarChar(2)
+  status                 AuthTransactionStatus @default(PENDING)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt              DateTime              @map("expires_at") @db.Timestamptz(6)
+  consumedAt             DateTime?             @map("consumed_at") @db.Timestamptz(6)
+  failedAt               DateTime?             @map("failed_at") @db.Timestamptz(6)
+  failureReasonCode      String?               @map("failure_reason_code") @db.VarChar(80)
+  correlationId          String                @map("correlation_id") @db.VarChar(128)
+  requestId              String                @map("request_id") @db.VarChar(128)
+  session                AuthSession           @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  internalUser           InternalUser          @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
+  externalIdentity       ExternalIdentity      @relation(fields: [externalIdentityId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([sessionId, status])
+  @@map("step_up_transaction")
 }

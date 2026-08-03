@@ -6,6 +6,7 @@ import {
   AuthenticationBoundaryError,
   type OidcAuthorizationRequest,
   type OidcClientPort,
+  type StepUpOidcAuthorizationRequest,
   type ValidatedOidcIdentity,
 } from './authentication.types';
 
@@ -64,6 +65,25 @@ export class MsalOidcClient implements OidcClientPort {
     });
   }
 
+  public async createStepUpAuthorizationUrl(
+    input: StepUpOidcAuthorizationRequest,
+  ): Promise<string> {
+    const client = await this.getClient();
+    return client.getAuthCodeUrl({
+      claims: JSON.stringify({
+        id_token: { acr: { essential: true, values: [input.policyHint] } },
+      }),
+      codeChallenge: input.codeChallenge,
+      codeChallengeMethod: 'S256',
+      nonce: input.nonce,
+      prompt: 'login',
+      redirectUri: this.environment.ENTRA_STEP_UP_REDIRECT_URI,
+      responseMode: 'query',
+      scopes: ['openid'],
+      state: input.state,
+    });
+  }
+
   public async exchangeAndValidateCode(
     code: string,
     codeVerifier: string,
@@ -92,6 +112,36 @@ export class MsalOidcClient implements OidcClientPort {
       throw new AuthenticationBoundaryError('OIDC_ID_TOKEN_MISSING');
     }
     return this.validateIdToken(idToken, expectedNonceHash);
+  }
+
+  public async exchangeAndValidateStepUpCode(
+    code: string,
+    codeVerifier: string,
+    expectedNonceHash: string,
+  ): Promise<ValidatedOidcIdentity> {
+    const client = await this.getClient();
+    let idToken = '';
+    try {
+      const result = await client.acquireTokenByCode({
+        code,
+        codeVerifier,
+        redirectUri: this.environment.ENTRA_STEP_UP_REDIRECT_URI,
+        scopes: ['openid'],
+      });
+      idToken = result.idToken;
+    } catch (_error: unknown) {
+      throw new AuthenticationBoundaryError('OIDC_CODE_EXCHANGE_REJECTED');
+    } finally {
+      client
+        .getTokenCache()
+        .deserialize(
+          '{"Account":{},"IdToken":{},"AccessToken":{},"RefreshToken":{},"AppMetadata":{}}',
+        );
+    }
+    if (idToken.length === 0) {
+      throw new AuthenticationBoundaryError('OIDC_ID_TOKEN_MISSING');
+    }
+    return this.validateIdToken(idToken, expectedNonceHash, true);
   }
 
   public getProviderLogoutUrl(): string {
@@ -171,6 +221,7 @@ export class MsalOidcClient implements OidcClientPort {
   public async validateIdToken(
     idToken: string,
     expectedNonceHash: string,
+    requireStepUpEvidence = false,
   ): Promise<ValidatedOidcIdentity> {
     const metadata = await this.getMetadata();
     try {
@@ -195,6 +246,19 @@ export class MsalOidcClient implements OidcClientPort {
       }
       if (typeof nonce !== 'string' || !matchesOpaqueTokenHash(nonce, expectedNonceHash)) {
         throw new AuthenticationBoundaryError('OIDC_NONCE_REJECTED');
+      }
+      if (requireStepUpEvidence) {
+        const acr = result.payload['acr'];
+        const authTime = result.payload['auth_time'];
+        const nowSeconds = Math.floor(Date.now() / 1_000);
+        if (
+          acr !== this.environment.ENTRA_STEP_UP_POLICY_HINT ||
+          typeof authTime !== 'number' ||
+          authTime > nowSeconds ||
+          nowSeconds - authTime > this.environment.AUTH_STEP_UP_MAX_AGE_SECONDS
+        ) {
+          throw new AuthenticationBoundaryError('OIDC_STEP_UP_EVIDENCE_REJECTED');
+        }
       }
       return {
         authenticationStrength: authenticationStrengthFromClaims(result.payload),

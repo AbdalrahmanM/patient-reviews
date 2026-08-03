@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import LocaleLayout from './[locale]/layout';
 import FoundationPage from './[locale]/page';
 import AccessPendingPage from './[locale]/staff/access-pending/page';
+import ReauthenticationRequiredPage from './[locale]/staff/reauthentication-required/page';
 import SignInPage from './[locale]/staff/sign-in/page';
+import StepUpFailedPage from './[locale]/staff/step-up-failed/page';
 import { GET as getWebHealth } from './health/route';
 
 afterEach(cleanup);
@@ -36,6 +38,18 @@ describe('web foundation', () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ data: { status: 'ok' } });
+  });
+
+  it('renders localized safe step-up and reauthentication states', async () => {
+    render(await StepUpFailedPage({ params: Promise.resolve({ locale: 'en' }) }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Additional verification unavailable' }),
+    ).toBeInTheDocument();
+    cleanup();
+    render(await ReauthenticationRequiredPage({ params: Promise.resolve({ locale: 'tr' }) }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Yeniden oturum açmanız gerekiyor' }),
+    ).toBeInTheDocument();
   });
 
   it.each([

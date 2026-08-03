@@ -139,6 +139,12 @@ DEC-013 and DEC-022 approve the logical records, contact purpose/evidence, phone
 - `[DECISION REQUIRED: DEC-030]` Report-snapshot/artifact expiry and regeneration.
 - `[DECISION REQUIRED: DEC-031]` Final approved Turkish, Arabic, and English patient-facing notice wording and RTL quality evidence.
 
+## Phase 3B2 implementation checkpoint
+
+The approved Modular Monolith now contains a dedicated API-owned step-up transaction and session-freshness boundary. It preserves frontend/API/database separation, central backend authorization, transactional audit/outbox writes, restrictive persistence, and synthetic-only identity testing. No new runtime, service boundary, external connector, cloud resource, or technology-stack change was introduced.
+
+Production Conditional Access/authentication-context configuration, break-glass, real Entra values, final session policy, and operational revocation procedures remain `[DECISION REQUIRED: DEC-017]` and are not inferred from the implementation.
+
 ## Risks for a solo developer
 
 | Risk | Consequence | Architectural recommendation (not yet approved) |

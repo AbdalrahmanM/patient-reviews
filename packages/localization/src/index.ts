@@ -60,12 +60,21 @@ export interface StaffAuthenticationMessages {
   readonly authenticationErrorHeading: string;
   readonly loadingSession: string;
   readonly sessionExpiredBody: string;
+  readonly reauthenticationRequiredBody: string;
+  readonly reauthenticationRequiredHeading: string;
   readonly signInBody: string;
   readonly signInButton: string;
   readonly signInHeading: string;
   readonly signOutButton: string;
   readonly signedOutBody: string;
   readonly signedOutHeading: string;
+  readonly stepUpCompleteBody: string;
+  readonly stepUpCompleteHeading: string;
+  readonly stepUpFailedBody: string;
+  readonly stepUpFailedHeading: string;
+  readonly stepUpInProgress: string;
+  readonly stepUpRequiredBody: string;
+  readonly stepUpRequiredHeading: string;
 }
 
 const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticationMessages>> = {
@@ -80,12 +89,21 @@ const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticati
     authenticationErrorHeading: 'تعذر تسجيل الدخول',
     loadingSession: 'جارٍ التحقق من الجلسة الآمنة',
     sessionExpiredBody: 'انتهت الجلسة أو لم تعد صالحة. سجّل الدخول مرة أخرى للمتابعة.',
+    reauthenticationRequiredBody: 'تغيرت حالة الأمان. سجّل الدخول مرة أخرى للمتابعة بأمان.',
+    reauthenticationRequiredHeading: 'يلزم تسجيل الدخول مجدداً',
     signInBody: 'استخدم حساب العمل المؤسسي في Microsoft للمتابعة. لا تخزن المنصة كلمة مرور الموظف.',
     signInButton: 'تسجيل الدخول باستخدام Microsoft',
     signInHeading: 'دخول الموظفين',
     signOutButton: 'تسجيل الخروج',
     signedOutBody: 'تم إلغاء جلسة المنصة المحلية. يمكنك إغلاق هذه الصفحة بأمان.',
     signedOutHeading: 'تم تسجيل الخروج',
+    stepUpCompleteBody: 'تم التحقق الإضافي. أعد محاولة الإجراء الحساس للمتابعة.',
+    stepUpCompleteHeading: 'اكتمل التحقق الإضافي',
+    stepUpFailedBody: 'تعذر إكمال التحقق الإضافي. لم يتم تنفيذ الإجراء الحساس.',
+    stepUpFailedHeading: 'تعذر التحقق الإضافي',
+    stepUpInProgress: 'جارٍ الانتقال إلى التحقق الآمن',
+    stepUpRequiredBody: 'يتطلب هذا الإجراء تحققاً إضافياً محدود المدة.',
+    stepUpRequiredHeading: 'يلزم تحقق إضافي',
   },
   en: {
     accessPendingBody:
@@ -99,6 +117,8 @@ const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticati
     authenticationErrorHeading: 'Sign-in unavailable',
     loadingSession: 'Checking your secure session',
     sessionExpiredBody: 'Your session expired or is no longer valid. Sign in again to continue.',
+    reauthenticationRequiredBody: 'Your security state changed. Sign in again to continue safely.',
+    reauthenticationRequiredHeading: 'Sign-in required again',
     signInBody:
       'Continue with your organizational Microsoft work account. The platform does not store staff passwords.',
     signInButton: 'Sign in with Microsoft',
@@ -106,6 +126,15 @@ const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticati
     signOutButton: 'Sign out',
     signedOutBody: 'Your local platform session has been revoked. You may safely close this page.',
     signedOutHeading: 'Signed out',
+    stepUpCompleteBody:
+      'Additional verification succeeded. Retry the sensitive action to continue.',
+    stepUpCompleteHeading: 'Additional verification complete',
+    stepUpFailedBody:
+      'Additional verification could not be completed. The sensitive action was not performed.',
+    stepUpFailedHeading: 'Additional verification unavailable',
+    stepUpInProgress: 'Continuing to secure verification',
+    stepUpRequiredBody: 'This action requires additional time-limited verification.',
+    stepUpRequiredHeading: 'Additional verification required',
   },
   tr: {
     accessPendingBody:
@@ -120,6 +149,9 @@ const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticati
     loadingSession: 'Güvenli oturumunuz denetleniyor',
     sessionExpiredBody:
       'Oturumunuz sona erdi veya artık geçerli değil. Devam etmek için yeniden oturum açın.',
+    reauthenticationRequiredBody:
+      'Güvenlik durumunuz değişti. Güvenle devam etmek için yeniden oturum açın.',
+    reauthenticationRequiredHeading: 'Yeniden oturum açmanız gerekiyor',
     signInBody:
       'Kurumsal Microsoft iş hesabınızla devam edin. Platform personel parolalarını saklamaz.',
     signInButton: 'Microsoft ile oturum aç',
@@ -127,6 +159,13 @@ const staffAuthenticationDictionaries: Readonly<Record<Locale, StaffAuthenticati
     signOutButton: 'Oturumu kapat',
     signedOutBody: 'Yerel platform oturumunuz iptal edildi. Bu sayfayı güvenle kapatabilirsiniz.',
     signedOutHeading: 'Oturum kapatıldı',
+    stepUpCompleteBody: 'Ek doğrulama tamamlandı. Devam etmek için hassas işlemi yeniden deneyin.',
+    stepUpCompleteHeading: 'Ek doğrulama tamamlandı',
+    stepUpFailedBody: 'Ek doğrulama tamamlanamadı. Hassas işlem gerçekleştirilmedi.',
+    stepUpFailedHeading: 'Ek doğrulama kullanılamıyor',
+    stepUpInProgress: 'Güvenli doğrulamaya devam ediliyor',
+    stepUpRequiredBody: 'Bu işlem süreli ek doğrulama gerektirir.',
+    stepUpRequiredHeading: 'Ek doğrulama gerekli',
   },
 };
 
