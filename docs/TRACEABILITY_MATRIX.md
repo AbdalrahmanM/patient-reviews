@@ -6,6 +6,17 @@ This matrix maps major source requirements to planning boundaries and verificati
 
 The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
+## Phase 4B implementation traceability
+
+| Requirement | Phase 4B evidence |
+| --- | --- |
+| `FR-QR-001`-`FR-QR-003` | opaque public reference generator, canonical URL builder, public resolver |
+| `FR-QR-004`-`FR-QR-007` | separate `QrSource` and `QrSourceBinding` to exact survey version/context |
+| `FR-QR-008`-`FR-QR-011` | protected lifecycle, effective history, rotation, generic unavailability, audit/outbox |
+| `FR-SURVEY-006`, `FR-SURVEY-LC-005`-`007` | withdrawal boundary and immutable localized published manifest |
+| `SEC-DATA-001`, `SEC-DATA-013`-`016` | strict DTO/reference/locale/artifact validation and privacy-safe URLs/responses |
+| `SEC-AUDIT-001`-`006` | transactional QR/publication audit and integration-outbox evidence |
+
 Status values:
 
 - **Baseline documented**: represented in the documentation baseline; no code exists.

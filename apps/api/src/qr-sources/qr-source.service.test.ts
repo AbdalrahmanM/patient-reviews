@@ -1,0 +1,132 @@
+import type { ApiEnvironment } from '@medar/config';
+import type { QrSourceRepository, VerifiedRequestPrincipal } from '@medar/types';
+import type { ConfigService } from '@nestjs/config';
+import { describe, expect, it, type MockedFunction, vi } from 'vitest';
+
+import { QrSourceService, type QrSourceRequestContext } from './qr-source.service';
+
+const principal: VerifiedRequestPrincipal = {
+  authenticationStrength: 'STEP_UP_VERIFIED',
+  internalUserId: '11111111-1111-4111-8111-111111111111',
+  kind: 'VERIFIED_INTERNAL',
+};
+
+const context: QrSourceRequestContext = {
+  correlationId: 'correlation-test',
+  principal,
+  requestId: 'request-test',
+};
+
+const sourceReference = '22222222-2222-4222-8222-222222222222';
+const publicReference = `qrs_${'a'.repeat(43)}`;
+
+interface TestRepository {
+  readonly appendQrSourceAudit: MockedFunction<QrSourceRepository['appendQrSourceAudit']>;
+  readonly bindSource: MockedFunction<QrSourceRepository['bindSource']>;
+  readonly database: QrSourceRepository;
+  readonly transitionSource: MockedFunction<QrSourceRepository['transitionSource']>;
+}
+
+const repository = (): TestRepository => {
+  const appendQrSourceAudit = vi.fn<QrSourceRepository['appendQrSourceAudit']>(() =>
+    Promise.resolve(),
+  );
+  const bindSource = vi.fn<QrSourceRepository['bindSource']>(() => Promise.resolve('APPLIED'));
+  const transitionSource = vi.fn<QrSourceRepository['transitionSource']>(() =>
+    Promise.resolve('APPLIED'),
+  );
+  const database: QrSourceRepository = {
+    appendQrSourceAudit,
+    bindSource,
+    createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
+    findBindingHistory: vi.fn<QrSourceRepository['findBindingHistory']>(() => Promise.resolve([])),
+    findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>(() =>
+      Promise.resolve(undefined),
+    ),
+    findSource: vi.fn<QrSourceRepository['findSource']>(() =>
+      Promise.resolve({
+        createdAt: new Date('2026-08-04T10:00:00.000Z'),
+        machineCode: 'nursing_floor_one',
+        publicReference,
+        reference: sourceReference,
+        status: 'ACTIVE' as const,
+        updatedAt: new Date('2026-08-04T10:00:00.000Z'),
+        version: 3,
+      }),
+    ),
+    listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
+    rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    transitionSource,
+    withdrawSurveyVersion: vi.fn<QrSourceRepository['withdrawSurveyVersion']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+  };
+  return { appendQrSourceAudit, bindSource, database, transitionSource };
+};
+
+const service = (database: QrSourceRepository): QrSourceService =>
+  new QrSourceService(database, {
+    getOrThrow: () => 'https://survey.example.test',
+  } as unknown as ConfigService<ApiEnvironment, true>);
+
+describe('QR source application service', () => {
+  it('generates deterministic bounded SVG containing only the canonical public URL', async () => {
+    const { appendQrSourceAudit, database } = repository();
+    const sources = service(database);
+    const first = await sources.artifact(sourceReference, { margin: 2, size: 256 }, 'svg', context);
+    const second = await sources.artifact(
+      sourceReference,
+      { margin: 2, size: 256 },
+      'svg',
+      context,
+    );
+    expect(first.body).toBe(second.body);
+    expect(first.type).toBe('image/svg+xml; charset=utf-8');
+    expect(first.filename).toBe(`qr-source-${sourceReference}.svg`);
+    expect(typeof first.body).toBe('string');
+    expect(String(first.body)).toContain('<svg');
+    expect(String(first.body)).not.toMatch(
+      /<script|foreignObject|\bon\w+=|(?:href|src)=["'](?:https?:|\/\/|data:)/iu,
+    );
+    expect(String(first.body)).not.toMatch(/patient|staff|token|permission|session/iu);
+    expect(appendQrSourceAudit).toHaveBeenCalledTimes(2);
+  });
+
+  it('generates PNG through the same fixed canonical payload without changing source state', async () => {
+    const { bindSource, database, transitionSource } = repository();
+    const artifact = await service(database).artifact(
+      sourceReference,
+      { margin: 4, size: 128 },
+      'png',
+      context,
+    );
+    expect(Buffer.isBuffer(artifact.body)).toBe(true);
+    expect(artifact.type).toBe('image/png');
+    expect(transitionSource).not.toHaveBeenCalled();
+    expect(bindSource).not.toHaveBeenCalled();
+  });
+
+  it('audits stale conflicts without retrying unsafe lifecycle commands', async () => {
+    const { appendQrSourceAudit, database, transitionSource } = repository();
+    transitionSource.mockResolvedValue('CONFLICT');
+    await expect(
+      service(database).transition(
+        sourceReference,
+        { expectedVersion: 2, reason: 'ADMINISTRATIVE' },
+        'ACTIVE',
+        'QR_SOURCE_ACTIVATED',
+        context,
+      ),
+    ).rejects.toThrow(/refresh/iu);
+    expect(transitionSource).toHaveBeenCalledTimes(1);
+    expect(appendQrSourceAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'QR_SOURCE_CONFLICT_REJECTED',
+        outcome: 'DENIED',
+        reasonCode: 'STALE_WRITE',
+      }),
+    );
+  });
+});

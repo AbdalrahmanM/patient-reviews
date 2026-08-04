@@ -207,3 +207,9 @@ All entries in this section are **architectural recommendations**, not approved 
 ## Audit conclusion
 
 The architecture and approved SRS are suitable as the governed Phase 0 baseline and are ready for Phase 1 system design. They are not production-ready. Production still requires the open controls and decisions listed in `docs/OPEN_QUESTIONS.md` and the production section above.
+
+## Phase 4B implementation checkpoint
+
+The Modular Monolith now contains an API-owned QR-source/public-distribution boundary and database-owned lifecycle/binding persistence. It reuses central Phase 3 authorization and shared audit/outbox transactions, binds only immutable published versions, and exposes one read-only privacy-minimized public manifest. QR generation is an on-demand adapter over a server-built URL. No app imports another app, no package imports an app, the web remains database-independent, and no runtime, Microservice, Worker job, organization CRUD, patient response, or deployment topology was added.
+
+Production public-code entropy/collision policy and gateway abuse controls remain DEC-025; final translations/RTL approval remains DEC-031. The implementation's 256-bit generator is a conservative technical control, not closure of either owner decision.

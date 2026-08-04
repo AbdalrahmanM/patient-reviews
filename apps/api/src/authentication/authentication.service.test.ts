@@ -15,6 +15,7 @@ import type { AuthenticationClock, OidcClientPort } from './authentication.types
 const now = new Date('2026-08-02T12:00:00.000Z');
 const environment: ApiEnvironment = {
   API_BODY_LIMIT_BYTES: 16_384,
+  PUBLIC_SURVEY_BASE_URL: 'http://localhost:3000',
   API_CORS_ORIGINS: ['http://localhost:3000'],
   API_HOST: '127.0.0.1',
   API_PORT: 3001,

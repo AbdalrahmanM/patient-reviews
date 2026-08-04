@@ -147,6 +147,28 @@ enum ConditionalEffect {
   REQUIRE_FREE_TEXT
 }
 
+enum QrSourceStatus {
+  INACTIVE
+  ACTIVE
+  SUSPENDED
+  RETIRED
+}
+
+enum QrBindingReason {
+  INITIAL_ASSIGNMENT
+  SURVEY_VERSION_CHANGE
+  CONTEXT_CHANGE
+  CORRECTION
+}
+
+enum QrLifecycleReason {
+  ADMINISTRATIVE
+  COMPROMISED
+  SUSPICIOUS_MISUSE
+  MATERIAL_CONTEXT_MOVE
+  SURVEY_UNAVAILABLE
+}
+
 model InternalUser {
   id                       String                  @id @default(uuid()) @db.Uuid
   administrationReference  String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
@@ -175,6 +197,9 @@ model InternalUser {
   surveysCreated           SurveyTemplate[]        @relation("SurveyCreator")
   surveyVersionsCreated    SurveyVersion[]         @relation("SurveyVersionCreator")
   surveyVersionsPublished  SurveyVersion[]         @relation("SurveyVersionPublisher")
+  qrSourcesCreated         QrSource[]               @relation("QrSourceCreator")
+  qrSourcesModified        QrSource[]               @relation("QrSourceModifier")
+  qrBindingsCreated        QrSourceBinding[]        @relation("QrBindingCreator")
 
   @@index([status])
   @@index([status, administrationReference])
@@ -203,6 +228,7 @@ model SurveyTemplate {
 model SurveyVersion {
   id                      String                    @id @default(uuid()) @db.Uuid
   administrationReference String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  publicReference         String                    @unique @default(uuid()) @map("public_reference") @db.Uuid
   surveyTemplateId        String                    @map("survey_template_id") @db.Uuid
   versionNumber           Int                       @map("version_number")
   status                  SurveyVersionStatus       @default(DRAFT)
@@ -225,11 +251,59 @@ model SurveyVersion {
   questions               SurveyQuestion[]
   conditionalPolicy       SurveyConditionalPolicy?
   publicationRecords      SurveyPublicationRecord[]
+  qrSourceBindings        QrSourceBinding[]
 
   @@unique([surveyTemplateId, versionNumber])
   @@index([surveyTemplateId, status, versionNumber])
   @@index([status, administrationReference])
   @@map("survey_version")
+}
+
+model QrSource {
+  id                      String             @id @default(uuid()) @db.Uuid
+  administrationReference String             @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  publicReference         String             @unique @map("public_reference") @db.VarChar(64)
+  machineCode             String             @unique @map("machine_code") @db.VarChar(80)
+  status                  QrSourceStatus     @default(INACTIVE)
+  version                 Int                @default(1)
+  createdById             String             @map("created_by_id") @db.Uuid
+  lastModifiedById        String             @map("last_modified_by_id") @db.Uuid
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  activatedAt             DateTime?          @map("activated_at") @db.Timestamptz(6)
+  suspendedAt             DateTime?          @map("suspended_at") @db.Timestamptz(6)
+  retiredAt               DateTime?          @map("retired_at") @db.Timestamptz(6)
+  lifecycleReason         QrLifecycleReason? @map("lifecycle_reason")
+  createdBy               InternalUser       @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  lastModifiedBy          InternalUser       @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
+  bindings                QrSourceBinding[]
+
+  @@index([status, administrationReference])
+  @@index([createdAt, administrationReference])
+  @@map("qr_source")
+}
+
+model QrSourceBinding {
+  id                    String          @id @default(uuid()) @db.Uuid
+  qrSourceId            String          @map("qr_source_id") @db.Uuid
+  surveyVersionId       String          @map("survey_version_id") @db.Uuid
+  departmentReference   String?         @map("department_reference") @db.Uuid
+  unitReference         String?         @map("unit_reference") @db.Uuid
+  floorReference        String?         @map("floor_reference") @db.Uuid
+  locationReference     String?         @map("location_reference") @db.Uuid
+  reason                QrBindingReason
+  effectiveFrom         DateTime        @map("effective_from") @db.Timestamptz(6)
+  endedAt               DateTime?       @map("ended_at") @db.Timestamptz(6)
+  createdById           String          @map("created_by_id") @db.Uuid
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  qrSource              QrSource        @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  surveyVersion         SurveyVersion   @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  createdBy             InternalUser    @relation("QrBindingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([qrSourceId, effectiveFrom])
+  @@index([surveyVersionId, endedAt])
+  @@index([departmentReference, unitReference, floorReference, locationReference])
+  @@map("qr_source_binding")
 }
 
 model SurveyTranslation {

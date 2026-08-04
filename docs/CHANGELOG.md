@@ -2,6 +2,19 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-04 - Phase 4B publication and QR distribution core
+
+### Added
+
+- QR-source identity/lifecycle, effective-dated published-version binding history, constrained context references, public-reference rotation, published-version withdrawal, and transactional audit/outbox evidence.
+- Privacy-safe TR/AR/EN public manifests plus authenticated bounded SVG/PNG generation from server-built canonical URLs.
+- Exact stable `qrcode` 1.5.4 dependency, typed `PUBLIC_SURVEY_BASE_URL`, additive reviewed migration, domain/HTTP/security/artifact/PostgreSQL tests, and Phase 4B documentation.
+
+### Boundaries
+
+- No patient response, answer, contact, case, report, analytics, notification, Worker job, organization CRUD, final UI, production source/content, secret, real identity, or patient data was added.
+- Phase 4 remains in progress; DEC-025, DEC-031, and all production/pilot gates remain open.
+
 ## 2026-08-04 - Phase 4A survey definition and versioning core
 
 ### Added
