@@ -1,7 +1,58 @@
-import { parseDatabaseEnvironment } from '@medar/config';
-import { PrismaPg } from '@prisma/adapter-pg';
+import type {
+  AdminAuthorizationCatalog,
+  AdminEffectiveAccess,
+  AdminAssignmentSummary,
+  AdminDenySummary,
+  AdminDoctorEligibilitySummary,
+  AdminIdentitySummary,
+  AdministrationMutationResult,
+  AdministrationPage,
+  AdministrationPageQuery,
+  AdministrationRepository,
+  AdminSessionMutationInput,
+  AdminSessionSummary,
+  AdminUserDetail,
+  AdminUserListQuery,
+  AdminUserSummary,
+  AuthorizationAdministrationRepository,
+  AuthenticationRepository,
+  AuthenticatedSession,
+  AuthorizationAuditInput,
+  AuthorizationSnapshot,
+  ConsumedAuthTransaction,
+  ConsumedStepUpTransaction,
+  CreateAuthSessionInput,
+  CreateAuthTransactionInput,
+  CreateStepUpTransactionInput,
+  CreateDoctorEligibilityPersistenceInput,
+  CreateExplicitDenyPersistenceInput,
+  CreateInternalUserIdentityPersistenceInput,
+  DisableInternalUserPersistenceInput,
+  ExpireAssignmentPersistenceInput,
+  ElevateSessionInput,
+  GrantAssignmentPersistenceInput,
+  JitIdentityInput,
+  JitIdentityResult,
+  RevokeAuthSessionInput,
+  RevokeAssignmentPersistenceInput,
+  RotateAuthSessionInput,
+  SessionSummary,
+  CreateAdminAssignmentInput,
+  CreateAdminDenyInput,
+  CreateAdminDoctorEligibilityInput,
+  ReplaceAdminAssignmentScopesInput,
+  RevokeAdminAssignmentInput,
+  RevokeAdminDenyInput,
+  RevokeAdminDoctorEligibilityInput,
+  SetIdentityStatusInput,
+  SetUserStatusInput,
+  UpdateAdminAssignmentPeriodInput,
+} from '@medar/types';
 
-import { PrismaClient } from './generated/prisma/client';
+import { PrismaAdministrationRepository } from './administration.repository';
+import { PrismaAuthenticationRepository } from './authentication.repository';
+import { PrismaAuthorizationRepository } from './authorization.repository';
+import { createPrismaClient } from './prisma-client';
 
 export interface DatabasePort {
   connect(): Promise<void>;
@@ -20,13 +71,23 @@ export const evaluateDatabaseReadiness = async (
   }
 };
 
-export class DatabaseClient implements DatabasePort {
-  readonly #client: PrismaClient;
+export class DatabaseClient
+  implements
+    AdministrationRepository,
+    AuthenticationRepository,
+    AuthorizationAdministrationRepository,
+    DatabasePort
+{
+  readonly #client;
+  readonly #authorizationRepository;
+  readonly #authenticationRepository;
+  readonly #administrationRepository;
 
   public constructor(databaseUrl: string) {
-    const environment = parseDatabaseEnvironment({ DATABASE_URL: databaseUrl });
-    const adapter = new PrismaPg({ connectionString: environment.DATABASE_URL });
-    this.#client = new PrismaClient({ adapter });
+    this.#client = createPrismaClient(databaseUrl);
+    this.#authorizationRepository = new PrismaAuthorizationRepository(this.#client);
+    this.#authenticationRepository = new PrismaAuthenticationRepository(this.#client);
+    this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -40,4 +101,335 @@ export class DatabaseClient implements DatabasePort {
   public async isReady(): Promise<boolean> {
     return evaluateDatabaseReadiness(async () => this.#client.$queryRaw`SELECT 1`);
   }
+
+  public async findAuthorizationSnapshot(
+    internalUserId: string,
+  ): Promise<AuthorizationSnapshot | undefined> {
+    return this.#authorizationRepository.findAuthorizationSnapshot(internalUserId);
+  }
+
+  public async appendAuditEvent(input: AuthorizationAuditInput): Promise<void> {
+    await this.#authorizationRepository.appendAuditEvent(input);
+  }
+
+  public async grantAssignment(input: GrantAssignmentPersistenceInput): Promise<void> {
+    await this.#authorizationRepository.grantAssignment(input);
+  }
+
+  public async revokeAssignment(input: RevokeAssignmentPersistenceInput): Promise<void> {
+    await this.#authorizationRepository.revokeAssignment(input);
+  }
+
+  public async expireAssignment(input: ExpireAssignmentPersistenceInput): Promise<void> {
+    await this.#authorizationRepository.expireAssignment(input);
+  }
+
+  public async createExplicitDeny(input: CreateExplicitDenyPersistenceInput): Promise<void> {
+    await this.#authorizationRepository.createExplicitDeny(input);
+  }
+
+  public async createDoctorEligibility(
+    input: CreateDoctorEligibilityPersistenceInput,
+  ): Promise<void> {
+    await this.#authorizationRepository.createDoctorEligibility(input);
+  }
+
+  public async disableInternalUser(input: DisableInternalUserPersistenceInput): Promise<void> {
+    await this.#authorizationRepository.disableInternalUser(input);
+  }
+
+  public async createInternalUserWithIdentity(
+    input: CreateInternalUserIdentityPersistenceInput,
+  ): Promise<void> {
+    await this.#authorizationRepository.createInternalUserWithIdentity(input);
+  }
+
+  public async appendAuthenticationAuditEvent(input: AuthorizationAuditInput): Promise<void> {
+    await this.#authenticationRepository.appendAuthenticationAuditEvent(input);
+  }
+
+  public async createAuthTransaction(input: CreateAuthTransactionInput): Promise<void> {
+    await this.#authenticationRepository.createAuthTransaction(input);
+  }
+
+  public async consumeAuthTransaction(
+    stateHash: string,
+    consumedAt: Date,
+  ): Promise<ConsumedAuthTransaction | undefined> {
+    return this.#authenticationRepository.consumeAuthTransaction(stateHash, consumedAt);
+  }
+
+  public async createStepUpTransaction(input: CreateStepUpTransactionInput): Promise<void> {
+    await this.#authenticationRepository.createStepUpTransaction(input);
+  }
+
+  public async consumeStepUpTransaction(
+    stateHash: string,
+    sessionId: string,
+    consumedAt: Date,
+  ): Promise<ConsumedStepUpTransaction | undefined> {
+    return this.#authenticationRepository.consumeStepUpTransaction(
+      stateHash,
+      sessionId,
+      consumedAt,
+    );
+  }
+
+  public async elevateSession(input: ElevateSessionInput): Promise<boolean> {
+    return this.#authenticationRepository.elevateSession(input);
+  }
+
+  public async downgradeSessionStrength(
+    sessionId: string,
+    downgradedAt: Date,
+    audit: AuthorizationAuditInput,
+  ): Promise<boolean> {
+    return this.#authenticationRepository.downgradeSessionStrength(sessionId, downgradedAt, audit);
+  }
+
+  public async markAuthTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void> {
+    await this.#authenticationRepository.markAuthTransactionFailed(id, failedAt, reasonCode, audit);
+  }
+
+  public async markStepUpTransactionFailed(
+    id: string,
+    failedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<void> {
+    await this.#authenticationRepository.markStepUpTransactionFailed(
+      id,
+      failedAt,
+      reasonCode,
+      audit,
+    );
+  }
+
+  public async jitResolveIdentity(input: JitIdentityInput): Promise<JitIdentityResult> {
+    return this.#authenticationRepository.jitResolveIdentity(input);
+  }
+
+  public async createAuthSession(input: CreateAuthSessionInput): Promise<void> {
+    await this.#authenticationRepository.createAuthSession(input);
+  }
+
+  public async findActiveSessionByTokenHash(
+    tokenHash: string,
+  ): Promise<AuthenticatedSession | undefined> {
+    return this.#authenticationRepository.findActiveSessionByTokenHash(tokenHash);
+  }
+
+  public async findExternalIdentityObjectId(
+    externalIdentityId: string,
+  ): Promise<string | undefined> {
+    return this.#authenticationRepository.findExternalIdentityObjectId(externalIdentityId);
+  }
+
+  public async forceUserReauthentication(
+    internalUserId: string,
+    invalidAfter: Date,
+    auditEvents: readonly [AuthorizationAuditInput, ...AuthorizationAuditInput[]],
+  ): Promise<number> {
+    return this.#authenticationRepository.forceUserReauthentication(
+      internalUserId,
+      invalidAfter,
+      auditEvents,
+    );
+  }
+
+  public async listUserSessions(internalUserId: string): Promise<readonly SessionSummary[]> {
+    return this.#authenticationRepository.listUserSessions(internalUserId);
+  }
+
+  public async revokeUserSessionByReference(
+    internalUserId: string,
+    reference: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<{ readonly current: boolean; readonly revoked: boolean }> {
+    return this.#authenticationRepository.revokeUserSessionByReference(
+      internalUserId,
+      reference,
+      revokedAt,
+      reasonCode,
+      audit,
+    );
+  }
+
+  public async revokeOtherUserSessions(
+    internalUserId: string,
+    currentSessionId: string,
+    revokedAt: Date,
+    reasonCode: string,
+    audit: AuthorizationAuditInput,
+  ): Promise<number> {
+    return this.#authenticationRepository.revokeOtherUserSessions(
+      internalUserId,
+      currentSessionId,
+      revokedAt,
+      reasonCode,
+      audit,
+    );
+  }
+
+  public async rotateAuthSession(input: RotateAuthSessionInput): Promise<boolean> {
+    return this.#authenticationRepository.rotateAuthSession(input);
+  }
+
+  public async revokeAuthSession(input: RevokeAuthSessionInput): Promise<boolean> {
+    return this.#authenticationRepository.revokeAuthSession(input);
+  }
+
+  public async replaceCsrfToken(sessionId: string, csrfTokenHash: string): Promise<boolean> {
+    return this.#authenticationRepository.replaceCsrfToken(sessionId, csrfTokenHash);
+  }
+
+  public async touchAuthSession(
+    sessionId: string,
+    lastSeenAt: Date,
+    idleExpiresAt: Date,
+  ): Promise<void> {
+    await this.#authenticationRepository.touchAuthSession(sessionId, lastSeenAt, idleExpiresAt);
+  }
+
+  public async hasActiveAssignment(internalUserId: string, now: Date): Promise<boolean> {
+    return this.#authenticationRepository.hasActiveAssignment(internalUserId, now);
+  }
+
+  public async cleanupAuthenticationState(
+    now: Date,
+  ): Promise<{ readonly sessions: number; readonly transactions: number }> {
+    return this.#authenticationRepository.cleanupAuthenticationState(now);
+  }
+
+  public async listUsers(query: AdminUserListQuery): Promise<AdministrationPage<AdminUserSummary>> {
+    return this.#administrationRepository.listUsers(query);
+  }
+
+  public async getUser(userReference: string, now: Date): Promise<AdminUserDetail | undefined> {
+    return this.#administrationRepository.getUser(userReference, now);
+  }
+
+  public async listIdentities(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminIdentitySummary> | undefined> {
+    return this.#administrationRepository.listIdentities(userReference, query);
+  }
+
+  public async listAssignments(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminAssignmentSummary> | undefined> {
+    return this.#administrationRepository.listAssignments(userReference, query);
+  }
+
+  public async listDenies(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDenySummary> | undefined> {
+    return this.#administrationRepository.listDenies(userReference, query);
+  }
+
+  public async listDoctorEligibility(
+    userReference: string,
+    query: AdministrationPageQuery,
+  ): Promise<AdministrationPage<AdminDoctorEligibilitySummary> | undefined> {
+    return this.#administrationRepository.listDoctorEligibility(userReference, query);
+  }
+
+  public async listSessions(
+    userReference: string,
+    query: AdministrationPageQuery,
+    now: Date,
+  ): Promise<AdministrationPage<AdminSessionSummary> | undefined> {
+    return this.#administrationRepository.listSessions(userReference, query, now);
+  }
+
+  public async getAuthorizationCatalog(): Promise<AdminAuthorizationCatalog> {
+    return this.#administrationRepository.getAuthorizationCatalog();
+  }
+
+  public async findEffectiveAccess(
+    userReference: string,
+    now: Date,
+  ): Promise<AdminEffectiveAccess | undefined> {
+    return this.#administrationRepository.findEffectiveAccess(userReference, now);
+  }
+
+  public async resolveInternalUserId(userReference: string): Promise<string | undefined> {
+    return this.#administrationRepository.resolveInternalUserId(userReference);
+  }
+
+  public async setUserStatus(input: SetUserStatusInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.setUserStatus(input);
+  }
+
+  public async setIdentityStatus(
+    input: SetIdentityStatusInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.setIdentityStatus(input);
+  }
+
+  public async createAdminAssignment(
+    input: CreateAdminAssignmentInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminAssignment(input);
+  }
+
+  public async revokeAdminAssignment(
+    input: RevokeAdminAssignmentInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminAssignment(input);
+  }
+
+  public async replaceAdminAssignmentScopes(
+    input: ReplaceAdminAssignmentScopesInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.replaceAdminAssignmentScopes(input);
+  }
+
+  public async updateAdminAssignmentPeriod(
+    input: UpdateAdminAssignmentPeriodInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.updateAdminAssignmentPeriod(input);
+  }
+
+  public async createAdminDeny(input: CreateAdminDenyInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminDeny(input);
+  }
+
+  public async revokeAdminDeny(input: RevokeAdminDenyInput): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminDeny(input);
+  }
+
+  public async createAdminDoctorEligibility(
+    input: CreateAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.createAdminDoctorEligibility(input);
+  }
+
+  public async revokeAdminDoctorEligibility(
+    input: RevokeAdminDoctorEligibilityInput,
+  ): Promise<AdministrationMutationResult> {
+    return this.#administrationRepository.revokeAdminDoctorEligibility(input);
+  }
+
+  public async revokeAdminSession(input: AdminSessionMutationInput): Promise<boolean | undefined> {
+    return this.#administrationRepository.revokeAdminSession(input);
+  }
+
+  public async revokeAllAdminSessions(
+    input: AdminSessionMutationInput,
+  ): Promise<number | undefined> {
+    return this.#administrationRepository.revokeAllAdminSessions(input);
+  }
 }
+
+export { seedCanonicalAuthorization, type CanonicalSeedResult } from './canonical-seed';

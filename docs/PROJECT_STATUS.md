@@ -3,12 +3,12 @@
 ## Current state
 
 - Project: Medar Patient Experience Platform
-- Date: August 2, 2026
-- Current phase: Phase 2 - Project Setup
-- Phase status: **PHASE 2 APPROVED — READY FOR IDENTITY AND AUTHORIZATION IMPLEMENTATION**
-- Current workstream: Phase 2 owner approval recorded; Identity and Authorization implementation has not started
-- Repository: pnpm Modular Monolith foundation with pinned lockfile and CI
-- Application code: Foundation-only Next.js web, NestJS API, non-HTTP NestJS Worker, and shared packages
+- Date: August 4, 2026
+- Current phase: Phase 4 - Survey Domain
+- Phase status: **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**
+- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 are project-owner approved; Survey Domain implementation is the next governed workstream; production approval remains pending
+- Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
+- Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
 - Cloud resources created: None
 
@@ -30,7 +30,23 @@ Phase 1C adds a complete public/staff/Admin information architecture; permission
 
 ## Phase 2 progress
 
-Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource was added. This is not production approval. Identity and Authorization implementation has not started.
+Phase 2A established the approved pnpm Modular Monolith, separate web/API/Worker runtimes, strict TypeScript and lint/format gates, shared foundation packages, model-free Prisma/PostgreSQL boundaries, local Compose, environment validation, baseline HTTP security, deterministic tests/coverage, and non-deploying CI. The project owner completed formal review on 2026-08-02 and approved Phase 2 for project setup and implementation foundations only at commit `90f8a2e7c510df6bce589430c9b05412e0903472`. No business model, migration, authentication, authorization, survey, patient data, case, report, notification, audit persistence, outbox processing, integration, or production resource had been added at that checkpoint. This was not production approval.
+
+## Phase 3 progress
+
+Phase 3A implements the approved authorization core: internal/external identity linkage, canonical RBAC catalogs, effective scoped assignments, explicit denies, independent doctor-data eligibility, authentication-strength representation, central default-deny policy evaluation, NestJS guard/decorator infrastructure, auditable administration, and transactional append-only audit/outbox persistence.
+
+Phase 3B1 implements typed single-tenant Microsoft Entra OIDC configuration, PKCE S256 and single-use authorization transactions, strict synthetic callback/JWKS validation, immutable-key JIT without assignments, opaque hashed server sessions with rotation/revocation and user/link-state revalidation, synchronizer CSRF, safe authentication APIs, transactional audit/outbox evidence, and minimal TR/AR/EN staff authentication UX with Arabic RTL. Its additive migration passed isolated PostgreSQL and clean Linux verification; evidence is in `docs/phase-3/`.
+
+Phase 3B2 implements bound step-up transactions, time-bounded elevation, authorization/security-stamp freshness, forced reauthentication, server-side/self-service revocation, and localized security states. Windows and clean Node 24 Linux quality/build/security gates pass, as do all three migrations and the isolated PostgreSQL integration suites. Phase 3B2 is accepted for this approved scope; evidence is recorded in `docs/phase-3/PHASE_3B2_REVIEW_REPORT.md`.
+
+Phase 3C1 implements the backend identity-administration boundary: privacy-minimized user/identity lifecycle controls, effective-dated assignment/scope/period administration, explicit deny, independent doctor eligibility, canonical read-only catalog, effective-access inspection, administrative session revocation/forced reauthentication, optimistic concurrency, and transactional last-`SUPER_ADMIN` protection. Windows and clean Node 24 Linux gates pass with all four migrations, 139 unit/HTTP tests, and 25 PostgreSQL integration tests. Evidence is recorded in `docs/phase-3/PHASE_3C1_REVIEW_REPORT.md`.
+
+Phase 3C2 implements the protected TR/AR/EN administration shell, bounded user list/detail, lifecycle and external-identity controls, assignment/scope/period/deny/eligibility administration, read-only catalog, backend-calculated effective access, administrative and self-service sessions, forced reauthentication, step-up review-and-retry, concurrency and last-admin recovery, and accessible Arabic RTL behavior. Clean Node 24 Linux verification passes with 158 unit/HTTP/component tests, 25 PostgreSQL integration tests, 19 focused Phase 3C2 tests, a 50-route build, both audits, peer checks, and the combined quality gate.
+
+Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules remain unimplemented at the Phase 3 approval checkpoint.
+
+The project owner explicitly approved the verified Phase 3A through Phase 3C2 implementation on 2026-08-04 at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`. The approval is recorded in `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`. It authorizes entry into the separately governed Survey Domain implementation workstream; it is not production approval and does not close any deferred production or pilot decision.
 
 ## Open production and pilot gates
 

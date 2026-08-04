@@ -1,12 +1,16 @@
+import { URL } from 'node:url';
+
 import process from 'node:process';
 
 import { parseWebPublicEnvironment } from '@medar/config';
 
 const publicEnvironment = parseWebPublicEnvironment(process.env);
+const apiOrigin = new URL(publicEnvironment.NEXT_PUBLIC_API_BASE_URL).origin;
 
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
+  `connect-src 'self' ${apiOrigin}`,
   "font-src 'self' data:",
   "form-action 'self'",
   "frame-ancestors 'none'",

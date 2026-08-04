@@ -2,6 +2,105 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-04 - Phase 3 project-owner approval
+
+### Approved
+
+- The project owner explicitly approved the verified Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 Identity and Authorization implementation at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`.
+- Fresh isolated PostgreSQL 18.3 revalidation applied all four migrations, confirmed the canonical seed idempotent at 5 roles, 32 permissions, and 52 mappings with no identity records, passed 25 PostgreSQL integration tests, and passed the complete combined quality gate.
+- Project status is **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**.
+
+### Boundaries
+
+- Production Entra configuration/secrets, Conditional Access and final MFA governance, session/cookie governance, break-glass, mutable canonical role-permission administration, and production deployment remain deferred.
+- Survey, QR, response, case, reporting, notification, organization, and department functionality are not included in the Phase 3 approval and remain unimplemented at this checkpoint.
+
+## 2026-08-03 - Phase 3C2 administration UX and Phase 3 closure review
+
+### Added
+
+- Protected TR/AR/EN identity-administration navigation, bounded user list/detail, lifecycle, identity, assignment/scope/period, explicit-deny, doctor-eligibility, effective-access, administrative-session, forced-reauthentication, and self-service-session experiences with Arabic RTL and accessible confirmation/focus states.
+- A runtime-validating API client with safe error classification, fresh CSRF for unsafe requests, optimistic-concurrency recovery, last-`SUPER_ADMIN` protection, and a same-origin step-up handoff that never persists or replays mutation payloads.
+- Phase 3C2 component/contract/localization/accessibility/security tests and the ten required Phase 3C2/closure documents.
+
+### Verification and status
+
+- Windows and clean `node:24-bookworm` verification pass on Node 24.18.1 and pnpm 11.18.0 with a frozen 735-package install, all four migrations on PostgreSQL 18.3, 158 unit/HTTP/component tests, 25 integration tests, 19 focused Phase 3C2 tests, 50 built routes, 56.37% statement coverage, both audits, peer checks, `pnpm check`, and Compose validation.
+- A repeat-run session-hash fixture and a probabilistic auth-tag tampering fixture were made deterministic after the gates exposed them. All disposable resources and the temporary public Norton root export were removed.
+- Project status is **PHASE 3 READY FOR OWNER REVIEW — IDENTITY AND AUTHORIZATION IMPLEMENTATION COMPLETE**. No owner or production approval is implied.
+
+### Scope
+
+- No dependency, migration, canonical RBAC mutation, production Conditional Access, break-glass behavior, production secret, real identity, patient data, or survey/QR/response/case/report/notification feature was added.
+
+## 2026-08-03 - Phase 3C1 identity administration backend
+
+### Added
+
+- Backend-authorized, privacy-minimized administration APIs for user and external-identity lifecycle, effective-dated assignments/scopes/periods, explicit denies, independent doctor eligibility, canonical read-only catalogs, effective access, sessions, and forced reauthentication.
+- Serializable transactions with bounded conflict retry, optimistic versions, authorization freshness, immediate session invalidation, transactional last-`SUPER_ADMIN` protection, audit/outbox evidence, keyset indexes, and an additive reviewed migration.
+- Unit, HTTP, RBAC/security, and PostgreSQL tests plus the eight required Phase 3C1 administration/review documents.
+
+### Verification and status
+
+- Windows and artifact-free Node v24.18.1 Linux gates pass with pnpm 11.18.0, a frozen 735-package install, secure temporary public-root trust, 139 unit/HTTP tests, 25 PostgreSQL integration tests, focused 13 service/HTTP and 8 administration-persistence tests, all four migrations on PostgreSQL 18.3, production build, both dependency audits, peer checks, combined `pnpm check`, and Compose validation.
+- Project status is **PHASE 3 IN PROGRESS — IDENTITY ADMINISTRATION BACKEND COMPLETE**. Phase 3 remains incomplete and this is not production deployment approval.
+
+### Scope
+
+- Final Admin UX, mutable canonical role-permission administration, production Conditional Access, break-glass authentication, and survey/QR/response/case/report/notification functionality remain unimplemented. No dependency, production secret, real identity, or patient data was added.
+
+## 2026-08-03 - Phase 3B2 step-up and session freshness
+
+### Added
+
+- Server-started, allowlisted, session/user/identity-bound Entra step-up transactions with PKCE S256, strict provider evidence, account-switch rejection, time-bounded `STEP_UP_VERIFIED`, token/CSRF rotation, fixed absolute expiry, and safe downgrade.
+- Authorization/security-stamp freshness, forced reauthentication, ownership-safe self-service session controls, audit/outbox evidence, additive migration, synthetic tests, and TR/AR/EN staff security states.
+
+### Verification and status
+
+- Windows and clean Linux quality/build/dependency gates pass. The clean Linux run used Node v24.18.1, pnpm 11.18.0, secure temporary public-root trust without a TLS bypass, a frozen 735-package install, clean Prisma generation, 126 unit/HTTP/OIDC/web tests, 17 PostgreSQL integration tests, focused security tests, all three migrations on PostgreSQL 18.3, both audits, peer checks, the combined check, Compose validation, and a 34-page localized production build.
+- Phase 3B2 is accepted for its approved step-up/session-freshness scope and project status is **PHASE 3 IN PROGRESS — STEP-UP AND SESSION FRESHNESS COMPLETE**. This is not Phase 3 completion or production deployment approval. All disposable verification resources were cleaned, and the verification changed no repository file.
+
+### Scope
+
+- Production Conditional Access/MFA and session-duration governance, final cookie-domain configuration, approved break-glass policy, Admin user/role UI, full interactive session-management UX, mutable role-permission administration, and survey/QR/response/case/report/notification domains remain deferred or unimplemented.
+
+## 2026-08-02 - Phase 3B1 staff authentication and session core
+
+### Added
+
+- Typed single-tenant Microsoft Entra OIDC configuration, PKCE S256 authorization transactions, strict callback/JWKS validation, and immutable-key JIT provisioning without grants.
+- Opaque hashed server-side sessions with rotation, expiry, revocation, disabled-user/inactive-link enforcement, synchronizer CSRF, safe authentication APIs, and TR/AR/EN staff UX.
+- Additive authentication migration, transactional audit/outbox evidence, synthetic OIDC fixtures, unit/integration/HTTP/security coverage, and governed Phase 3B1 documentation.
+
+### Changed
+
+- Set project status to **PHASE 3 IN PROGRESS — STAFF AUTHENTICATION AND SESSION CORE COMPLETE** only after the complete Windows, PostgreSQL, audit, build, and artifact-free Linux gate passed.
+
+### Scope
+
+- Complete step-up, real Entra/Conditional Access values, Admin user management, and survey, QR, response, case, report, notification, connector, patient-data, and production-resource functionality remain unimplemented. No commit, push, pull request, merge, branch switch, or main change was performed.
+
+## 2026-08-02 - Phase 3A identity and authorization core
+
+### Added
+
+- Additive Prisma identity/authorization/audit schema and reviewed migration.
+- Canonical five-role, 32-permission, 52-mapping idempotent seed without users.
+- Central default-deny authorization engine, scope/doctor/strength policies, NestJS guard/decorators, and authorization-administration service.
+- Transactional append-only audit/outbox persistence and deterministic unit, RBAC, security, and isolated PostgreSQL integration tests.
+- Phase 3A model, engine, seed, migration, test-matrix, and review documentation in `docs/phase-3/`.
+
+### Changed
+
+- Set project status to **PHASE 3 IN PROGRESS — AUTHORIZATION CORE COMPLETE** after the Phase 3A acceptance gate.
+- Extended non-deploying CI with isolated PostgreSQL migration, repeat seed, and integration tests.
+
+### Scope
+
+- Entra integration and production sessions remain unimplemented. No survey, QR, response, case, report, notification, patient-data, production-secret, or cloud-resource feature was added. No commit, push, pull request, merge, or main-branch change was performed by this task.
+
 ## 2026-08-02 - Phase 2 project-owner approval
 
 ### Added

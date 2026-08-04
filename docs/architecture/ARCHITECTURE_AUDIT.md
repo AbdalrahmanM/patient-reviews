@@ -16,6 +16,10 @@
 
 > Phase 2A update (2026-08-02): the repository now implements only the approved pnpm Modular Monolith and toolchain foundation: separate Next.js web, NestJS API, and non-HTTP NestJS Worker compositions; private shared packages; a model-free Prisma/PostgreSQL adapter boundary; local PostgreSQL; strict quality gates; tests; and non-deploying CI. This is implementation evidence for R-001 through R-005 and R-036 plus localization/security foundations; it does not implement or approve any business or production capability, and all production/pilot findings remain open.
 
+> Phase 3A update (2026-08-02): the repository implements the approved identity/authorization core and audit persistence described in `docs/phase-3/`: canonical RBAC, effective typed scopes, explicit deny, independent doctor eligibility, authentication-strength decisions, central NestJS enforcement, and transactional append-only audit/outbox evidence. This closes the implementation portion of the audit's baseline authorization-semantics and audit-integrity findings for Phase 3A only. Entra validation, production sessions/step-up, typed scope foreign keys to future owner tables, Azure operations, retention, and other production findings remain open.
+
+> Phase 3B1 update (2026-08-02): the repository now implements a typed single-tenant Entra OIDC boundary, PKCE S256 and single-use authorization transactions, strict issuer/audience/signature/lifetime/tenant/object/nonce validation, immutable-key JIT without grants, opaque hashed server sessions with rotation/revocation and local/link-state revalidation, synchronizer CSRF, and transactional authentication audit/outbox evidence. This closes the implementation-core portion of the audit's identity/session and CSRF findings only. Real Entra registration, Conditional Access/MFA frequency, full step-up, concurrent-session rules, final production durations/cookies, Azure operations, retention, and independent production review remain open under DEC-017 and the other recorded decisions.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |
@@ -134,6 +138,20 @@ DEC-013 and DEC-022 approve the logical records, contact purpose/evidence, phone
 - `[DECISION REQUIRED: DEC-025]` Abuse-indicator retention and privacy-reviewed CAPTCHA/cookie parameters.
 - `[DECISION REQUIRED: DEC-030]` Report-snapshot/artifact expiry and regeneration.
 - `[DECISION REQUIRED: DEC-031]` Final approved Turkish, Arabic, and English patient-facing notice wording and RTL quality evidence.
+
+## Phase 3B2 implementation checkpoint
+
+The approved Modular Monolith now contains a dedicated API-owned step-up transaction and session-freshness boundary. It preserves frontend/API/database separation, central backend authorization, transactional audit/outbox writes, restrictive persistence, and synthetic-only identity testing. No new runtime, service boundary, external connector, cloud resource, or technology-stack change was introduced.
+
+## Phase 3C1 implementation checkpoint
+
+The Modular Monolith now contains an API-owned identity-administration application boundary and a database-owned transactional persistence boundary. Global permission and scope checks, `STEP_UP_VERIFIED`, CSRF, strict DTO allowlists, explicit deny, independent doctor eligibility, authorization freshness, session invalidation, optimistic concurrency, and the final-`SUPER_ADMIN` invariant remain server-authoritative. Canonical RBAC mappings remain read-only. The additive migration adds only administration versions, constraints, and keyset/access-path indexes. No frontend Admin UX, runtime, service boundary, external connector, cloud resource, dependency, or technology-stack change was introduced.
+
+Production Conditional Access/authentication-context configuration, break-glass, real Entra values, final session policy, and operational revocation procedures remain `[DECISION REQUIRED: DEC-017]` and are not inferred from the implementation.
+
+## Phase 3C2 implementation checkpoint
+
+The shared Next.js staff application now contains a localized, accessible identity-administration presentation boundary over the approved NestJS API. It runtime-validates privacy-minimized contracts, obtains fresh synchronizer CSRF for unsafe requests, never asserts identity/role/strength, never imports database types, never persists tokens or mutation payloads, and never replays a mutation after step-up. Canonical role-permission mappings remain read-only; effective access remains backend-calculated. The Modular Monolith, application boundaries, technology stack, and deployment topology are unchanged.
 
 ## Risks for a solo developer
 

@@ -8,4 +8,434 @@ datasource db {
   provider = "postgresql"
 }
 
-// Phase 2A intentionally contains no business-domain models.
+enum InternalUserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum ExternalIdentityProvider {
+  MICROSOFT_ENTRA
+}
+
+enum ExternalIdentityStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CatalogStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum ScopeType {
+  GLOBAL
+  ORGANIZATION
+  DEPARTMENT
+  UNIT
+  FLOOR
+  LOCATION
+  QR_SOURCE
+  OBJECT
+}
+
+enum EligibilityStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum DataClassification {
+  INTERNAL
+  CONFIDENTIAL
+  RESTRICTED_SENSITIVE
+}
+
+enum AuditActorType {
+  PUBLIC
+  STAFF
+  SYSTEM
+  WORKER
+  INTEGRATION
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+enum AuthenticationStrength {
+  STANDARD
+  MFA
+  STEP_UP_VERIFIED
+}
+
+enum AuditSourceChannel {
+  PATIENT_WEB
+  STAFF_WEB
+  API
+  WORKER
+  INTEGRATION
+}
+
+enum AuditOutboxState {
+  PENDING
+  CLAIMED
+  DELIVERED
+  TERMINAL_FAILURE
+}
+
+enum AuthTransactionStatus {
+  PENDING
+  CONSUMED
+  FAILED
+}
+
+enum StepUpPurpose {
+  PHONE_DECRYPT
+  SECURITY_ADMINISTRATION
+  SESSION_REVOCATION
+  SENSITIVE_EXPORT
+  OTHER_APPROVED_SENSITIVE_ACTION
+}
+
+model InternalUser {
+  id                       String                  @id @default(uuid()) @db.Uuid
+  administrationReference  String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  status                   InternalUserStatus      @default(ACTIVE)
+  createdAt                DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  disabledAt               DateTime?               @map("disabled_at") @db.Timestamptz(6)
+  disabledReasonCode       String?                 @map("disabled_reason_code") @db.VarChar(80)
+  version                  Int                     @default(1)
+  authorizationVersion     Int                     @default(1) @map("authorization_version")
+  securityStamp            Int                     @default(1) @map("security_stamp")
+  sessionsValidAfter       DateTime                @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamptz")) @map("sessions_valid_after") @db.Timestamptz(6)
+  externalIdentities       ExternalIdentity[]
+  authSessions             AuthSession[]
+  stepUpTransactions       StepUpTransaction[]
+  assignments              UserAssignment[]        @relation("AssignmentUser")
+  assignmentsCreated       UserAssignment[]        @relation("AssignmentCreator")
+  assignmentsRevoked       UserAssignment[]        @relation("AssignmentRevoker")
+  permissionGrantsCreated  AssignmentPermission[]  @relation("PermissionGrantCreator")
+  explicitDenies           ExplicitDeny[]          @relation("DeniedUser")
+  explicitDeniesCreated    ExplicitDeny[]          @relation("DenyCreator")
+  explicitDeniesRevoked    ExplicitDeny[]          @relation("DenyRevoker")
+  doctorEligibility        DoctorDataEligibility[] @relation("EligibleUser")
+  doctorEligibilityCreated DoctorDataEligibility[] @relation("EligibilityCreator")
+  doctorEligibilityRevoked DoctorDataEligibility[] @relation("EligibilityRevoker")
+
+  @@index([status])
+  @@index([status, administrationReference])
+  @@map("internal_user")
+}
+
+model ExternalIdentity {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  administrationReference String                   @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String                   @map("internal_user_id") @db.Uuid
+  provider                ExternalIdentityProvider
+  tenantId                String                   @map("tenant_id") @db.Uuid
+  externalSubjectId       String                   @map("external_subject_id") @db.Uuid
+  status                  ExternalIdentityStatus   @default(ACTIVE)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastObservedAt          DateTime?                @map("last_observed_at") @db.Timestamptz(6)
+  deactivatedAt           DateTime?                @map("deactivated_at") @db.Timestamptz(6)
+  version                 Int                      @default(1)
+  internalUser            InternalUser             @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
+  authSessions            AuthSession[]
+  stepUpTransactions      StepUpTransaction[]
+
+  @@unique([provider, tenantId, externalSubjectId])
+  @@index([internalUserId, status])
+  @@index([internalUserId, administrationReference])
+  @@map("external_identity")
+}
+
+model Role {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(80)
+  name            String           @db.VarChar(120)
+  status          CatalogStatus    @default(ACTIVE)
+  isSystem        Boolean          @default(true) @map("is_system")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rolePermissions RolePermission[]
+  assignments     UserAssignment[]
+
+  @@index([status])
+  @@map("role")
+}
+
+model Permission {
+  id               String                 @id @default(uuid()) @db.Uuid
+  code             String                 @unique @db.VarChar(100)
+  description      String                 @db.VarChar(240)
+  dataClass        DataClassification     @map("data_class")
+  status           CatalogStatus          @default(ACTIVE)
+  isSystem         Boolean                @default(true) @map("is_system")
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rolePermissions  RolePermission[]
+  assignmentGrants AssignmentPermission[]
+  explicitDenies   ExplicitDeny[]
+
+  @@index([status])
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  grantedAt    DateTime   @default(now()) @map("granted_at") @db.Timestamptz(6)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permission")
+}
+
+model UserAssignment {
+  id                      String                 @id @default(uuid()) @db.Uuid
+  administrationReference String                 @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String                 @map("internal_user_id") @db.Uuid
+  roleId                  String                 @map("role_id") @db.Uuid
+  status                  AssignmentStatus       @default(ACTIVE)
+  effectiveFrom           DateTime               @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?              @map("expires_at") @db.Timestamptz(6)
+  revokedAt               DateTime?              @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?                @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?                @map("revocation_reason_code") @db.VarChar(80)
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById             String                 @map("created_by_id") @db.Uuid
+  version                 Int                    @default(1)
+  internalUser            InternalUser           @relation("AssignmentUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  role                    Role                   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser           @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser?          @relation("AssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  scopes                  AssignmentScope[]
+  permissionGrants        AssignmentPermission[]
+
+  @@index([internalUserId, status, effectiveFrom, expiresAt])
+  @@index([internalUserId, administrationReference])
+  @@index([roleId, status])
+  @@map("user_assignment")
+}
+
+model AssignmentScope {
+  id               String         @id @default(uuid()) @db.Uuid
+  assignmentId     String         @map("assignment_id") @db.Uuid
+  scopeType        ScopeType      @map("scope_type")
+  scopeReferenceId String?        @map("scope_reference_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  assignment       UserAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, scopeType, scopeReferenceId])
+  @@index([scopeType, scopeReferenceId, assignmentId])
+  @@map("assignment_scope")
+}
+
+model AssignmentPermission {
+  id           String         @id @default(uuid()) @db.Uuid
+  assignmentId String         @map("assignment_id") @db.Uuid
+  permissionId String         @map("permission_id") @db.Uuid
+  reasonCode   String         @map("reason_code") @db.VarChar(80)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById  String         @map("created_by_id") @db.Uuid
+  assignment   UserAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  permission   Permission     @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  createdBy    InternalUser   @relation("PermissionGrantCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, permissionId])
+  @@index([permissionId, assignmentId])
+  @@map("assignment_permission")
+}
+
+model ExplicitDeny {
+  id                      String        @id @default(uuid()) @db.Uuid
+  administrationReference String        @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String        @map("internal_user_id") @db.Uuid
+  permissionId            String        @map("permission_id") @db.Uuid
+  scopeType               ScopeType     @map("scope_type")
+  scopeReferenceId        String?       @map("scope_reference_id") @db.Uuid
+  effectiveFrom           DateTime      @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?     @map("expires_at") @db.Timestamptz(6)
+  reasonCode              String        @map("reason_code") @db.VarChar(80)
+  createdById             String        @map("created_by_id") @db.Uuid
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt               DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?       @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?       @map("revocation_reason_code") @db.VarChar(80)
+  version                 Int           @default(1)
+  internalUser            InternalUser  @relation("DeniedUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  permission              Permission    @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser  @relation("DenyCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser? @relation("DenyRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([internalUserId, permissionId, effectiveFrom, expiresAt, revokedAt])
+  @@index([scopeType, scopeReferenceId])
+  @@index([internalUserId, administrationReference])
+  @@map("explicit_deny")
+}
+
+model DoctorDataEligibility {
+  id                      String            @id @default(uuid()) @db.Uuid
+  administrationReference String            @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  internalUserId          String            @map("internal_user_id") @db.Uuid
+  status                  EligibilityStatus @default(ACTIVE)
+  effectiveFrom           DateTime          @map("effective_from") @db.Timestamptz(6)
+  expiresAt               DateTime?         @map("expires_at") @db.Timestamptz(6)
+  reasonCode              String            @map("reason_code") @db.VarChar(80)
+  createdById             String            @map("created_by_id") @db.Uuid
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt               DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedById             String?           @map("revoked_by_id") @db.Uuid
+  revocationReasonCode    String?           @map("revocation_reason_code") @db.VarChar(80)
+  version                 Int               @default(1)
+  internalUser            InternalUser      @relation("EligibleUser", fields: [internalUserId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser      @relation("EligibilityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy               InternalUser?     @relation("EligibilityRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([internalUserId, status, effectiveFrom, expiresAt])
+  @@index([internalUserId, administrationReference])
+  @@map("doctor_data_eligibility")
+}
+
+model AuditEvent {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  schemaVersion          Int                     @map("schema_version")
+  occurredAtUtc          DateTime                @map("occurred_at_utc") @db.Timestamptz(6)
+  actorType              AuditActorType          @map("actor_type")
+  actorId                String?                 @map("actor_id") @db.Uuid
+  action                 String                  @db.VarChar(120)
+  targetType             String                  @map("target_type") @db.VarChar(80)
+  targetId               String?                 @map("target_id") @db.Uuid
+  scopeType              ScopeType?              @map("scope_type")
+  scopeId                String?                 @map("scope_id") @db.Uuid
+  outcome                AuditOutcome
+  reasonCode             String?                 @map("reason_code") @db.VarChar(80)
+  correlationId          String                  @map("correlation_id") @db.VarChar(128)
+  requestId              String                  @map("request_id") @db.VarChar(128)
+  authenticationStrength AuthenticationStrength? @map("authentication_strength")
+  sourceChannel          AuditSourceChannel      @map("source_channel")
+  safeMetadata           Json                    @default("{}") @map("safe_metadata")
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  outbox                 AuditOutboxEvent?
+
+  @@index([actorId, action, occurredAtUtc])
+  @@index([targetType, targetId, occurredAtUtc])
+  @@index([correlationId])
+  @@map("audit_event")
+}
+
+model AuditOutboxEvent {
+  id                  String           @id @default(uuid()) @db.Uuid
+  auditEventId        String           @unique @map("audit_event_id") @db.Uuid
+  destinationContract String           @map("destination_contract") @db.VarChar(100)
+  state               AuditOutboxState @default(PENDING)
+  availableAt         DateTime         @map("available_at") @db.Timestamptz(6)
+  claimedAt           DateTime?        @map("claimed_at") @db.Timestamptz(6)
+  terminalAt          DateTime?        @map("terminal_at") @db.Timestamptz(6)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  auditEvent          AuditEvent       @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([state, availableAt])
+  @@map("audit_outbox_event")
+}
+
+model AuthTransaction {
+  id                       String                @id @default(uuid()) @db.Uuid
+  stateHash                String                @unique @map("state_hash") @db.Char(64)
+  nonceHash                String                @map("nonce_hash") @db.Char(64)
+  pkceVerifierCiphertext   String                @map("pkce_verifier_ciphertext") @db.VarChar(2048)
+  pkceVerifierIv           String                @map("pkce_verifier_iv") @db.VarChar(64)
+  pkceVerifierAuthTag      String                @map("pkce_verifier_auth_tag") @db.VarChar(64)
+  returnPath               String                @map("return_path") @db.VarChar(512)
+  locale                   String                @db.VarChar(2)
+  status                   AuthTransactionStatus @default(PENDING)
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt                DateTime              @map("expires_at") @db.Timestamptz(6)
+  consumedAt               DateTime?             @map("consumed_at") @db.Timestamptz(6)
+  failedAt                 DateTime?             @map("failed_at") @db.Timestamptz(6)
+  failureReasonCode        String?               @map("failure_reason_code") @db.VarChar(80)
+  correlationId            String                @map("correlation_id") @db.VarChar(128)
+  requestId                String                @map("request_id") @db.VarChar(128)
+
+  @@index([status, expiresAt])
+  @@map("auth_transaction")
+}
+
+model AuthSession {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  internalUserId           String                 @map("internal_user_id") @db.Uuid
+  externalIdentityId       String                 @map("external_identity_id") @db.Uuid
+  tokenHash                String                 @unique @map("token_hash") @db.Char(64)
+  csrfTokenHash            String                 @map("csrf_token_hash") @db.Char(64)
+  authenticationStrength   AuthenticationStrength @default(STANDARD) @map("authentication_strength")
+  baselineAuthenticationStrength AuthenticationStrength @default(STANDARD) @map("baseline_authentication_strength")
+  stepUpVerifiedAt         DateTime?               @map("step_up_verified_at") @db.Timestamptz(6)
+  stepUpExpiresAt          DateTime?               @map("step_up_expires_at") @db.Timestamptz(6)
+  stepUpPurpose            StepUpPurpose?          @map("step_up_purpose")
+  sessionReference         String                  @unique @map("session_reference") @db.Uuid
+  securityStampAtIssue     Int                     @map("security_stamp_at_issue")
+  authorizationVersionAtIssue Int                  @map("authorization_version_at_issue")
+  locale                   String                 @db.VarChar(2)
+  createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt               DateTime               @map("last_seen_at") @db.Timestamptz(6)
+  idleExpiresAt            DateTime               @map("idle_expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt        DateTime               @map("absolute_expires_at") @db.Timestamptz(6)
+  rotatedAt                DateTime               @map("rotated_at") @db.Timestamptz(6)
+  revokedAt                DateTime?              @map("revoked_at") @db.Timestamptz(6)
+  revocationReasonCode     String?                @map("revocation_reason_code") @db.VarChar(80)
+  createdRequestId         String                 @map("created_request_id") @db.VarChar(128)
+  createdCorrelationId     String                 @map("created_correlation_id") @db.VarChar(128)
+  version                  Int                    @default(1)
+  internalUser             InternalUser           @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
+  externalIdentity         ExternalIdentity       @relation(fields: [externalIdentityId], references: [id], onDelete: Restrict)
+  stepUpTransactions       StepUpTransaction[]
+
+  @@index([internalUserId, revokedAt, idleExpiresAt, absoluteExpiresAt])
+  @@index([externalIdentityId])
+  @@index([revokedAt, absoluteExpiresAt])
+  @@index([internalUserId, securityStampAtIssue, authorizationVersionAtIssue])
+  @@index([stepUpExpiresAt])
+  @@map("auth_session")
+}
+
+model StepUpTransaction {
+  id                     String                @id @default(uuid()) @db.Uuid
+  stateHash              String                @unique @map("state_hash") @db.Char(64)
+  nonceHash              String                @map("nonce_hash") @db.Char(64)
+  pkceVerifierCiphertext String                @map("pkce_verifier_ciphertext") @db.VarChar(2048)
+  pkceVerifierIv         String                @map("pkce_verifier_iv") @db.VarChar(64)
+  pkceVerifierAuthTag    String                @map("pkce_verifier_auth_tag") @db.VarChar(64)
+  sessionId              String                @map("session_id") @db.Uuid
+  internalUserId         String                @map("internal_user_id") @db.Uuid
+  externalIdentityId     String                @map("external_identity_id") @db.Uuid
+  purpose                StepUpPurpose
+  requiredStrength       AuthenticationStrength @default(STEP_UP_VERIFIED) @map("required_strength")
+  returnPath             String                @map("return_path") @db.VarChar(512)
+  locale                 String                @db.VarChar(2)
+  status                 AuthTransactionStatus @default(PENDING)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt              DateTime              @map("expires_at") @db.Timestamptz(6)
+  consumedAt             DateTime?             @map("consumed_at") @db.Timestamptz(6)
+  failedAt               DateTime?             @map("failed_at") @db.Timestamptz(6)
+  failureReasonCode      String?               @map("failure_reason_code") @db.VarChar(80)
+  correlationId          String                @map("correlation_id") @db.VarChar(128)
+  requestId              String                @map("request_id") @db.VarChar(128)
+  session                AuthSession           @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  internalUser           InternalUser          @relation(fields: [internalUserId], references: [id], onDelete: Restrict)
+  externalIdentity       ExternalIdentity      @relation(fields: [externalIdentityId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([sessionId, status])
+  @@map("step_up_transaction")
+}

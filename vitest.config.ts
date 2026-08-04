@@ -37,6 +37,7 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
     },
     environment: 'node',
+    exclude: ['**/*.integration.test.{ts,tsx}', '**/node_modules/**'],
     include: ['apps/**/*.test.{ts,tsx}', 'packages/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
   },

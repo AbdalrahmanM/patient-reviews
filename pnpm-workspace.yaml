@@ -10,6 +10,10 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
+catalog:
+  '@azure/msal-node': 5.4.3
+  jose: 6.2.6
+
 catalogMode: strict
 
 overrides:

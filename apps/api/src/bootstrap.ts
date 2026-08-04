@@ -12,11 +12,15 @@ export const configureApiApplication = (
   environment: ApiEnvironment,
 ): void => {
   application.setGlobalPrefix('api/v1');
+  if (environment.AUTH_TRUST_PROXY) {
+    application.set('trust proxy', 1);
+  }
   application.enableShutdownHooks();
   application.use(helmet());
   application.enableCors({
     credentials: true,
-    methods: ['GET', 'HEAD', 'OPTIONS'],
+    allowedHeaders: ['content-type', 'x-correlation-id', 'x-csrf-token', 'x-request-id'],
+    methods: ['GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST'],
     origin: environment.API_CORS_ORIGINS,
   });
   application.use(
