@@ -3,10 +3,10 @@
 ## Current state
 
 - Project: Medar Patient Experience Platform
-- Date: August 3, 2026
-- Current phase: Phase 3 - Identity and Authorization
-- Phase status: **PHASE 3 READY FOR OWNER REVIEW — IDENTITY AND AUTHORIZATION IMPLEMENTATION COMPLETE**
-- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 implementation and closure review complete; separate project-owner and production approvals remain pending
+- Date: August 4, 2026
+- Current phase: Phase 4 - Survey Domain
+- Phase status: **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**
+- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 are project-owner approved; Survey Domain implementation is the next governed workstream; production approval remains pending
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -44,7 +44,9 @@ Phase 3C1 implements the backend identity-administration boundary: privacy-minim
 
 Phase 3C2 implements the protected TR/AR/EN administration shell, bounded user list/detail, lifecycle and external-identity controls, assignment/scope/period/deny/eligibility administration, read-only catalog, backend-calculated effective access, administrative and self-service sessions, forced reauthentication, step-up review-and-retry, concurrency and last-admin recovery, and accessible Arabic RTL behavior. Clean Node 24 Linux verification passes with 158 unit/HTTP/component tests, 25 PostgreSQL integration tests, 19 focused Phase 3C2 tests, a 50-route build, both audits, peer checks, and the combined quality gate.
 
-Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules also remain deferred. Phase 3 is ready for separate owner review; this status is not owner approval or production approval.
+Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules remain unimplemented at the Phase 3 approval checkpoint.
+
+The project owner explicitly approved the verified Phase 3A through Phase 3C2 implementation on 2026-08-04 at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`. The approval is recorded in `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`. It authorizes entry into the separately governed Survey Domain implementation workstream; it is not production approval and does not close any deferred production or pilot decision.
 
 ## Open production and pilot gates
 

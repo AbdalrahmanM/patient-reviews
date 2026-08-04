@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 3 implementation is complete and ready for separate project-owner review. Phase 3A implements authorization, Phase 3B1 Entra OIDC/server sessions, Phase 3B2 step-up/session freshness, Phase 3C1 the administration backend, and Phase 3C2 the accessible multilingual administration UX. This is not owner approval, production Entra/Conditional Access approval, break-glass approval, or deployment readiness.
+Phase 3A through Phase 3C2 were explicitly approved by the project owner on 2026-08-04 at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`. Phase 3A implements authorization, Phase 3B1 Entra OIDC/server sessions, Phase 3B2 step-up/session freshness, Phase 3C1 the administration backend, and Phase 3C2 the accessible multilingual administration UX. The approved status is **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**. This is not production Entra/Conditional Access approval, break-glass approval, or deployment readiness.
 
 ## Implemented scope
 
@@ -68,3 +68,4 @@ No survey, QR, response, case, report, notification, patient-data, production cl
 - [Phase 3 security closure review](PHASE_3_SECURITY_CLOSURE_REVIEW.md)
 - [Phase 3C2 review report](PHASE_3C2_REVIEW_REPORT.md)
 - [Phase 3 final review](PHASE_3_FINAL_REVIEW.md)
+- [Phase 3 project-owner approval](PHASE_3_OWNER_APPROVAL.md)

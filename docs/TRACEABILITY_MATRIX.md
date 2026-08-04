@@ -173,3 +173,16 @@ At the Phase 3B1 checkpoint, the synthetic-tested implementation core was not pr
 | Additive reviewed persistence | `20260803120000_phase_3b2_step_up_session_freshness`, `MIGRATION_3B2_REVIEW.md` |
 
 This implementation does not close DEC-017, configure production Conditional Access, or implement break-glass/Admin UX/unrelated business functionality.
+
+## Phase 3 approval evidence
+
+| Concern | Evidence |
+| --- | --- |
+| Phase 3A authorization core | Central policy/guard, persistence, canonical seed, migration, unit and PostgreSQL tests |
+| Phase 3B1 Entra/JIT/session core | Authentication module, strict synthetic OIDC tests, session repository, migration and HTTP/PostgreSQL tests |
+| Phase 3B2 step-up and freshness | Bound step-up transactions, session rotation/downgrade, freshness/revocation controls and tests |
+| Phase 3C1 administration backend | Authorized administration API, concurrency, last-`SUPER_ADMIN`, audit/outbox and PostgreSQL tests |
+| Phase 3C2 administration UX | Protected TR/AR/EN and RTL administration routes, safe client contracts, component/accessibility/security tests |
+| Final review and approval | `docs/phase-3/PHASE_3_FINAL_REVIEW.md`, `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`; approved implementation commit `76a9adeca081b3a7fa77199a5b67f259b4943a33` |
+
+Phase 3 is project-owner approved for its verified Identity and Authorization implementation scope. Production Entra, Conditional Access/MFA, session/cookie, break-glass, mutable canonical RBAC, deployment, and all Survey Domain or later business functionality remain outside this approval. The next governed workstream is Survey Domain implementation.

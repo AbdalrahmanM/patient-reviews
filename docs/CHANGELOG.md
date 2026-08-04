@@ -2,6 +2,19 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-04 - Phase 3 project-owner approval
+
+### Approved
+
+- The project owner explicitly approved the verified Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 Identity and Authorization implementation at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`.
+- Fresh isolated PostgreSQL 18.3 revalidation applied all four migrations, confirmed the canonical seed idempotent at 5 roles, 32 permissions, and 52 mappings with no identity records, passed 25 PostgreSQL integration tests, and passed the complete combined quality gate.
+- Project status is **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**.
+
+### Boundaries
+
+- Production Entra configuration/secrets, Conditional Access and final MFA governance, session/cookie governance, break-glass, mutable canonical role-permission administration, and production deployment remain deferred.
+- Survey, QR, response, case, reporting, notification, organization, and department functionality are not included in the Phase 3 approval and remain unimplemented at this checkpoint.
+
 ## 2026-08-03 - Phase 3C2 administration UX and Phase 3 closure review
 
 ### Added
