@@ -27,6 +27,8 @@ export interface ApiError {
   };
 }
 
+export * from './survey';
+
 export const authenticationStrengths = ['STANDARD', 'MFA', 'STEP_UP_VERIFIED'] as const;
 export type AuthenticationStrength = (typeof authenticationStrengths)[number];
 

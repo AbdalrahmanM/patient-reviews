@@ -4,6 +4,7 @@ import type {
   AuthenticationRepository,
   AuthorizationRepository,
   AuthorizationSnapshot,
+  SurveyRepository,
   VerifiedRequestPrincipal,
 } from '@medar/types';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -22,6 +23,7 @@ import {
   AUTHENTICATION_REPOSITORY,
   AUTHORIZATION_REPOSITORY,
   DATABASE_PORT,
+  SURVEY_REPOSITORY,
 } from '../src/database/database.constants';
 
 import { apiTestEnvironment as environment } from './api-test-environment';
@@ -201,6 +203,18 @@ const createApplication = async (input?: {
       Promise.resolve(0),
     ),
   } as unknown as AuthenticationRepository;
+  const surveyRepository = {
+    appendSurveyAudit: vi.fn<SurveyRepository['appendSurveyAudit']>(() => Promise.resolve()),
+    createDraftFromPublished: vi.fn<SurveyRepository['createDraftFromPublished']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    createSurvey: vi.fn<SurveyRepository['createSurvey']>(() => Promise.resolve('APPLIED')),
+    findSurvey: vi.fn<SurveyRepository['findSurvey']>(() => Promise.resolve(undefined)),
+    findVersion: vi.fn<SurveyRepository['findVersion']>(() => Promise.resolve(undefined)),
+    listSurveys: vi.fn<SurveyRepository['listSurveys']>(() => Promise.resolve({ items: [] })),
+    publishDraft: vi.fn<SurveyRepository['publishDraft']>(() => Promise.resolve('APPLIED')),
+    saveDraft: vi.fn<SurveyRepository['saveDraft']>(() => Promise.resolve('APPLIED')),
+  } satisfies SurveyRepository;
   const moduleReference = await Test.createTestingModule({
     imports: [AppModule.register(environment)],
   })
@@ -214,6 +228,8 @@ const createApplication = async (input?: {
     .useValue(administrationRepository)
     .overrideProvider(AUTHENTICATION_REPOSITORY)
     .useValue(authenticationRepository)
+    .overrideProvider(SURVEY_REPOSITORY)
+    .useValue(surveyRepository)
     .compile();
   const application = moduleReference.createNestApplication<NestExpressApplication>();
   configureApiApplication(application, environment);
@@ -421,5 +437,48 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ reasonCode: 'SECURITY_RESPONSE' })
       .expect(201, { data: { revoked: 0 } });
+  });
+
+  it('enforces survey permissions, strict DTO validation, and opaque references', async () => {
+    const permitted = await createApplication({
+      permissions: ['survey.create', 'survey.edit_draft', 'survey.publish', 'survey.read'],
+    });
+    await request(permitted.getHttpServer())
+      .get('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200, { data: { items: [] } });
+    await request(permitted.getHttpServer())
+      .post('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ category: 'DOCTORS', machineCode: 'patient_experience', unsafe: true })
+      .expect(400);
+    await request(permitted.getHttpServer())
+      .get('/api/v1/admin/surveys/not-a-reference')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(400);
+
+    const denied = await createApplication({ permissions: [] });
+    await request(denied.getHttpServer())
+      .get('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(403);
+  });
+
+  it('requires CSRF for survey writes and step-up for publication', async () => {
+    const application = await createApplication({
+      permissions: ['survey.create', 'survey.publish'],
+    });
+    await request(application.getHttpServer())
+      .post('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .send({ category: 'DOCTORS', machineCode: 'patient_experience' })
+      .expect(403);
+    await request(application.getHttpServer())
+      .post(`/api/v1/admin/survey-versions/${targetUserId}/publish`)
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1 })
+      .expect(403);
   });
 });

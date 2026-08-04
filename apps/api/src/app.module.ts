@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthenticationModule } from './authentication/authentication.module';
 import { AuthorizationModule } from './authorization/authorization.module';
 import { HealthModule } from './health/health.module';
+import { SurveyModule } from './surveys/survey.module';
 import { UsersModule } from './users/users.module';
 
 @Module({})
@@ -21,6 +22,7 @@ export class AppModule {
         HealthModule,
         AuthenticationModule,
         AuthorizationModule,
+        SurveyModule,
         UsersModule,
       ],
       module: AppModule,

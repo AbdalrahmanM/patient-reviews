@@ -47,12 +47,24 @@ import type {
   SetIdentityStatusInput,
   SetUserStatusInput,
   UpdateAdminAssignmentPeriodInput,
+  SurveyRepository,
+  SurveyAuditInput,
+  SurveyPageQuery,
+  SurveyPageContract,
+  SurveyDetailContract,
+  SurveyVersionContract,
+  SurveyMutationResult,
+  CreateSurveyPersistenceInput,
+  CreateSurveyDraftPersistenceInput,
+  SaveSurveyDraftPersistenceInput,
+  PublishSurveyDraftPersistenceInput,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
 import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
 import { createPrismaClient } from './prisma-client';
+import { PrismaSurveyRepository } from './survey.repository';
 
 export interface DatabasePort {
   connect(): Promise<void>;
@@ -76,18 +88,21 @@ export class DatabaseClient
     AdministrationRepository,
     AuthenticationRepository,
     AuthorizationAdministrationRepository,
+    SurveyRepository,
     DatabasePort
 {
   readonly #client;
   readonly #authorizationRepository;
   readonly #authenticationRepository;
   readonly #administrationRepository;
+  readonly #surveyRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
     this.#authorizationRepository = new PrismaAuthorizationRepository(this.#client);
     this.#authenticationRepository = new PrismaAuthenticationRepository(this.#client);
     this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
+    this.#surveyRepository = new PrismaSurveyRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -100,6 +115,42 @@ export class DatabaseClient
 
   public async isReady(): Promise<boolean> {
     return evaluateDatabaseReadiness(async () => this.#client.$queryRaw`SELECT 1`);
+  }
+
+  public async appendSurveyAudit(input: SurveyAuditInput): Promise<void> {
+    await this.#surveyRepository.appendSurveyAudit(input);
+  }
+
+  public async listSurveys(query: SurveyPageQuery): Promise<SurveyPageContract> {
+    return this.#surveyRepository.listSurveys(query);
+  }
+
+  public async findSurvey(reference: string): Promise<SurveyDetailContract | undefined> {
+    return this.#surveyRepository.findSurvey(reference);
+  }
+
+  public async findVersion(reference: string): Promise<SurveyVersionContract | undefined> {
+    return this.#surveyRepository.findVersion(reference);
+  }
+
+  public async createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.createSurvey(input);
+  }
+
+  public async createDraftFromPublished(
+    input: CreateSurveyDraftPersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.createDraftFromPublished(input);
+  }
+
+  public async saveDraft(input: SaveSurveyDraftPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.saveDraft(input);
+  }
+
+  public async publishDraft(
+    input: PublishSurveyDraftPersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.publishDraft(input);
   }
 
   public async findAuthorizationSnapshot(

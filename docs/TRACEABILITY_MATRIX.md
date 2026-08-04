@@ -30,9 +30,9 @@ Status values:
 | R-014 | Unauthorized access attempts are rejected and logged | §4, §14 | API authorization/audit | Integration, security | 3, 10 | Phase 3A denial decisions plus Phase 3C1 conflict/last-admin/administration audit-outbox evidence implemented |
 | R-015 | Opaque QR code resolves template and location | §5 | QR sources/public survey | Unit, integration, E2E, security | 4–5 | Baseline documented |
 | R-016 | Reusable template with multiple location QR sources | §5 | QR sources/surveys | Integration, E2E | 4–5 | Baseline documented |
-| R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Baseline documented; production content gate DEC-031 |
-| R-018 | Rating and free-text initial question types | §6 | Surveys/responses | Unit, E2E | 4–6 | Baseline documented |
-| R-019 | Immutable published versions and exact response linkage | §6 | Surveys/responses | Unit, database integration, E2E | 4–6 | Baseline documented |
+| R-017 | Survey definition, translations, ordering, thresholds, message | §6 | Surveys/content | Unit, integration, E2E | 4–5 | Phase 4A definition/readiness/publication implemented; production content gate DEC-031 remains open |
+| R-018 | Rating and free-text initial question types | §6 | Surveys/responses | Unit, E2E | 4–6 | Phase 4A rating/free-text plus approved versioned single-choice definition implemented; response handling pending |
+| R-019 | Immutable published versions and exact response linkage | §6 | Surveys/responses | Unit, database integration, E2E | 4–6 | Phase 4A version lifecycle and database immutability implemented; exact response linkage awaits response domain |
 | R-020 | Any rating <=3 makes a reason mandatory with client/backend validation | §7; owner items 5-6 | Survey validation | Unit, API integration, E2E | 5 | Baseline documented: DEC-008 |
 | R-021 | Any rating <=3 creates one case and maps lowest 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Baseline documented: DEC-007 |
 | R-022 | Case fields, approved state machine, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Baseline documented: DEC-011 |
@@ -60,7 +60,7 @@ Status values:
 | R-044 | Turkish, Arabic, and English from launch; Arabic RTL; browser detection deferred | Owner items 3-4; §§2.1, 6-7 | `packages/localization`, `apps/web` | Unit, build, accessibility foundation | 4-5 | Phase 3C2 administration strings/routes and Arabic RTL implemented and built; final native content/accessibility approval remains DEC-031 |
 | R-045 | Normal patient survey completes in approximately one minute | Owner item 1 | Public survey | Performance/usability/pilot | 5, 12 | Baseline documented |
 | R-046 | Daily/monthly reports plus printing, Excel, and PDF export | Owner item 24; §§10, 17 | Reporting/exports | Unit, integration, E2E | 7-9 | Metrics approved DEC-014; production export/artifact gates DEC-020/030 |
-| R-047 | Patient-facing versioned structured dissatisfaction reason plus mandatory free text; no AI | DEC-015 | Surveys/responses/reporting | Unit, integration, E2E | 4-9 | Baseline documented |
+| R-047 | Patient-facing versioned structured dissatisfaction reason plus mandatory free text; no AI | DEC-015 | Surveys/responses/reporting | Unit, integration, E2E | 4-9 | Phase 4A structured reason, `Other`, free-text target and readiness implemented; patient submission enforcement pending |
 | R-048 | Explicit versioned contact consent, E.164 encrypted phone, withdrawal workflow | DEC-013/022 | Responses/cases/privacy | Unit, integration, security, E2E | 5-10 | Logical baseline; production retention/legal validation open |
 | R-049 | Transactional append/outbox audit envelope and prohibited payloads | DEC-024 | Audit/outbox | Transaction integration, security | 3-10 | Logical baseline; production audit operations open |
 | R-050 | Effective-dated QR history and immutable submission context; entropy under DEC-025 | DEC-004/010/025 | QR/organization/responses | Unit, integration, E2E, security | 4-5 | Logical baseline; production entropy open |

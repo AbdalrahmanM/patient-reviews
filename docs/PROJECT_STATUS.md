@@ -5,8 +5,8 @@
 - Project: Medar Patient Experience Platform
 - Date: August 4, 2026
 - Current phase: Phase 4 - Survey Domain
-- Phase status: **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**
-- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 are project-owner approved; Survey Domain implementation is the next governed workstream; production approval remains pending
+- Phase status: **PHASE 4 IN PROGRESS — SURVEY DEFINITION AND VERSIONING CORE COMPLETE**
+- Current workstream: Phase 4A survey definition/versioning core is implemented and verified for owner review; QR activation, public collection, responses, cases, and production approval remain pending
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -47,6 +47,12 @@ Phase 3C2 implements the protected TR/AR/EN administration shell, bounded user l
 Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules remain unimplemented at the Phase 3 approval checkpoint.
 
 The project owner explicitly approved the verified Phase 3A through Phase 3C2 implementation on 2026-08-04 at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`. The approval is recorded in `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`. It authorizes entry into the separately governed Survey Domain implementation workstream; it is not production approval and does not close any deferred production or pilot decision.
+
+## Phase 4 progress
+
+Phase 4A implements the governed survey-definition aggregate: reusable templates, draft/published/withdrawn versions, immutable published content, TR/AR/EN managed content, ordered rating/free-text/single-choice questions, fixed Version 1 conditional-comment policy, structured readiness, protected administration APIs, publication records, and transactional audit/outbox evidence. The additive migration and domain, HTTP, and PostgreSQL suites are documented in `docs/phase-4/`.
+
+Phase 4A is ready for project-owner review only. QR sources/activation, public survey collection, responses, cases, reporting, notifications, production content approval, and deployment are not included. DEC-031 and all other production/pilot gates remain open.
 
 ## Open production and pilot gates
 

@@ -20,6 +20,8 @@
 
 > Phase 3B1 update (2026-08-02): the repository now implements a typed single-tenant Entra OIDC boundary, PKCE S256 and single-use authorization transactions, strict issuer/audience/signature/lifetime/tenant/object/nonce validation, immutable-key JIT without grants, opaque hashed server sessions with rotation/revocation and local/link-state revalidation, synchronizer CSRF, and transactional authentication audit/outbox evidence. This closes the implementation-core portion of the audit's identity/session and CSRF findings only. Real Entra registration, Conditional Access/MFA frequency, full step-up, concurrent-session rules, final production durations/cookies, Azure operations, retention, and independent production review remain open under DEC-017 and the other recorded decisions.
 
+> Phase 4A update (2026-08-04): the repository implements the survey-definition/versioning aggregate, typed TR/AR/EN content, approved question types and low-rating comment policy, immutable publication lifecycle, readiness validation, protected administration endpoints, and atomic audit/outbox evidence. This supplies implementation evidence for R-017 through R-019 and the definition portion of R-047 only. QR, public responses, cases, retention, production translation approval under DEC-031, Azure operations, and production readiness remain open.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |

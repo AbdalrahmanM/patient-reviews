@@ -2,6 +2,19 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-04 - Phase 4A survey definition and versioning core
+
+### Added
+
+- Survey template/version, localized content, rating/free-text/single-choice question, option, rating-label, conditional-policy, and publication persistence with an additive reviewed migration.
+- Protected administration APIs with strict DTOs, opaque references, optimistic concurrency, readiness validation, publication step-up, and transactional audit/outbox evidence.
+- Domain, HTTP/security, concurrency, immutability, rollback, and PostgreSQL migration coverage plus the Phase 4A governance/review document set.
+
+### Boundaries
+
+- No dependency, seed, QR, public submission, response, case, reporting, notification, Worker job, connector, production resource, real patient data, or production configuration was added.
+- DEC-031 native translation/fallback/RTL approval and every other production or pilot gate remain open. This checkpoint is not owner or production approval.
+
 ## 2026-08-04 - Phase 3 project-owner approval
 
 ### Approved
