@@ -1,0 +1,21 @@
+name: medar-survey-ui-demo
+
+services:
+  postgres:
+    image: postgres:18.3-alpine
+    environment:
+      POSTGRES_DB: medar_survey_ui_demo
+      POSTGRES_PASSWORD: synthetic-demo-only-password
+      POSTGRES_USER: medar_demo
+    ports:
+      - '127.0.0.1:${MEDAR_DEMO_POSTGRES_PORT:-55432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U medar_demo -d medar_survey_ui_demo']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - demo_postgres:/var/lib/postgresql
+
+volumes:
+  demo_postgres:

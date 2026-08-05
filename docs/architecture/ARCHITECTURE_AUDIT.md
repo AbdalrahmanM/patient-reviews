@@ -22,6 +22,8 @@
 
 > Phase 4A update (2026-08-04): the repository implements the survey-definition/versioning aggregate, typed TR/AR/EN content, approved question types and low-rating comment policy, immutable publication lifecycle, readiness validation, protected administration endpoints, and atomic audit/outbox evidence. This supplies implementation evidence for R-017 through R-019 and the definition portion of R-047 only. QR, public responses, cases, retention, production translation approval under DEC-031, Azure operations, and production readiness remain open.
 
+> Phase 4C1 update (2026-08-04): the repository adds Next.js interfaces over the approved Phase 4A/4B contracts and a disposable local demonstration harness. Frontend, API, and persistence boundaries remain explicit; `apps/web` imports no database package, backend authorization remains authoritative, and no response/submission domain or authentication bypass exists. This adds implementation evidence for the interface portions of R-002, R-015 through R-019, R-043, R-044, R-047, and R-050 without closing DEC-031 or any production/pilot finding.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |

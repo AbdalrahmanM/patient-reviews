@@ -2,6 +2,20 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-04 - Phase 4C1 interactive survey and QR UX
+
+### Added
+
+- Protected TR/AR/EN survey list/editor/version and QR list/detail experiences with Arabic RTL, accessible ordering, readiness/publication, lifecycle, rotation, and artifact controls.
+- Privacy-safe `/survey/{publicSourceReference}` read-only rendering with browser-only demonstration inputs and no submission path.
+- A disposable PostgreSQL 18.3 demo/smoke harness using real APIs, synthetic authorization/session data, CSRF, step-up, and cleanup, plus component/API/harness tests and UX documentation.
+- Corrective QR administration UX separates lifecycle from public resolvability, presents safe survey/version/context labels, restricts rebinding choices to authoritative published versions, retains governed context, and loads protected SVG/PNG artifacts through credentialed temporary blob URLs.
+
+### Boundaries
+
+- No dependency, migration, production seed, authentication bypass, patient answer/response/contact, case, report, notification, production content/source, or deployment was added.
+- Phase 4 remains in progress and DEC-031 plus all production/pilot gates remain open.
+
 ## 2026-08-04 - Phase 4B publication and QR distribution core
 
 ### Added

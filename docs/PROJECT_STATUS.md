@@ -5,8 +5,8 @@
 - Project: Medar Patient Experience Platform
 - Date: August 4, 2026
 - Current phase: Phase 4 - Survey Domain
-- Phase status: **PHASE 4 IN PROGRESS — PUBLICATION AND QR DISTRIBUTION CORE COMPLETE**
-- Current workstream: Phase 4A definition/versioning and Phase 4B publication/QR distribution cores are implemented for owner review; patient response capture, final UX, cases, reporting, and production approval remain pending
+- Phase status: **PHASE 4 IN PROGRESS — INTERACTIVE SURVEY AND QR UX AVAILABLE FOR DEMONSTRATION**
+- Current workstream: Phase 4A/4B cores and Phase 4C1 interactive administration/read-only demonstration UX are implemented for review; patient response capture, cases, reporting, and production approval remain pending
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -55,6 +55,8 @@ Phase 4A implements the governed survey-definition aggregate: reusable templates
 Phase 4A is ready for project-owner review only. QR sources/activation, public survey collection, responses, cases, reporting, notifications, production content approval, and deployment are not included. DEC-031 and all other production/pilot gates remain open.
 
 Phase 4B implements QR-source lifecycle and rotation, effective-dated bindings to immutable published versions, constrained source context, withdrawal-driven unavailability, localized read-only public manifests, authenticated QR artifacts, optimistic concurrency, and transactional audit/outbox evidence. No response, answer, patient session/contact, case, report, notification, organization CRUD, staff QR UI, or production content/source is included.
+
+Phase 4C1 implements the protected localized survey and QR administration UX, multilingual read-only public rendering, and an isolated synthetic PostgreSQL 18.3 demonstration harness. The UX uses the real Phase 4A/4B APIs, session/authorization/CSRF/step-up boundaries, and optimistic concurrency. It introduces no response endpoint, response persistence, authentication bypass, production content, or production deployment.
 
 ## Open production and pilot gates
 

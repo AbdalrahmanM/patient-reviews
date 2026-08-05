@@ -15,7 +15,7 @@
     "dev:api": "pnpm build:packages && pnpm --filter @medar/api dev",
     "dev:worker": "pnpm build:packages && pnpm --filter @medar/worker dev",
     "build": "pnpm db:generate && pnpm -r --workspace-concurrency=1 --if-present build",
-    "build:packages": "pnpm db:generate && pnpm --filter \"./packages/*\" --workspace-concurrency=1 --if-present build",
+    "build:packages": "pnpm db:generate && pnpm --filter @medar/types build && pnpm -r --filter \"./packages/*\" --workspace-concurrency=1 --if-present build",
     "lint": "pnpm build:packages && eslint . --max-warnings 0",
     "lint:fix": "pnpm build:packages && eslint . --fix --max-warnings 0",
     "typecheck": "pnpm build:packages && pnpm -r --workspace-concurrency=1 --if-present typecheck",
@@ -32,7 +32,9 @@
     "docker:config": "docker compose --env-file infrastructure/local/.env.example -f infrastructure/local/compose.yml config --quiet",
     "docker:up": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml up -d",
     "docker:down": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml down",
-    "docker:logs": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml logs -f postgres"
+    "docker:logs": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml logs -f postgres",
+    "demo:survey-ui": "tsx scripts/demo-survey-ui.ts",
+    "demo:survey-ui:cleanup": "tsx scripts/demo-survey-ui.ts cleanup"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

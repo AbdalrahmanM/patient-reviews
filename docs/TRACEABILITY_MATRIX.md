@@ -17,6 +17,17 @@ The authoritative SRS inventory is **171 requirements across 23 families**. Both
 | `SEC-DATA-001`, `SEC-DATA-013`-`016` | strict DTO/reference/locale/artifact validation and privacy-safe URLs/responses |
 | `SEC-AUDIT-001`-`006` | transactional QR/publication audit and integration-outbox evidence |
 
+## Phase 4C1 implementation traceability
+
+| Requirement | Phase 4C1 evidence |
+| --- | --- |
+| `R-002`, `R-015`-`R-019` | localized staff routes, editor/version UX, QR administration, public read-only resolver page |
+| `R-032` | real session/CSRF/step-up API client, safe error states, strict parsing, no frontend authorization trust |
+| `R-043` | public no-sign-in read-only demonstration boundary; response submission remains deferred |
+| `R-044` | TR/AR/EN rendering and Arabic RTL component/build coverage; DEC-031 remains open |
+| `R-047`, `R-050` | conditional-comment visualization and effective QR binding/rotation UX; response enforcement remains deferred |
+| `FR-QR-004`-`FR-QR-011`, `R-015` | corrective current-binding availability, safe immutable history labels, published-only version selection, context-retaining rebind, and protected artifact preview/download UX |
+
 Status values:
 
 - **Baseline documented**: represented in the documentation baseline; no code exists.
