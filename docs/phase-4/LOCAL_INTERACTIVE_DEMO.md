@@ -27,7 +27,7 @@ pnpm demo:survey-ui smoke
 5. Open QR Sources, create a synthetic source, bind the published version, and activate it.
 6. Preview/download SVG or PNG, then open the canonical public URL.
 7. Switch to Arabic and confirm RTL layout; change ratings and observe the conditional comment.
-8. Confirm there is no submit action and stop the process with Ctrl+C.
+8. Confirm the Phase 4 submit button is disabled, the page says answers are not saved or sent, and no submission request occurs; then stop the process with Ctrl+C. An enabled submit action and answer persistence remain Phase 5 work.
 
 ## Phone QR demonstration
 

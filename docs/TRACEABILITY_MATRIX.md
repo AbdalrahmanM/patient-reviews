@@ -6,6 +6,18 @@ This matrix maps major source requirements to planning boundaries and verificati
 
 The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
+## Phase 4C2 closure traceability
+
+| Review concern | Closure evidence |
+| --- | --- |
+| Exact implementation baseline and Git integrity | `docs/phase-4/PHASE_4_FINAL_REVIEW.md`; commit `aaef2e24e39c11bd68c5968670dc8bbf9900b620` |
+| Survey definition, readiness, publication, and immutability | Phase 4A implementation/tests, six-migration verification, and final-review sections 4-7 |
+| QR lifecycle, binding history, artifacts, and public resolution | Phase 4B implementation/tests, migration constraints, and final-review sections 8-11 |
+| Staff/public UX, TR/AR/EN, RTL, accessibility foundations | Phase 4C1 tests and final-review sections 9-14; manual/native approval remains explicitly pending |
+| Disabled Phase 4 submit affordance and deferred submission | Owner decision of 2026-08-06, `PUBLIC_SURVEY_READ_ONLY_UX.md`, public component test, and final-review Phase 5 boundary |
+| Security, authorization, CSRF, step-up, privacy, and module boundaries | HTTP/security tests, static scans, integration tests, and final-review sections 15-18 |
+| Owner decision gate | Closed by `docs/phase-4/PHASE_4_OWNER_APPROVAL.md` on 2026-08-06 at the reviewed implementation commit; production and deferred evidence gates remain open |
+
 ## Phase 4B implementation traceability
 
 | Requirement | Phase 4B evidence |

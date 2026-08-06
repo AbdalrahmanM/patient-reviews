@@ -2,6 +2,32 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-06 - Phase 4 project-owner approval
+
+### Approved
+
+- The project owner explicitly approved the verified Phase 4A, Phase 4B, and Phase 4C1 implementation at commit `aaef2e24e39c11bd68c5968670dc8bbf9900b620`.
+- The approval covers survey definition/versioning, publication and QR distribution, protected survey/QR administration, the TR/AR/EN public read-only demonstration with Arabic RTL foundations, and the disabled non-functional submit affordance.
+- Project status is **PHASE 4 APPROVED — READY FOR RESPONSE DOMAIN IMPLEMENTATION**.
+
+### Boundaries
+
+- Enabled submission, response/answer persistence, contact/phone handling, response validation, replay/deduplication, low-rating cases, reporting, analytics, alerts, notifications, Worker processing, native-language approval, manual assistive-technology/device acceptance, and separate-phone confirmation remain deferred or pending.
+- This approval is not production approval and authorizes no staging or production deployment.
+
+## 2026-08-06 - Phase 4C2 formal review and closure preparation
+
+### Reviewed
+
+- Formally reviewed Phase 4A, Phase 4B, and Phase 4C1 at `aaef2e24e39c11bd68c5968670dc8bbf9900b620` against the approved governance, security, architecture, migration, UX, and scope boundaries.
+- Revalidated 202 regular and coverage tests, 34 PostgreSQL integration tests after all six migrations on fresh PostgreSQL 18.3, 32 focused Phase 4C1 tests, the 59-route production build, dependency audits, peer validation, Compose validation, demo smoke, and the combined quality gate.
+- Corrected the public UX documentation under the owner decision that permits a localized disabled Phase 4 submit affordance which sends no request and persists no answer.
+
+### Status and boundaries
+
+- Status is **PHASE 4 IMPLEMENTATION COMPLETE — OWNER APPROVAL PENDING**. The final review is evidence for a later explicit owner decision; it is not owner approval and authorizes no merge.
+- Enabled submission, response/answer persistence, patient contact, cases, alerts, reporting, notifications, Phase 5 work, staging, Azure configuration, and production deployment remain deferred.
+
 ## 2026-08-04 - Phase 4C1 interactive survey and QR UX
 
 ### Added
