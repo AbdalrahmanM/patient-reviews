@@ -27,6 +27,22 @@ const httpOriginSchema = z
   }, 'must use http or https')
   .transform((value) => new URL(value).origin);
 
+const publicSurveyBaseUrlSchema = z.url().transform((value, context) => {
+  const url = new URL(value);
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    (url.pathname !== '' && url.pathname !== '/')
+  ) {
+    context.addIssue({ code: 'custom', message: 'must be a safe HTTP(S) origin' });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
 const corsOriginsSchema = z
   .string()
   .transform((value) =>
@@ -91,6 +107,7 @@ const apiEnvironmentSchema = z
     ENTRA_STEP_UP_REDIRECT_URI: absoluteHttpUrlSchema,
     ENTRA_TENANT_ID: uuidSchema,
     NODE_ENV: nodeEnvironmentSchema,
+    PUBLIC_SURVEY_BASE_URL: publicSurveyBaseUrlSchema,
     STAFF_DEFAULT_RETURN_PATH: localPathSchema,
     STAFF_WEB_ORIGIN: httpOriginSchema,
   })
@@ -149,6 +166,27 @@ const apiEnvironmentSchema = z
       context.addIssue({
         code: 'custom',
         message: 'production authentication URLs must use HTTPS',
+      });
+    }
+    const publicSurveyUrl = new URL(value.PUBLIC_SURVEY_BASE_URL);
+    if (value.NODE_ENV === 'production' && publicSurveyUrl.protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        message: 'production public survey URL must use HTTPS',
+        path: ['PUBLIC_SURVEY_BASE_URL'],
+      });
+    }
+    if (
+      value.NODE_ENV !== 'production' &&
+      publicSurveyUrl.protocol === 'http:' &&
+      publicSurveyUrl.hostname !== 'localhost' &&
+      publicSurveyUrl.hostname !== '127.0.0.1' &&
+      publicSurveyUrl.hostname !== '::1'
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'development HTTP public survey URL must use localhost',
+        path: ['PUBLIC_SURVEY_BASE_URL'],
       });
     }
     if (value.NODE_ENV === 'production' && !value.AUTH_COOKIE_SECURE) {
@@ -242,6 +280,7 @@ export const parseApiEnvironment = (source: EnvironmentSource): ApiEnvironment =
       'ENTRA_STEP_UP_REDIRECT_URI',
       'ENTRA_TENANT_ID',
       'NODE_ENV',
+      'PUBLIC_SURVEY_BASE_URL',
       'STAFF_DEFAULT_RETURN_PATH',
       'STAFF_WEB_ORIGIN',
     ] as const),

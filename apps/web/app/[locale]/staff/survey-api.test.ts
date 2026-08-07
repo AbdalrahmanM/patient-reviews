@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { SurveyAdministrationApi, type SurveyApiError } from './survey-api';
+
+const response = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' }, status });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('typed survey administration API client', () => {
+  it.each([
+    [401, 'authentication'],
+    [403, 'denied'],
+    [404, 'not-found'],
+    [409, 'stale'],
+    [412, 'stale'],
+  ] as const)('maps HTTP %s to %s without exposing the response body', async (status, kind) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(status, { error: { code: 'SAFE_ERROR' } }),
+    );
+    await expect(
+      new SurveyAdministrationApi('https://api.example').surveys(),
+    ).rejects.toMatchObject({ kind, status } satisfies Partial<SurveyApiError>);
+  });
+
+  it('handles step-up and CSRF errors as explicit safe states', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      response(403, { error: { code: 'STEP_UP_AUTHENTICATION_REQUIRED' } }),
+    );
+    await expect(
+      new SurveyAdministrationApi('https://api.example').surveys(),
+    ).rejects.toMatchObject({ kind: 'step-up' });
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
+      .mockResolvedValueOnce(response(403, { error: { code: 'CSRF_INVALID' } }));
+    await expect(
+      new SurveyAdministrationApi('https://api.example').createSurvey(
+        'synthetic_survey',
+        'SERVICE',
+      ),
+    ).rejects.toMatchObject({ kind: 'csrf' });
+  });
+
+  it('gets a fresh CSRF value for an unsafe request and includes credentials', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
+      .mockResolvedValueOnce(response(200, { data: { reference: 'synthetic' } }));
+    await new SurveyAdministrationApi('https://api.example').createSurvey(
+      'synthetic_survey',
+      'SERVICE',
+    );
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      'https://api.example/api/v1/admin/surveys',
+      expect.objectContaining({ credentials: 'include', method: 'POST' }),
+    );
+    const init = request.mock.calls[1]?.[1];
+    expect(new Headers(init?.headers).get('x-csrf-token')).toBe('synthetic-csrf');
+  });
+
+  it('contains no response submission method or endpoint', () => {
+    const client = new SurveyAdministrationApi('https://api.example');
+    expect('submit' in client).toBe(false);
+    expect(JSON.stringify(Object.getOwnPropertyNames(Object.getPrototypeOf(client)))).not.toContain(
+      'response',
+    );
+  });
+
+  it.each([
+    ['svg', 'image/svg+xml'],
+    ['png', 'image/png'],
+  ] as const)('loads a protected %s artifact with credentials', async (format, contentType) => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response('synthetic', { headers: { 'content-type': contentType }, status: 200 }),
+      );
+    await expect(
+      new SurveyAdministrationApi('https://api.example').artifact(
+        '55555555-5555-4555-8555-555555555555',
+        format,
+      ),
+    ).resolves.toBeInstanceOf(Blob);
+    expect(request).toHaveBeenCalledWith(
+      expect.stringContaining(`/qr.${format}`),
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
+  it('reports artifact authentication failure without consuming unsafe content', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(401, { error: { code: 'AUTH' } }));
+    await expect(
+      new SurveyAdministrationApi('https://api.example').artifact(
+        '55555555-5555-4555-8555-555555555555',
+        'svg',
+      ),
+    ).rejects.toMatchObject({ kind: 'authentication', status: 401 });
+  });
+});

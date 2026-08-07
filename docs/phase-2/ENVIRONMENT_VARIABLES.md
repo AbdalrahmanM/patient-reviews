@@ -44,3 +44,11 @@ The web parser selects only public keys and cannot return `DATABASE_URL` or any 
 | `AUTH_STEP_UP_MAX_AGE_SECONDS`         | API      | Maximum accepted age of validated numeric provider `auth_time` evidence           | Server configuration |
 
 These are implementation controls, not approved hospital governance values. Real policy identifiers, Conditional Access configuration, and final duration values remain DEC-017 inputs and have no usable production default.
+
+## Phase 4B public distribution addition
+
+| Variable                 | Consumer | Required or behavior                                                                                                                                                                         | Exposure    |
+| ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `PUBLIC_SURVEY_BASE_URL` | API      | Exact public web origin used to construct `/survey/{opaqueReference}`; production HTTPS required; HTTP allowed only for localhost development/test; no credentials, path, query, or fragment | Server only |
+
+The committed example is synthetic localhost. Callers, host headers, and query parameters cannot override this origin.

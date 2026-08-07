@@ -7,6 +7,8 @@ import {
   AUTHENTICATION_REPOSITORY,
   AUTHORIZATION_REPOSITORY,
   DATABASE_PORT,
+  QR_SOURCE_REPOSITORY,
+  SURVEY_REPOSITORY,
 } from './database.constants';
 import { DatabaseLifecycle } from './database.lifecycle';
 
@@ -16,6 +18,8 @@ import { DatabaseLifecycle } from './database.lifecycle';
     AUTHENTICATION_REPOSITORY,
     AUTHORIZATION_REPOSITORY,
     DATABASE_PORT,
+    QR_SOURCE_REPOSITORY,
+    SURVEY_REPOSITORY,
   ],
   providers: [
     {
@@ -38,6 +42,14 @@ import { DatabaseLifecycle } from './database.lifecycle';
     },
     {
       provide: AUTHENTICATION_REPOSITORY,
+      useExisting: DatabaseClient,
+    },
+    {
+      provide: SURVEY_REPOSITORY,
+      useExisting: DatabaseClient,
+    },
+    {
+      provide: QR_SOURCE_REPOSITORY,
       useExisting: DatabaseClient,
     },
     DatabaseLifecycle,

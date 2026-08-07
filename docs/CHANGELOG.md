@@ -2,6 +2,72 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-06 - Phase 4 project-owner approval
+
+### Approved
+
+- The project owner explicitly approved the verified Phase 4A, Phase 4B, and Phase 4C1 implementation at commit `aaef2e24e39c11bd68c5968670dc8bbf9900b620`.
+- The approval covers survey definition/versioning, publication and QR distribution, protected survey/QR administration, the TR/AR/EN public read-only demonstration with Arabic RTL foundations, and the disabled non-functional submit affordance.
+- Project status is **PHASE 4 APPROVED — READY FOR RESPONSE DOMAIN IMPLEMENTATION**.
+
+### Boundaries
+
+- Enabled submission, response/answer persistence, contact/phone handling, response validation, replay/deduplication, low-rating cases, reporting, analytics, alerts, notifications, Worker processing, native-language approval, manual assistive-technology/device acceptance, and separate-phone confirmation remain deferred or pending.
+- This approval is not production approval and authorizes no staging or production deployment.
+
+## 2026-08-06 - Phase 4C2 formal review and closure preparation
+
+### Reviewed
+
+- Formally reviewed Phase 4A, Phase 4B, and Phase 4C1 at `aaef2e24e39c11bd68c5968670dc8bbf9900b620` against the approved governance, security, architecture, migration, UX, and scope boundaries.
+- Revalidated 202 regular and coverage tests, 34 PostgreSQL integration tests after all six migrations on fresh PostgreSQL 18.3, 32 focused Phase 4C1 tests, the 59-route production build, dependency audits, peer validation, Compose validation, demo smoke, and the combined quality gate.
+- Corrected the public UX documentation under the owner decision that permits a localized disabled Phase 4 submit affordance which sends no request and persists no answer.
+
+### Status and boundaries
+
+- Status is **PHASE 4 IMPLEMENTATION COMPLETE — OWNER APPROVAL PENDING**. The final review is evidence for a later explicit owner decision; it is not owner approval and authorizes no merge.
+- Enabled submission, response/answer persistence, patient contact, cases, alerts, reporting, notifications, Phase 5 work, staging, Azure configuration, and production deployment remain deferred.
+
+## 2026-08-04 - Phase 4C1 interactive survey and QR UX
+
+### Added
+
+- Protected TR/AR/EN survey list/editor/version and QR list/detail experiences with Arabic RTL, accessible ordering, readiness/publication, lifecycle, rotation, and artifact controls.
+- Privacy-safe `/survey/{publicSourceReference}` read-only rendering with browser-only demonstration inputs and no submission path.
+- A disposable PostgreSQL 18.3 demo/smoke harness using real APIs, synthetic authorization/session data, CSRF, step-up, and cleanup, plus component/API/harness tests and UX documentation.
+- Corrective QR administration UX separates lifecycle from public resolvability, presents safe survey/version/context labels, restricts rebinding choices to authoritative published versions, retains governed context, and loads protected SVG/PNG artifacts through credentialed temporary blob URLs.
+
+### Boundaries
+
+- No dependency, migration, production seed, authentication bypass, patient answer/response/contact, case, report, notification, production content/source, or deployment was added.
+- Phase 4 remains in progress and DEC-031 plus all production/pilot gates remain open.
+
+## 2026-08-04 - Phase 4B publication and QR distribution core
+
+### Added
+
+- QR-source identity/lifecycle, effective-dated published-version binding history, constrained context references, public-reference rotation, published-version withdrawal, and transactional audit/outbox evidence.
+- Privacy-safe TR/AR/EN public manifests plus authenticated bounded SVG/PNG generation from server-built canonical URLs.
+- Exact stable `qrcode` 1.5.4 dependency, typed `PUBLIC_SURVEY_BASE_URL`, additive reviewed migration, domain/HTTP/security/artifact/PostgreSQL tests, and Phase 4B documentation.
+
+### Boundaries
+
+- No patient response, answer, contact, case, report, analytics, notification, Worker job, organization CRUD, final UI, production source/content, secret, real identity, or patient data was added.
+- Phase 4 remains in progress; DEC-025, DEC-031, and all production/pilot gates remain open.
+
+## 2026-08-04 - Phase 4A survey definition and versioning core
+
+### Added
+
+- Survey template/version, localized content, rating/free-text/single-choice question, option, rating-label, conditional-policy, and publication persistence with an additive reviewed migration.
+- Protected administration APIs with strict DTOs, opaque references, optimistic concurrency, readiness validation, publication step-up, and transactional audit/outbox evidence.
+- Domain, HTTP/security, concurrency, immutability, rollback, and PostgreSQL migration coverage plus the Phase 4A governance/review document set.
+
+### Boundaries
+
+- No dependency, seed, QR, public submission, response, case, reporting, notification, Worker job, connector, production resource, real patient data, or production configuration was added.
+- DEC-031 native translation/fallback/RTL approval and every other production or pilot gate remain open. This checkpoint is not owner or production approval.
+
 ## 2026-08-04 - Phase 3 project-owner approval
 
 ### Approved

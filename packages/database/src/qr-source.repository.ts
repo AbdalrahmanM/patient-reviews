@@ -1,0 +1,489 @@
+import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
+import type {
+  BindQrSourcePersistenceInput,
+  CreateQrSourcePersistenceInput,
+  Locale,
+  PublicSurveyManifest,
+  QrSourceBindingContract,
+  QrSourceDetailContract,
+  QrSourceMutationResult,
+  QrSourcePageContract,
+  QrSourcePageQuery,
+  QrSourceRepository,
+  RotateQrSourceReferencePersistenceInput,
+  SurveyAuditInput,
+  TransitionQrSourcePersistenceInput,
+  WithdrawSurveyVersionPersistenceInput,
+} from '@medar/types';
+
+import { appendAuditEvent } from './authorization.repository';
+import { type Prisma, type PrismaClient } from './generated/prisma/client';
+
+const isPrismaCode = (error: unknown, code: string): boolean =>
+  error instanceof Error && 'code' in error && error.code === code;
+
+class QrSourceAuditPersistenceError extends Error {
+  public constructor(cause: unknown) {
+    super('Required QR source audit persistence failed.', { cause });
+    this.name = 'QrSourceAuditPersistenceError';
+  }
+}
+
+const appendRequiredAudit = async (
+  transaction: Prisma.TransactionClient,
+  input: SurveyAuditInput,
+): Promise<void> => {
+  try {
+    assertSafeAuthorizationAuditMetadata(input.safeMetadata);
+    await appendAuditEvent(transaction, input);
+  } catch (error: unknown) {
+    throw new QrSourceAuditPersistenceError(error);
+  }
+};
+
+const lockSource = async (
+  transaction: Prisma.TransactionClient,
+  sourceId: string,
+): Promise<void> => {
+  await transaction.$queryRaw<readonly { acquired: number }[]>`
+    SELECT 1::integer AS acquired
+    FROM (SELECT pg_advisory_xact_lock(hashtextextended(${sourceId}, 0))) AS source_lock
+  `;
+};
+
+const bindingContext = (binding: {
+  readonly departmentReference: string | null;
+  readonly floorReference: string | null;
+  readonly locationReference: string | null;
+  readonly unitReference: string | null;
+}): QrSourceBindingContract['context'] => ({
+  ...(binding.departmentReference === null
+    ? {}
+    : { departmentReference: binding.departmentReference }),
+  ...(binding.floorReference === null ? {} : { floorReference: binding.floorReference }),
+  ...(binding.locationReference === null ? {} : { locationReference: binding.locationReference }),
+  ...(binding.unitReference === null ? {} : { unitReference: binding.unitReference }),
+});
+
+const toBinding = (binding: {
+  readonly departmentReference: string | null;
+  readonly effectiveFrom: Date;
+  readonly endedAt: Date | null;
+  readonly floorReference: string | null;
+  readonly locationReference: string | null;
+  readonly reason: QrSourceBindingContract['reason'];
+  readonly surveyVersion: { readonly administrationReference: string };
+  readonly unitReference: string | null;
+}): QrSourceBindingContract => ({
+  context: bindingContext(binding),
+  effectiveFrom: binding.effectiveFrom,
+  ...(binding.endedAt === null ? {} : { endedAt: binding.endedAt }),
+  reason: binding.reason,
+  surveyVersionReference: binding.surveyVersion.administrationReference,
+});
+
+const sourceInclude = {
+  bindings: {
+    include: { surveyVersion: { select: { administrationReference: true } } },
+    orderBy: { effectiveFrom: 'desc' as const },
+    where: { endedAt: null },
+  },
+} satisfies Prisma.QrSourceInclude;
+
+type SourceRow = Prisma.QrSourceGetPayload<{ include: typeof sourceInclude }>;
+
+const toSource = (source: SourceRow): QrSourceDetailContract => ({
+  ...(source.activatedAt === null ? {} : { activatedAt: source.activatedAt }),
+  ...(source.bindings[0] === undefined ? {} : { currentBinding: toBinding(source.bindings[0]) }),
+  createdAt: source.createdAt,
+  ...(source.lifecycleReason === null ? {} : { lifecycleReason: source.lifecycleReason }),
+  machineCode: source.machineCode,
+  publicReference: source.publicReference,
+  reference: source.administrationReference,
+  ...(source.retiredAt === null ? {} : { retiredAt: source.retiredAt }),
+  status: source.status,
+  ...(source.suspendedAt === null ? {} : { suspendedAt: source.suspendedAt }),
+  updatedAt: source.updatedAt,
+  version: source.version,
+});
+
+const publicVersionInclude = {
+  conditionalPolicy: { include: { targetQuestion: { select: { code: true } } } },
+  questions: {
+    include: {
+      options: { include: { translations: true }, orderBy: { displayOrder: 'asc' as const } },
+      ratingConfiguration: { include: { labels: true } },
+      translations: true,
+    },
+    orderBy: { displayOrder: 'asc' as const },
+  },
+  surveyTemplate: { select: { category: true, status: true } },
+  translations: true,
+} satisfies Prisma.SurveyVersionInclude;
+
+type PublicVersionRow = Prisma.SurveyVersionGetPayload<{ include: typeof publicVersionInclude }>;
+
+const toPublicManifest = (
+  version: PublicVersionRow,
+  publicReference: string,
+  locale: Locale,
+): PublicSurveyManifest | undefined => {
+  const translation = version.translations.find((item) => item.locale === locale);
+  if (translation === undefined) return undefined;
+  const questions = version.questions.map((question) => {
+    const questionTranslation = question.translations.find((item) => item.locale === locale);
+    if (questionTranslation === undefined) return undefined;
+    const options = question.options.map((option) => {
+      const optionTranslation = option.translations.find((item) => item.locale === locale);
+      return optionTranslation === undefined
+        ? undefined
+        : { code: option.code, isOther: option.isOther, label: optionTranslation.label };
+    });
+    if (options.some((option) => option === undefined)) return undefined;
+    const labels =
+      question.ratingConfiguration?.labels
+        .filter((label) => label.locale === locale)
+        .sort((left, right) => left.value - right.value)
+        .map((label) => ({ label: label.label, value: label.value })) ?? [];
+    if (question.type === 'RATING' && labels.length !== 5) return undefined;
+    return {
+      code: question.code,
+      ...(questionTranslation.helpText === null ? {} : { helpText: questionTranslation.helpText }),
+      options: options.filter((option) => option !== undefined),
+      ratingLabels: labels,
+      required: question.required,
+      text: questionTranslation.text,
+      type: question.type,
+    };
+  });
+  if (questions.some((question) => question === undefined) || version.publishedAt === null) {
+    return undefined;
+  }
+  return {
+    category: version.surveyTemplate.category,
+    ...(version.conditionalPolicy === null
+      ? {}
+      : {
+          conditionalCommentPolicy: {
+            maximumCharacters: version.conditionalPolicy.maximumCharacters as 1000,
+            minimumCharacters: version.conditionalPolicy.minimumCharacters as 20,
+            minimumWords: version.conditionalPolicy.minimumWords as 4,
+            targetQuestionCode: version.conditionalPolicy.targetQuestion.code,
+            threshold: version.conditionalPolicy.threshold,
+          },
+        }),
+    ...(translation.description === null ? {} : { description: translation.description }),
+    direction: locale === 'ar' ? 'rtl' : 'ltr',
+    ...(translation.introductoryText === null
+      ? {}
+      : { introductoryText: translation.introductoryText }),
+    locale,
+    lowRatingValidationMessage: translation.lowRatingValidationMessage,
+    publicSourceReference: publicReference,
+    publishedAt: version.publishedAt,
+    questions: questions.filter((question) => question !== undefined),
+    surveyVersionReference: version.publicReference,
+    thankYouMessage: translation.thankYouMessage,
+    title: translation.title,
+  };
+};
+
+export class PrismaQrSourceRepository implements QrSourceRepository {
+  public constructor(private readonly client: PrismaClient) {}
+
+  public async appendQrSourceAudit(input: SurveyAuditInput): Promise<void> {
+    await this.client.$transaction(async (transaction) => appendRequiredAudit(transaction, input));
+  }
+
+  public async listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract> {
+    const rows = await this.client.qrSource.findMany({
+      include: sourceInclude,
+      orderBy: { administrationReference: 'asc' },
+      ...(query.cursor === undefined
+        ? {}
+        : { cursor: { administrationReference: query.cursor }, skip: 1 }),
+      take: query.limit + 1,
+      where: query.status === undefined ? {} : { status: query.status },
+    });
+    const hasMore = rows.length > query.limit;
+    const items = rows.slice(0, query.limit).map(toSource);
+    const last = items.at(-1);
+    return {
+      items,
+      ...(hasMore && last !== undefined ? { nextCursor: last.reference } : {}),
+    };
+  }
+
+  public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {
+    const source = await this.client.qrSource.findUnique({
+      include: sourceInclude,
+      where: { administrationReference: reference },
+    });
+    return source === null ? undefined : toSource(source);
+  }
+
+  public async findBindingHistory(
+    reference: string,
+  ): Promise<readonly QrSourceBindingContract[] | undefined> {
+    const source = await this.client.qrSource.findUnique({
+      select: {
+        bindings: {
+          include: { surveyVersion: { select: { administrationReference: true } } },
+          orderBy: { effectiveFrom: 'desc' },
+        },
+      },
+      where: { administrationReference: reference },
+    });
+    return source === null ? undefined : source.bindings.map(toBinding);
+  }
+
+  public async createSource(
+    input: CreateQrSourcePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    try {
+      await this.client.$transaction(async (transaction) => {
+        await transaction.qrSource.create({
+          data: {
+            administrationReference: input.administrationReference,
+            createdAt: input.createdAt,
+            createdById: input.createdById,
+            lastModifiedById: input.createdById,
+            machineCode: input.machineCode,
+            publicReference: input.publicReference,
+            updatedAt: input.createdAt,
+          },
+        });
+        await appendRequiredAudit(transaction, input.audit);
+      });
+      return 'APPLIED';
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002')) return 'DUPLICATE';
+      throw error;
+    }
+  }
+
+  public async bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const source = await transaction.qrSource.findUnique({
+            where: { administrationReference: input.sourceReference },
+          });
+          if (source === null) return 'NOT_FOUND';
+          await lockSource(transaction, source.id);
+          const current = await transaction.qrSource.findUniqueOrThrow({
+            where: { id: source.id },
+          });
+          if (current.version !== input.expectedVersion) return 'CONFLICT';
+          if (current.status === 'RETIRED') return 'INVALID_STATE';
+          const surveyVersion = await transaction.surveyVersion.findFirst({
+            include: { surveyTemplate: { select: { status: true } } },
+            where: { administrationReference: input.surveyVersionReference },
+          });
+          if (
+            surveyVersion?.status !== 'PUBLISHED' ||
+            surveyVersion.surveyTemplate.status !== 'ACTIVE'
+          ) {
+            return 'VERSION_UNAVAILABLE';
+          }
+          await transaction.qrSourceBinding.updateMany({
+            data: { endedAt: input.effectiveFrom },
+            where: { endedAt: null, qrSourceId: current.id },
+          });
+          await transaction.qrSourceBinding.create({
+            data: {
+              createdById: input.createdById,
+              ...(input.context.departmentReference === undefined
+                ? {}
+                : { departmentReference: input.context.departmentReference }),
+              effectiveFrom: input.effectiveFrom,
+              ...(input.context.floorReference === undefined
+                ? {}
+                : { floorReference: input.context.floorReference }),
+              ...(input.context.locationReference === undefined
+                ? {}
+                : { locationReference: input.context.locationReference }),
+              qrSourceId: current.id,
+              reason: input.reason,
+              surveyVersionId: surveyVersion.id,
+              ...(input.context.unitReference === undefined
+                ? {}
+                : { unitReference: input.context.unitReference }),
+            },
+          });
+          await transaction.qrSource.update({
+            data: {
+              lastModifiedById: input.createdById,
+              updatedAt: input.effectiveFrom,
+              version: { increment: 1 },
+            },
+            where: { id: current.id },
+          });
+          await appendRequiredAudit(transaction, input.audit);
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002') || isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
+  }
+
+  public async transitionSource(
+    input: TransitionQrSourcePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.client.$transaction(async (transaction) => {
+      const source = await transaction.qrSource.findUnique({
+        where: { administrationReference: input.sourceReference },
+      });
+      if (source === null) return 'NOT_FOUND';
+      await lockSource(transaction, source.id);
+      const current = await transaction.qrSource.findUniqueOrThrow({ where: { id: source.id } });
+      if (current.version !== input.expectedVersion) return 'CONFLICT';
+      if (current.status === 'RETIRED') return 'INVALID_STATE';
+      if (input.targetStatus === 'SUSPENDED' && current.status !== 'ACTIVE') return 'INVALID_STATE';
+      if (input.targetStatus === 'ACTIVE') {
+        if (current.status !== 'INACTIVE' && current.status !== 'SUSPENDED') return 'INVALID_STATE';
+        const validBindings = await transaction.qrSourceBinding.count({
+          where: {
+            endedAt: null,
+            qrSourceId: current.id,
+            surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+          },
+        });
+        if (validBindings !== 1) return 'VERSION_UNAVAILABLE';
+      }
+      const data =
+        input.targetStatus === 'ACTIVE'
+          ? {
+              activatedAt: current.activatedAt ?? input.modifiedAt,
+              lifecycleReason: input.reason,
+              status: 'ACTIVE' as const,
+              suspendedAt: null,
+            }
+          : input.targetStatus === 'SUSPENDED'
+            ? {
+                lifecycleReason: input.reason,
+                status: 'SUSPENDED' as const,
+                suspendedAt: input.modifiedAt,
+              }
+            : {
+                lifecycleReason: input.reason,
+                retiredAt: input.modifiedAt,
+                status: 'RETIRED' as const,
+              };
+      await transaction.qrSource.update({
+        data: {
+          ...data,
+          lastModifiedById: input.modifiedById,
+          updatedAt: input.modifiedAt,
+          version: { increment: 1 },
+        },
+        where: { id: current.id },
+      });
+      await appendRequiredAudit(transaction, input.audit);
+      return 'APPLIED';
+    });
+  }
+
+  public async rotatePublicReference(
+    input: RotateQrSourceReferencePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(async (transaction) => {
+        const source = await transaction.qrSource.findUnique({
+          where: { administrationReference: input.sourceReference },
+        });
+        if (source === null) return 'NOT_FOUND';
+        await lockSource(transaction, source.id);
+        const current = await transaction.qrSource.findUniqueOrThrow({ where: { id: source.id } });
+        if (current.version !== input.expectedVersion) return 'CONFLICT';
+        if (current.status === 'RETIRED') return 'INVALID_STATE';
+        await transaction.qrSource.update({
+          data: {
+            lastModifiedById: input.modifiedById,
+            publicReference: input.newPublicReference,
+            updatedAt: input.modifiedAt,
+            version: { increment: 1 },
+          },
+          where: { id: current.id },
+        });
+        await appendRequiredAudit(transaction, input.audit);
+        return 'APPLIED';
+      });
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002')) return 'DUPLICATE';
+      throw error;
+    }
+  }
+
+  public async findPublicManifest(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicSurveyManifest | undefined> {
+    const source = await this.client.qrSource.findFirst({
+      select: {
+        bindings: {
+          select: { surveyVersion: { include: publicVersionInclude } },
+          where: {
+            endedAt: null,
+            surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+          },
+        },
+      },
+      where: { publicReference, status: 'ACTIVE' },
+    });
+    if (source?.bindings.length !== 1) return undefined;
+    const binding = source.bindings[0];
+    return binding === undefined
+      ? undefined
+      : toPublicManifest(binding.surveyVersion, publicReference, locale);
+  }
+
+  public async withdrawSurveyVersion(
+    input: WithdrawSurveyVersionPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.client.$transaction(async (transaction) => {
+      const version = await transaction.surveyVersion.findUnique({
+        where: { administrationReference: input.versionReference },
+      });
+      if (version === null) return 'NOT_FOUND';
+      await transaction.$queryRaw<readonly { acquired: number }[]>`
+        SELECT 1::integer AS acquired
+        FROM (SELECT pg_advisory_xact_lock(hashtextextended(${version.surveyTemplateId}, 0))) AS survey_lock
+      `;
+      const current = await transaction.surveyVersion.findUniqueOrThrow({
+        where: { id: version.id },
+      });
+      if (current.version !== input.expectedVersion) return 'CONFLICT';
+      if (current.status !== 'PUBLISHED' || current.contentHash === null) return 'INVALID_STATE';
+      if (input.audit.actorId === undefined) {
+        throw new Error('Survey withdrawal requires a staff actor.');
+      }
+      await transaction.surveyVersion.update({
+        data: {
+          status: 'WITHDRAWN',
+          updatedAt: input.withdrawnAt,
+          version: { increment: 1 },
+          withdrawnAt: input.withdrawnAt,
+        },
+        where: { id: current.id },
+      });
+      await transaction.surveyPublicationRecord.create({
+        data: {
+          action: 'WITHDRAWN',
+          actorId: input.audit.actorId,
+          contentHash: current.contentHash,
+          correlationId: input.audit.correlationId,
+          ...(input.note === undefined ? {} : { note: input.note }),
+          occurredAtUtc: input.withdrawnAt,
+          surveyVersionId: current.id,
+        },
+      });
+      await appendRequiredAudit(transaction, input.audit);
+      await appendRequiredAudit(transaction, input.bindingsAudit);
+      return 'APPLIED';
+    });
+  }
+}

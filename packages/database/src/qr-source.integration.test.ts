@@ -1,0 +1,304 @@
+import { randomUUID } from 'node:crypto';
+
+import type { SurveyAuditInput } from '@medar/types';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createPrismaClient } from './prisma-client';
+import { PrismaQrSourceRepository } from './qr-source.repository';
+
+const integrationDatabaseUrl = process.env['INTEGRATION_DATABASE_URL'];
+if (integrationDatabaseUrl === undefined || !/phase4|test/i.test(integrationDatabaseUrl)) {
+  throw new Error('INTEGRATION_DATABASE_URL must identify an isolated Phase 4 test database.');
+}
+
+const client = createPrismaClient(integrationDatabaseUrl);
+const repository = new PrismaQrSourceRepository(client);
+let actorId: string;
+
+const audit = (action: string, targetId: string, eventId = randomUUID()): SurveyAuditInput => ({
+  action,
+  actorId,
+  actorType: 'STAFF',
+  authenticationStrength: 'STEP_UP_VERIFIED',
+  correlationId: `correlation-${randomUUID()}`,
+  eventId,
+  occurredAtUtc: new Date(),
+  outcome: 'SUCCESS',
+  requestId: `request-${randomUUID()}`,
+  safeMetadata: { state: 'APPLIED' },
+  sourceChannel: 'API',
+  targetId,
+  targetType: 'QrSource',
+});
+
+const createPublishedVersion = async (): Promise<string> => {
+  const surveyReference = randomUUID();
+  const versionReference = randomUUID();
+  const template = await client.surveyTemplate.create({
+    data: {
+      administrationReference: surveyReference,
+      category: 'NURSING',
+      createdById: actorId,
+      machineCode: `survey_${randomUUID().replaceAll('-', '')}`,
+    },
+  });
+  const version = await client.surveyVersion.create({
+    data: {
+      administrationReference: versionReference,
+      createdById: actorId,
+      surveyTemplateId: template.id,
+      versionNumber: 1,
+    },
+  });
+  await client.surveyTranslation.createMany({
+    data: (['tr', 'ar', 'en'] as const).map((locale) => ({
+      locale,
+      lowRatingValidationMessage: `validation ${locale}`,
+      surveyVersionId: version.id,
+      thankYouMessage: `thanks ${locale}`,
+      title: `title ${locale}`,
+    })),
+  });
+  await client.surveyVersion.update({
+    data: {
+      contentHash: 'a'.repeat(64),
+      publishedAt: new Date(),
+      publishedById: actorId,
+      status: 'PUBLISHED',
+      version: 2,
+    },
+    where: { id: version.id },
+  });
+  return versionReference;
+};
+
+describe('PostgreSQL Phase 4B QR distribution persistence', () => {
+  beforeAll(async () => {
+    await client.$connect();
+    actorId = randomUUID();
+    await client.internalUser.create({ data: { id: actorId } });
+  });
+
+  afterAll(async () => client.$disconnect());
+
+  it('applies the additive Phase 4B migration and its reviewed constraints', async () => {
+    const migrations = await client.$queryRaw<readonly { migration_name: string }[]>`
+      SELECT migration_name FROM "_prisma_migrations"
+      WHERE migration_name = '20260804190000_phase_4b_qr_distribution' AND finished_at IS NOT NULL
+    `;
+    expect(migrations).toHaveLength(1);
+  });
+
+  it('creates, binds, activates, resolves, rotates, suspends, reactivates, and retires safely', async () => {
+    const sourceReference = randomUUID();
+    const oldPublicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'a')}`;
+    const versionReference = await createPublishedVersion();
+    const created = await repository.createSource({
+      administrationReference: sourceReference,
+      audit: audit('QR_SOURCE_CREATED', sourceReference),
+      createdAt: new Date(),
+      createdById: actorId,
+      machineCode: `source_${randomUUID().replaceAll('-', '')}`,
+      publicReference: oldPublicReference,
+    });
+    expect(created).toBe('APPLIED');
+    expect((await repository.findSource(sourceReference))?.status).toBe('INACTIVE');
+
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_ACTIVATED', sourceReference),
+        expectedVersion: 1,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'ADMINISTRATIVE',
+        sourceReference,
+        targetStatus: 'ACTIVE',
+      }),
+    ).resolves.toBe('VERSION_UNAVAILABLE');
+
+    await expect(
+      repository.bindSource({
+        audit: audit('QR_SOURCE_BOUND', sourceReference),
+        context: { departmentReference: randomUUID(), floorReference: randomUUID() },
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        expectedVersion: 1,
+        reason: 'INITIAL_ASSIGNMENT',
+        sourceReference,
+        surveyVersionReference: versionReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_ACTIVATED', sourceReference),
+        expectedVersion: 2,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'ADMINISTRATIVE',
+        sourceReference,
+        targetStatus: 'ACTIVE',
+      }),
+    ).resolves.toBe('APPLIED');
+
+    const manifest = await repository.findPublicManifest(oldPublicReference, 'ar');
+    expect(manifest).toMatchObject({ direction: 'rtl', locale: 'ar' });
+    expect(JSON.stringify(manifest)).not.toMatch(/administration|department|createdBy|database/iu);
+
+    const newPublicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'b')}`;
+    await expect(
+      repository.rotatePublicReference({
+        audit: audit('QR_SOURCE_PUBLIC_REFERENCE_ROTATED', sourceReference),
+        expectedVersion: 3,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        newPublicReference,
+        sourceReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findPublicManifest(oldPublicReference, 'en')).resolves.toBeUndefined();
+    await expect(repository.findPublicManifest(newPublicReference, 'en')).resolves.toBeDefined();
+
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_SUSPENDED', sourceReference),
+        expectedVersion: 4,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'SUSPICIOUS_MISUSE',
+        sourceReference,
+        targetStatus: 'SUSPENDED',
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findPublicManifest(newPublicReference, 'en')).resolves.toBeUndefined();
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_REACTIVATED', sourceReference),
+        expectedVersion: 5,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'ADMINISTRATIVE',
+        sourceReference,
+        targetStatus: 'ACTIVE',
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_RETIRED', sourceReference),
+        expectedVersion: 6,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'ADMINISTRATIVE',
+        sourceReference,
+        targetStatus: 'RETIRED',
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(
+      repository.transitionSource({
+        audit: audit('QR_SOURCE_REACTIVATED', sourceReference),
+        expectedVersion: 7,
+        modifiedAt: new Date(),
+        modifiedById: actorId,
+        reason: 'ADMINISTRATIVE',
+        sourceReference,
+        targetStatus: 'ACTIVE',
+      }),
+    ).resolves.toBe('INVALID_STATE');
+  });
+
+  it('preserves binding history, rejects stale concurrent writes, and withdraws atomically', async () => {
+    const sourceReference = randomUUID();
+    const publicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'c')}`;
+    const firstVersion = await createPublishedVersion();
+    const secondVersion = await createPublishedVersion();
+    await repository.createSource({
+      administrationReference: sourceReference,
+      audit: audit('QR_SOURCE_CREATED', sourceReference),
+      createdAt: new Date(),
+      createdById: actorId,
+      machineCode: `source_${randomUUID().replaceAll('-', '')}`,
+      publicReference,
+    });
+    await repository.bindSource({
+      audit: audit('QR_SOURCE_BOUND', sourceReference),
+      context: { locationReference: randomUUID() },
+      createdById: actorId,
+      effectiveFrom: new Date(),
+      expectedVersion: 1,
+      reason: 'INITIAL_ASSIGNMENT',
+      sourceReference,
+      surveyVersionReference: firstVersion,
+    });
+    const concurrent = await Promise.all([
+      repository.bindSource({
+        audit: audit('QR_SOURCE_REBOUND', sourceReference),
+        context: { locationReference: randomUUID() },
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        expectedVersion: 2,
+        reason: 'SURVEY_VERSION_CHANGE',
+        sourceReference,
+        surveyVersionReference: secondVersion,
+      }),
+      repository.bindSource({
+        audit: audit('QR_SOURCE_REBOUND', sourceReference),
+        context: { locationReference: randomUUID() },
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        expectedVersion: 2,
+        reason: 'SURVEY_VERSION_CHANGE',
+        sourceReference,
+        surveyVersionReference: secondVersion,
+      }),
+    ]);
+    expect(concurrent.sort()).toEqual(['APPLIED', 'CONFLICT']);
+    const history = await repository.findBindingHistory(sourceReference);
+    expect(history).toHaveLength(2);
+    expect(history?.filter((binding) => binding.endedAt === undefined)).toHaveLength(1);
+
+    await repository.transitionSource({
+      audit: audit('QR_SOURCE_ACTIVATED', sourceReference),
+      expectedVersion: 3,
+      modifiedAt: new Date(),
+      modifiedById: actorId,
+      reason: 'ADMINISTRATIVE',
+      sourceReference,
+      targetStatus: 'ACTIVE',
+    });
+    const version = await client.surveyVersion.findUniqueOrThrow({
+      where: { administrationReference: secondVersion },
+    });
+    await expect(
+      repository.withdrawSurveyVersion({
+        audit: audit('SURVEY_VERSION_WITHDRAWN', secondVersion),
+        bindingsAudit: audit('QR_BINDINGS_UNAVAILABLE_AFTER_WITHDRAWAL', secondVersion),
+        expectedVersion: version.version,
+        versionReference: secondVersion,
+        withdrawnAt: new Date(),
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findPublicManifest(publicReference, 'tr')).resolves.toBeUndefined();
+    const evidence = await client.auditEvent.count({
+      where: {
+        action: { in: ['SURVEY_VERSION_WITHDRAWN', 'QR_BINDINGS_UNAVAILABLE_AFTER_WITHDRAWAL'] },
+      },
+    });
+    expect(evidence).toBeGreaterThanOrEqual(2);
+  });
+
+  it('rolls back a source mutation when required audit/outbox persistence fails', async () => {
+    const duplicateEventId = randomUUID();
+    await repository.appendQrSourceAudit(audit('QR_SOURCE_VIEWED', randomUUID(), duplicateEventId));
+    const sourceReference = randomUUID();
+    await expect(
+      repository.createSource({
+        administrationReference: sourceReference,
+        audit: audit('QR_SOURCE_CREATED', sourceReference, duplicateEventId),
+        createdAt: new Date(),
+        createdById: actorId,
+        machineCode: `source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'd')}`,
+      }),
+    ).rejects.toThrow();
+    await expect(repository.findSource(sourceReference)).resolves.toBeUndefined();
+  });
+});

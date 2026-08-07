@@ -20,6 +20,14 @@
 
 > Phase 3B1 update (2026-08-02): the repository now implements a typed single-tenant Entra OIDC boundary, PKCE S256 and single-use authorization transactions, strict issuer/audience/signature/lifetime/tenant/object/nonce validation, immutable-key JIT without grants, opaque hashed server sessions with rotation/revocation and local/link-state revalidation, synchronizer CSRF, and transactional authentication audit/outbox evidence. This closes the implementation-core portion of the audit's identity/session and CSRF findings only. Real Entra registration, Conditional Access/MFA frequency, full step-up, concurrent-session rules, final production durations/cookies, Azure operations, retention, and independent production review remain open under DEC-017 and the other recorded decisions.
 
+> Phase 4A update (2026-08-04): the repository implements the survey-definition/versioning aggregate, typed TR/AR/EN content, approved question types and low-rating comment policy, immutable publication lifecycle, readiness validation, protected administration endpoints, and atomic audit/outbox evidence. This supplies implementation evidence for R-017 through R-019 and the definition portion of R-047 only. QR, public responses, cases, retention, production translation approval under DEC-031, Azure operations, and production readiness remain open.
+
+> Phase 4C1 update (2026-08-04): the repository adds Next.js interfaces over the approved Phase 4A/4B contracts and a disposable local demonstration harness. Frontend, API, and persistence boundaries remain explicit; `apps/web` imports no database package, backend authorization remains authoritative, and no response/submission domain or authentication bypass exists. This adds implementation evidence for the interface portions of R-002, R-015 through R-019, R-043, R-044, R-047, and R-050 without closing DEC-031 or any production/pilot finding.
+
+> Phase 4C2 update (2026-08-06): formal review at `aaef2e24e39c11bd68c5968670dc8bbf9900b620` confirms the Phase 4A survey aggregate, Phase 4B QR-distribution boundary, and Phase 4C1 interfaces remain within the Modular Monolith. All six migrations and current gates pass on fresh PostgreSQL 18.3. The owner-approved disabled submit affordance has no submission API or persistence; the Responses boundary remains Phase 5. This is implementation-closure evidence, not owner or production approval.
+
+> Phase 4 owner approval (2026-08-06): the project owner approved the reviewed Phase 4 implementation at `aaef2e24e39c11bd68c5968670dc8bbf9900b620` and authorized transition to the separately governed Response Domain implementation workstream. The approval does not add response behavior, alter architecture, close DEC-031 or other production findings, or authorize staging or production deployment.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |
@@ -205,3 +213,9 @@ All entries in this section are **architectural recommendations**, not approved 
 ## Audit conclusion
 
 The architecture and approved SRS are suitable as the governed Phase 0 baseline and are ready for Phase 1 system design. They are not production-ready. Production still requires the open controls and decisions listed in `docs/OPEN_QUESTIONS.md` and the production section above.
+
+## Phase 4B implementation checkpoint
+
+The Modular Monolith now contains an API-owned QR-source/public-distribution boundary and database-owned lifecycle/binding persistence. It reuses central Phase 3 authorization and shared audit/outbox transactions, binds only immutable published versions, and exposes one read-only privacy-minimized public manifest. QR generation is an on-demand adapter over a server-built URL. No app imports another app, no package imports an app, the web remains database-independent, and no runtime, Microservice, Worker job, organization CRUD, patient response, or deployment topology was added.
+
+Production public-code entropy/collision policy and gateway abuse controls remain DEC-025; final translations/RTL approval remains DEC-031. The implementation's 256-bit generator is a conservative technical control, not closure of either owner decision.

@@ -4,11 +4,13 @@ import type {
   AuthenticationRepository,
   AuthorizationRepository,
   AuthorizationSnapshot,
+  QrSourceRepository,
+  SurveyRepository,
   VerifiedRequestPrincipal,
 } from '@medar/types';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import request, { type Test as SuperTestOperation } from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module';
@@ -22,6 +24,8 @@ import {
   AUTHENTICATION_REPOSITORY,
   AUTHORIZATION_REPOSITORY,
   DATABASE_PORT,
+  QR_SOURCE_REPOSITORY,
+  SURVEY_REPOSITORY,
 } from '../src/database/database.constants';
 
 import { apiTestEnvironment as environment } from './api-test-environment';
@@ -201,6 +205,59 @@ const createApplication = async (input?: {
       Promise.resolve(0),
     ),
   } as unknown as AuthenticationRepository;
+  const surveyRepository = {
+    appendSurveyAudit: vi.fn<SurveyRepository['appendSurveyAudit']>(() => Promise.resolve()),
+    createDraftFromPublished: vi.fn<SurveyRepository['createDraftFromPublished']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    createSurvey: vi.fn<SurveyRepository['createSurvey']>(() => Promise.resolve('APPLIED')),
+    findSurvey: vi.fn<SurveyRepository['findSurvey']>(() => Promise.resolve(undefined)),
+    findVersion: vi.fn<SurveyRepository['findVersion']>(() => Promise.resolve(undefined)),
+    listSurveys: vi.fn<SurveyRepository['listSurveys']>(() => Promise.resolve({ items: [] })),
+    publishDraft: vi.fn<SurveyRepository['publishDraft']>(() => Promise.resolve('APPLIED')),
+    saveDraft: vi.fn<SurveyRepository['saveDraft']>(() => Promise.resolve('APPLIED')),
+  } satisfies SurveyRepository;
+  const qrSourceRepository = {
+    appendQrSourceAudit: vi.fn<QrSourceRepository['appendQrSourceAudit']>(() => Promise.resolve()),
+    bindSource: vi.fn<QrSourceRepository['bindSource']>(() => Promise.resolve('APPLIED')),
+    createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
+    findBindingHistory: vi.fn<QrSourceRepository['findBindingHistory']>(() => Promise.resolve([])),
+    findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>((publicReference, locale) =>
+      Promise.resolve({
+        category: 'NURSING',
+        direction: locale === 'ar' ? 'rtl' : 'ltr',
+        locale,
+        lowRatingValidationMessage: 'Please explain.',
+        publicSourceReference: publicReference,
+        publishedAt: new Date('2026-08-04T10:00:00.000Z'),
+        questions: [],
+        surveyVersionReference: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        thankYouMessage: 'Thank you.',
+        title: 'Patient experience',
+      }),
+    ),
+    findSource: vi.fn<QrSourceRepository['findSource']>(() =>
+      Promise.resolve({
+        createdAt: new Date('2026-08-04T10:00:00.000Z'),
+        machineCode: 'nursing_floor_one',
+        publicReference: `qrs_${'a'.repeat(43)}`,
+        reference: targetUserId,
+        status: 'INACTIVE',
+        updatedAt: new Date('2026-08-04T10:00:00.000Z'),
+        version: 1,
+      }),
+    ),
+    listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
+    rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    transitionSource: vi.fn<QrSourceRepository['transitionSource']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    withdrawSurveyVersion: vi.fn<QrSourceRepository['withdrawSurveyVersion']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+  } satisfies QrSourceRepository;
   const moduleReference = await Test.createTestingModule({
     imports: [AppModule.register(environment)],
   })
@@ -214,6 +271,10 @@ const createApplication = async (input?: {
     .useValue(administrationRepository)
     .overrideProvider(AUTHENTICATION_REPOSITORY)
     .useValue(authenticationRepository)
+    .overrideProvider(SURVEY_REPOSITORY)
+    .useValue(surveyRepository)
+    .overrideProvider(QR_SOURCE_REPOSITORY)
+    .useValue(qrSourceRepository)
     .compile();
   const application = moduleReference.createNestApplication<NestExpressApplication>();
   configureApiApplication(application, environment);
@@ -421,5 +482,182 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ reasonCode: 'SECURITY_RESPONSE' })
       .expect(201, { data: { revoked: 0 } });
+  });
+
+  it('enforces survey permissions, strict DTO validation, and opaque references', async () => {
+    const permitted = await createApplication({
+      permissions: ['survey.create', 'survey.edit_draft', 'survey.publish', 'survey.read'],
+    });
+    await request(permitted.getHttpServer())
+      .get('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200, { data: { items: [] } });
+    await request(permitted.getHttpServer())
+      .post('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ category: 'DOCTORS', machineCode: 'patient_experience', unsafe: true })
+      .expect(400);
+    await request(permitted.getHttpServer())
+      .get('/api/v1/admin/surveys/not-a-reference')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(400);
+
+    const denied = await createApplication({ permissions: [] });
+    await request(denied.getHttpServer())
+      .get('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(403);
+  });
+
+  it('requires CSRF for survey writes and step-up for publication', async () => {
+    const application = await createApplication({
+      permissions: ['survey.create', 'survey.publish'],
+    });
+    await request(application.getHttpServer())
+      .post('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .send({ category: 'DOCTORS', machineCode: 'patient_experience' })
+      .expect(403);
+    await request(application.getHttpServer())
+      .post(`/api/v1/admin/survey-versions/${targetUserId}/publish`)
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1 })
+      .expect(403);
+  });
+
+  it('enforces QR-source authentication, permission, step-up, CSRF, and strict DTOs', async () => {
+    const permitted = await createApplication({
+      permissions: ['qr_source.manage', 'qr_source.read'],
+    });
+    const server = permitted.getHttpServer();
+    await request(server).get('/api/v1/admin/qr-sources').expect(401);
+    await request(server)
+      .get('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200, { data: { items: [] } });
+    await request(server)
+      .post('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ machineCode: 'nursing_floor_one' })
+      .expect(403);
+    await request(server)
+      .post('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=step-up-session')
+      .send({ machineCode: 'nursing_floor_one' })
+      .expect(403);
+    await request(server)
+      .post('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ machineCode: 'nursing_floor_one', publicReference: 'caller-selected' })
+      .expect(400);
+    const created = await request(server)
+      .post('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ machineCode: 'nursing_floor_one' })
+      .expect(201);
+    expect(JSON.stringify(created.body)).toMatch(/"status":"INACTIVE"/u);
+    expect(JSON.stringify(created.body)).toMatch(/"publicReference":"qrs_[A-Za-z0-9_-]{43}"/u);
+
+    const denied = await createApplication({ permissions: [] });
+    await request(denied.getHttpServer())
+      .get('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(403);
+  });
+
+  it('serves bounded safe QR artifacts only to authorized administration', async () => {
+    const application = await createApplication({ permissions: ['qr_source.manage'] });
+    const response = await request(application.getHttpServer())
+      .get(`/api/v1/admin/qr-sources/${targetUserId}/qr.svg?size=256&margin=2`)
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200);
+    expect(response.headers['content-type']).toMatch(/^image\/svg\+xml/iu);
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(response.headers['content-disposition']).toBe(
+      `attachment; filename="qr-source-${targetUserId}.svg"`,
+    );
+    await request(application.getHttpServer())
+      .get(`/api/v1/admin/qr-sources/${targetUserId}/qr.svg?size=4096`)
+      .set('Cookie', 'm_s=standard-session')
+      .expect(400);
+    await request(application.getHttpServer())
+      .get(`/api/v1/admin/qr-sources/${targetUserId}/qr.svg?payload=https://attacker.example`)
+      .set('Cookie', 'm_s=standard-session')
+      .expect(400);
+  });
+
+  it('exposes versioned QR binding, lifecycle, rotation, and withdrawal commands', async () => {
+    const application = await createApplication({
+      permissions: ['qr_source.manage', 'survey.publish'],
+    });
+    const server = application.getHttpServer();
+    const headers = (operation: SuperTestOperation): SuperTestOperation =>
+      operation.set('Cookie', 'm_s=step-up-session').set('x-csrf-token', 'synthetic-csrf-token');
+    await headers(request(server).post(`/api/v1/admin/qr-sources/${targetUserId}/bindings`))
+      .send({
+        context: { departmentReference: assignmentReference },
+        expectedVersion: 1,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionReference: eligibilityReference,
+      })
+      .expect(201, { data: { status: 'BOUND' } });
+    for (const [action, expectedVersion, status] of [
+      ['activate', 2, 'ACTIVE'],
+      ['suspend', 3, 'SUSPENDED'],
+      ['reactivate', 4, 'ACTIVE'],
+      ['retire', 5, 'RETIRED'],
+    ] as const) {
+      await headers(request(server).post(`/api/v1/admin/qr-sources/${targetUserId}/${action}`))
+        .send({ expectedVersion, reason: 'ADMINISTRATIVE' })
+        .expect(201, { data: { status } });
+    }
+    const rotated = await headers(
+      request(server).post(`/api/v1/admin/qr-sources/${targetUserId}/rotate-public-reference`),
+    )
+      .send({ expectedVersion: 6 })
+      .expect(201);
+    expect(JSON.stringify(rotated.body)).toMatch(/qrs_[A-Za-z0-9_-]{43}/u);
+    await headers(
+      request(server).post(`/api/v1/admin/survey-versions/${eligibilityReference}/withdraw`),
+    )
+      .send({ expectedVersion: 2, note: 'Governed synthetic withdrawal.' })
+      .expect(201, { data: { status: 'WITHDRAWN' } });
+
+    const qrOnly = await createApplication({ permissions: ['qr_source.manage'] });
+    await request(qrOnly.getHttpServer())
+      .post(`/api/v1/admin/survey-versions/${eligibilityReference}/withdraw`)
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 2 })
+      .expect(403);
+  });
+
+  it('resolves only allowlisted localized public manifests without cookies or mutations', async () => {
+    const application = await createApplication();
+    const server = application.getHttpServer();
+    const publicReference = `qrs_${'a'.repeat(43)}`;
+    const arabic = await request(server)
+      .get(`/api/v1/public/survey-sources/${publicReference}?locale=ar`)
+      .expect(200);
+    expect(JSON.stringify(arabic.body)).toMatch(/"direction":"rtl".*"locale":"ar"/u);
+    expect(arabic.headers['cache-control']).toContain('no-store');
+    expect(arabic.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(arabic.body)).not.toMatch(
+      /administrationReference|database|createdBy|departmentReference|token|session/iu,
+    );
+    await request(server).get('/api/v1/public/survey-sources/not-a-source?locale=en').expect(404);
+    await request(server)
+      .get(`/api/v1/public/survey-sources/${publicReference}?locale=de`)
+      .expect(400);
+    await request(server)
+      .post(`/api/v1/public/survey-sources/${publicReference}`)
+      .send({ answers: [] })
+      .expect(404);
   });
 });

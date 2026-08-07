@@ -3,10 +3,10 @@
 ## Current state
 
 - Project: Medar Patient Experience Platform
-- Date: August 4, 2026
+- Date: August 6, 2026
 - Current phase: Phase 4 - Survey Domain
-- Phase status: **PHASE 3 APPROVED — READY FOR SURVEY DOMAIN IMPLEMENTATION**
-- Current workstream: Phase 3A, Phase 3B1, Phase 3B2, Phase 3C1, and Phase 3C2 are project-owner approved; Survey Domain implementation is the next governed workstream; production approval remains pending
+- Phase status: **PHASE 4 APPROVED — READY FOR RESPONSE DOMAIN IMPLEMENTATION**
+- Current workstream: Phase 4A/4B cores and Phase 4C1 interactive administration/read-only demonstration UX are project-owner approved at the reviewed implementation commit; Response Domain implementation is the next separately governed workstream, while every staging and production gate remains pending
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
@@ -47,6 +47,20 @@ Phase 3C2 implements the protected TR/AR/EN administration shell, bounded user l
 Mutable role-permission administration, bulk administration, final production Entra and Conditional Access policy, final production session-duration governance, final production cookie-domain configuration, approved break-glass policy, provider-wide revocation, and concurrent-session limits remain deferred or unapproved. Survey, QR, response, case, reporting, notification, and other unrelated business modules remain unimplemented at the Phase 3 approval checkpoint.
 
 The project owner explicitly approved the verified Phase 3A through Phase 3C2 implementation on 2026-08-04 at commit `76a9adeca081b3a7fa77199a5b67f259b4943a33`. The approval is recorded in `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`. It authorizes entry into the separately governed Survey Domain implementation workstream; it is not production approval and does not close any deferred production or pilot decision.
+
+## Phase 4 progress
+
+Phase 4A implements the governed survey-definition aggregate: reusable templates, draft/published/withdrawn versions, immutable published content, TR/AR/EN managed content, ordered rating/free-text/single-choice questions, fixed Version 1 conditional-comment policy, structured readiness, protected administration APIs, publication records, and transactional audit/outbox evidence. The additive migration and domain, HTTP, and PostgreSQL suites are documented in `docs/phase-4/`.
+
+Phase 4A is ready for project-owner review only. QR sources/activation, public survey collection, responses, cases, reporting, notifications, production content approval, and deployment are not included. DEC-031 and all other production/pilot gates remain open.
+
+Phase 4B implements QR-source lifecycle and rotation, effective-dated bindings to immutable published versions, constrained source context, withdrawal-driven unavailability, localized read-only public manifests, authenticated QR artifacts, optimistic concurrency, and transactional audit/outbox evidence. No response, answer, patient session/contact, case, report, notification, organization CRUD, staff QR UI, or production content/source is included.
+
+Phase 4C1 implements the protected localized survey and QR administration UX, multilingual read-only public rendering, and an isolated synthetic PostgreSQL 18.3 demonstration harness. The UX uses the real Phase 4A/4B APIs, session/authorization/CSRF/step-up boundaries, and optimistic concurrency. It introduces no response endpoint, response persistence, authentication bypass, production content, or production deployment.
+
+Phase 4C2 completed formal review at implementation commit `aaef2e24e39c11bd68c5968670dc8bbf9900b620`. Current Windows and fresh isolated PostgreSQL 18.3 verification passes 202 regular/coverage tests, 34 integration tests, 32 focused Phase 4C1 tests, all six migrations, a 59-route production build, dependency and peer checks, demo smoke, and the combined quality gate. The owner-approved disabled public submit affordance performs no request and persists no answers. The closure checklist supplied the evidence for the subsequent explicit owner decision and authorized no merge, staging, or production deployment by itself.
+
+The project owner explicitly approved the verified Phase 4A through Phase 4C1 implementation on 2026-08-06 at commit `aaef2e24e39c11bd68c5968670dc8bbf9900b620`. The approval is recorded in `docs/phase-4/PHASE_4_OWNER_APPROVAL.md`. It authorizes entry into the separately governed Response Domain implementation workstream; it does not approve production use or deployment and does not close DEC-031, manual assistive-technology/device acceptance, separate-phone confirmation, or any production gate.
 
 ## Open production and pilot gates
 

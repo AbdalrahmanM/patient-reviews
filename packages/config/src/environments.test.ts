@@ -9,6 +9,7 @@ import {
 
 const validApiEnvironment = {
   API_BODY_LIMIT_BYTES: '102400',
+  PUBLIC_SURVEY_BASE_URL: 'http://localhost:3000',
   API_CORS_ORIGINS: 'http://localhost:3000, https://example.test/path',
   API_HOST: '127.0.0.1',
   API_PORT: '3001',
@@ -93,6 +94,22 @@ describe('environment parsing', () => {
 
   it('requires secure HTTPS authentication configuration in production', () => {
     expect(() => parseApiEnvironment({ ...validApiEnvironment, NODE_ENV: 'production' })).toThrow();
+  });
+
+  it('accepts localhost HTTP only outside production and rejects unsafe public survey bases', () => {
+    expect(parseApiEnvironment(validApiEnvironment).PUBLIC_SURVEY_BASE_URL).toBe(
+      'http://localhost:3000',
+    );
+    for (const PUBLIC_SURVEY_BASE_URL of [
+      'http://survey.example.test',
+      'https://user:password@survey.example.test',
+      'https://survey.example.test/path',
+      'https://survey.example.test?redirect=https://evil.example',
+    ]) {
+      expect(() =>
+        parseApiEnvironment({ ...validApiEnvironment, PUBLIC_SURVEY_BASE_URL }),
+      ).toThrow();
+    }
   });
 
   it('rejects invalid timeout ordering and encryption keys', () => {

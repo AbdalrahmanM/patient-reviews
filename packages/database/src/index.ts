@@ -47,12 +47,38 @@ import type {
   SetIdentityStatusInput,
   SetUserStatusInput,
   UpdateAdminAssignmentPeriodInput,
+  SurveyRepository,
+  SurveyAuditInput,
+  SurveyPageQuery,
+  SurveyPageContract,
+  SurveyDetailContract,
+  SurveyVersionContract,
+  SurveyMutationResult,
+  CreateSurveyPersistenceInput,
+  CreateSurveyDraftPersistenceInput,
+  SaveSurveyDraftPersistenceInput,
+  PublishSurveyDraftPersistenceInput,
+  QrSourceRepository,
+  QrSourcePageQuery,
+  QrSourcePageContract,
+  QrSourceDetailContract,
+  QrSourceBindingContract,
+  PublicSurveyManifest,
+  Locale,
+  CreateQrSourcePersistenceInput,
+  BindQrSourcePersistenceInput,
+  TransitionQrSourcePersistenceInput,
+  RotateQrSourceReferencePersistenceInput,
+  WithdrawSurveyVersionPersistenceInput,
+  QrSourceMutationResult,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
 import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
 import { createPrismaClient } from './prisma-client';
+import { PrismaQrSourceRepository } from './qr-source.repository';
+import { PrismaSurveyRepository } from './survey.repository';
 
 export interface DatabasePort {
   connect(): Promise<void>;
@@ -76,18 +102,24 @@ export class DatabaseClient
     AdministrationRepository,
     AuthenticationRepository,
     AuthorizationAdministrationRepository,
+    QrSourceRepository,
+    SurveyRepository,
     DatabasePort
 {
   readonly #client;
   readonly #authorizationRepository;
   readonly #authenticationRepository;
   readonly #administrationRepository;
+  readonly #surveyRepository;
+  readonly #qrSourceRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
     this.#authorizationRepository = new PrismaAuthorizationRepository(this.#client);
     this.#authenticationRepository = new PrismaAuthenticationRepository(this.#client);
     this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
+    this.#surveyRepository = new PrismaSurveyRepository(this.#client);
+    this.#qrSourceRepository = new PrismaQrSourceRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -100,6 +132,95 @@ export class DatabaseClient
 
   public async isReady(): Promise<boolean> {
     return evaluateDatabaseReadiness(async () => this.#client.$queryRaw`SELECT 1`);
+  }
+
+  public async appendSurveyAudit(input: SurveyAuditInput): Promise<void> {
+    await this.#surveyRepository.appendSurveyAudit(input);
+  }
+
+  public async listSurveys(query: SurveyPageQuery): Promise<SurveyPageContract> {
+    return this.#surveyRepository.listSurveys(query);
+  }
+
+  public async findSurvey(reference: string): Promise<SurveyDetailContract | undefined> {
+    return this.#surveyRepository.findSurvey(reference);
+  }
+
+  public async findVersion(reference: string): Promise<SurveyVersionContract | undefined> {
+    return this.#surveyRepository.findVersion(reference);
+  }
+
+  public async createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.createSurvey(input);
+  }
+
+  public async createDraftFromPublished(
+    input: CreateSurveyDraftPersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.createDraftFromPublished(input);
+  }
+
+  public async saveDraft(input: SaveSurveyDraftPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.saveDraft(input);
+  }
+
+  public async publishDraft(
+    input: PublishSurveyDraftPersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.publishDraft(input);
+  }
+
+  public async appendQrSourceAudit(input: SurveyAuditInput): Promise<void> {
+    await this.#qrSourceRepository.appendQrSourceAudit(input);
+  }
+
+  public async listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract> {
+    return this.#qrSourceRepository.listSources(query);
+  }
+
+  public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {
+    return this.#qrSourceRepository.findSource(reference);
+  }
+
+  public async findBindingHistory(
+    reference: string,
+  ): Promise<readonly QrSourceBindingContract[] | undefined> {
+    return this.#qrSourceRepository.findBindingHistory(reference);
+  }
+
+  public async findPublicManifest(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicSurveyManifest | undefined> {
+    return this.#qrSourceRepository.findPublicManifest(publicReference, locale);
+  }
+
+  public async createSource(
+    input: CreateQrSourcePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.createSource(input);
+  }
+
+  public async bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.bindSource(input);
+  }
+
+  public async transitionSource(
+    input: TransitionQrSourcePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.transitionSource(input);
+  }
+
+  public async rotatePublicReference(
+    input: RotateQrSourceReferencePersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.rotatePublicReference(input);
+  }
+
+  public async withdrawSurveyVersion(
+    input: WithdrawSurveyVersionPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.withdrawSurveyVersion(input);
   }
 
   public async findAuthorizationSnapshot(

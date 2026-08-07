@@ -2,6 +2,7 @@ import type { ApiEnvironment } from '@medar/config';
 
 export const apiTestEnvironment: ApiEnvironment = {
   API_BODY_LIMIT_BYTES: 16_384,
+  PUBLIC_SURVEY_BASE_URL: 'http://localhost:3000',
   API_CORS_ORIGINS: ['http://localhost:3000'],
   API_HOST: '127.0.0.1',
   API_PORT: 3001,

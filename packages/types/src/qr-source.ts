@@ -1,0 +1,181 @@
+import type { SurveyAuditInput, SurveyCategory } from './survey';
+
+type Locale = 'tr' | 'ar' | 'en';
+
+export const qrSourceStatuses = ['INACTIVE', 'ACTIVE', 'SUSPENDED', 'RETIRED'] as const;
+export type QrSourceStatus = (typeof qrSourceStatuses)[number];
+
+export const qrBindingReasons = [
+  'INITIAL_ASSIGNMENT',
+  'SURVEY_VERSION_CHANGE',
+  'CONTEXT_CHANGE',
+  'CORRECTION',
+] as const;
+export type QrBindingReason = (typeof qrBindingReasons)[number];
+
+export const qrLifecycleReasons = [
+  'ADMINISTRATIVE',
+  'COMPROMISED',
+  'SUSPICIOUS_MISUSE',
+  'MATERIAL_CONTEXT_MOVE',
+  'SURVEY_UNAVAILABLE',
+] as const;
+export type QrLifecycleReason = (typeof qrLifecycleReasons)[number];
+
+export interface QrDistributionContext {
+  readonly departmentReference?: string;
+  readonly floorReference?: string;
+  readonly locationReference?: string;
+  readonly unitReference?: string;
+}
+
+export interface QrSourceBindingContract {
+  readonly context: QrDistributionContext;
+  readonly effectiveFrom: Date;
+  readonly endedAt?: Date;
+  readonly reason: QrBindingReason;
+  readonly surveyVersionReference: string;
+}
+
+export interface QrSourceSummaryContract {
+  readonly createdAt: Date;
+  readonly machineCode: string;
+  readonly publicReference: string;
+  readonly reference: string;
+  readonly status: QrSourceStatus;
+  readonly updatedAt: Date;
+  readonly version: number;
+}
+
+export interface QrSourceDetailContract extends QrSourceSummaryContract {
+  readonly activatedAt?: Date;
+  readonly currentBinding?: QrSourceBindingContract;
+  readonly lifecycleReason?: QrLifecycleReason;
+  readonly retiredAt?: Date;
+  readonly suspendedAt?: Date;
+}
+
+export interface QrSourcePageQuery {
+  readonly cursor?: string;
+  readonly limit: number;
+  readonly status?: QrSourceStatus;
+}
+
+export interface QrSourcePageContract {
+  readonly items: readonly QrSourceSummaryContract[];
+  readonly nextCursor?: string;
+}
+
+export interface PublicRatingLabel {
+  readonly label: string;
+  readonly value: number;
+}
+
+export interface PublicSurveyOption {
+  readonly code: string;
+  readonly isOther: boolean;
+  readonly label: string;
+}
+
+export interface PublicSurveyQuestion {
+  readonly code: string;
+  readonly helpText?: string;
+  readonly options: readonly PublicSurveyOption[];
+  readonly ratingLabels: readonly PublicRatingLabel[];
+  readonly required: boolean;
+  readonly text: string;
+  readonly type: 'RATING' | 'FREE_TEXT' | 'SINGLE_CHOICE';
+}
+
+export interface PublicSurveyManifest {
+  readonly category: SurveyCategory;
+  readonly conditionalCommentPolicy?: {
+    readonly maximumCharacters: 1000;
+    readonly minimumCharacters: 20;
+    readonly minimumWords: 4;
+    readonly targetQuestionCode: string;
+    readonly threshold: number;
+  };
+  readonly description?: string;
+  readonly direction: 'ltr' | 'rtl';
+  readonly introductoryText?: string;
+  readonly locale: Locale;
+  readonly lowRatingValidationMessage: string;
+  readonly publicSourceReference: string;
+  readonly publishedAt: Date;
+  readonly questions: readonly PublicSurveyQuestion[];
+  readonly surveyVersionReference: string;
+  readonly thankYouMessage: string;
+  readonly title: string;
+}
+
+export type QrSourceMutationResult =
+  'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND' | 'VERSION_UNAVAILABLE';
+
+export interface CreateQrSourcePersistenceInput {
+  readonly administrationReference: string;
+  readonly audit: SurveyAuditInput;
+  readonly createdAt: Date;
+  readonly createdById: string;
+  readonly machineCode: string;
+  readonly publicReference: string;
+}
+
+export interface BindQrSourcePersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly context: QrDistributionContext;
+  readonly createdById: string;
+  readonly effectiveFrom: Date;
+  readonly expectedVersion: number;
+  readonly reason: QrBindingReason;
+  readonly sourceReference: string;
+  readonly surveyVersionReference: string;
+}
+
+export interface TransitionQrSourcePersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly modifiedAt: Date;
+  readonly modifiedById: string;
+  readonly reason: QrLifecycleReason;
+  readonly sourceReference: string;
+  readonly targetStatus: Exclude<QrSourceStatus, 'INACTIVE'>;
+}
+
+export interface RotateQrSourceReferencePersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly modifiedAt: Date;
+  readonly modifiedById: string;
+  readonly newPublicReference: string;
+  readonly sourceReference: string;
+}
+
+export interface WithdrawSurveyVersionPersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly bindingsAudit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly note?: string;
+  readonly versionReference: string;
+  readonly withdrawnAt: Date;
+}
+
+export interface QrSourceRepository {
+  appendQrSourceAudit(input: SurveyAuditInput): Promise<void>;
+  bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
+  createSource(input: CreateQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
+  findBindingHistory(reference: string): Promise<readonly QrSourceBindingContract[] | undefined>;
+  findPublicManifest(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicSurveyManifest | undefined>;
+  findSource(reference: string): Promise<QrSourceDetailContract | undefined>;
+  listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
+  rotatePublicReference(
+    input: RotateQrSourceReferencePersistenceInput,
+  ): Promise<QrSourceMutationResult>;
+  transitionSource(input: TransitionQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
+  withdrawSurveyVersion(
+    input: WithdrawSurveyVersionPersistenceInput,
+  ): Promise<QrSourceMutationResult>;
+}

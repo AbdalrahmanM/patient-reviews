@@ -1,0 +1,307 @@
+import { randomUUID } from 'node:crypto';
+
+import type { ApiEnvironment } from '@medar/config';
+import type {
+  PublicSurveyManifest,
+  QrSourceBindingContract,
+  QrSourceDetailContract,
+  QrSourceMutationResult,
+  QrSourcePageContract,
+  QrSourceRepository,
+  SurveyAuditInput,
+  VerifiedRequestPrincipal,
+} from '@medar/types';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import QRCode from 'qrcode';
+
+import { QR_SOURCE_REPOSITORY } from '../database/database.constants';
+
+import {
+  assertDistributionContext,
+  assertQrSourceMachineCode,
+  canonicalPublicSurveyUrl,
+  generatePublicSourceReference,
+} from './qr-source.domain';
+import type {
+  BindQrSourceDto,
+  CreateQrSourceDto,
+  LifecycleTransitionDto,
+  QrArtifactQueryDto,
+  QrSourceListDto,
+  VersionPreconditionDto,
+  WithdrawSurveyVersionDto,
+} from './qr-source.dto';
+
+export interface QrSourceRequestContext {
+  readonly correlationId: string;
+  readonly principal: VerifiedRequestPrincipal;
+  readonly requestId: string;
+}
+
+const audit = (
+  context: QrSourceRequestContext,
+  action: string,
+  targetType: string,
+  targetId?: string,
+  outcome: SurveyAuditInput['outcome'] = 'SUCCESS',
+  reasonCode?: string,
+): SurveyAuditInput => ({
+  action,
+  actorId: context.principal.internalUserId,
+  actorType: 'STAFF',
+  authenticationStrength: context.principal.authenticationStrength,
+  correlationId: context.correlationId,
+  eventId: randomUUID(),
+  occurredAtUtc: new Date(),
+  outcome,
+  ...(reasonCode === undefined ? {} : { reasonCode }),
+  requestId: context.requestId,
+  safeMetadata: { state: outcome === 'SUCCESS' ? 'APPLIED' : 'REJECTED' },
+  sourceChannel: 'API',
+  ...(targetId === undefined ? {} : { targetId }),
+  targetType,
+});
+
+const throwForMutation = (result: QrSourceMutationResult): void => {
+  if (result === 'APPLIED') return;
+  if (result === 'NOT_FOUND') throw new NotFoundException('QR source was not found.');
+  if (result === 'VERSION_UNAVAILABLE') {
+    throw new ConflictException('The requested published survey version is unavailable.');
+  }
+  if (result === 'DUPLICATE') throw new ConflictException('QR source already exists.');
+  throw new ConflictException('QR source state changed; refresh and try again.');
+};
+
+@Injectable()
+export class QrSourceService {
+  readonly #publicBaseUrl: string;
+
+  public constructor(
+    @Inject(QR_SOURCE_REPOSITORY) private readonly repository: QrSourceRepository,
+    config: ConfigService<ApiEnvironment, true>,
+  ) {
+    this.#publicBaseUrl = config.getOrThrow('PUBLIC_SURVEY_BASE_URL', { infer: true });
+  }
+
+  public async list(
+    query: QrSourceListDto,
+    context: QrSourceRequestContext,
+  ): Promise<QrSourcePageContract> {
+    const result = await this.repository.listSources(query);
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'QR_SOURCE_ADMIN_LIST_ACCESSED', 'QrSource'),
+    );
+    return result;
+  }
+
+  public async detail(
+    reference: string,
+    context: QrSourceRequestContext,
+  ): Promise<QrSourceDetailContract & { readonly canonicalUrl: string }> {
+    const source = await this.repository.findSource(reference);
+    if (source === undefined) throw new NotFoundException('QR source was not found.');
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'QR_SOURCE_VIEWED', 'QrSource', reference),
+    );
+    return {
+      ...source,
+      canonicalUrl: canonicalPublicSurveyUrl(this.#publicBaseUrl, source.publicReference),
+    };
+  }
+
+  public async bindingHistory(
+    reference: string,
+    context: QrSourceRequestContext,
+  ): Promise<readonly QrSourceBindingContract[]> {
+    const bindings = await this.repository.findBindingHistory(reference);
+    if (bindings === undefined) throw new NotFoundException('QR source was not found.');
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'QR_SOURCE_VIEWED', 'QrSource', reference),
+    );
+    return bindings;
+  }
+
+  public async create(
+    body: CreateQrSourceDto,
+    context: QrSourceRequestContext,
+  ): Promise<{
+    readonly canonicalUrl: string;
+    readonly publicReference: string;
+    readonly reference: string;
+    readonly status: 'INACTIVE';
+  }> {
+    assertQrSourceMachineCode(body.machineCode);
+    const reference = randomUUID();
+    const publicReference = generatePublicSourceReference();
+    const result = await this.repository.createSource({
+      administrationReference: reference,
+      audit: audit(context, 'QR_SOURCE_CREATED', 'QrSource', reference),
+      createdAt: new Date(),
+      createdById: context.principal.internalUserId,
+      machineCode: body.machineCode,
+      publicReference,
+    });
+    throwForMutation(result);
+    return {
+      canonicalUrl: canonicalPublicSurveyUrl(this.#publicBaseUrl, publicReference),
+      publicReference,
+      reference,
+      status: 'INACTIVE' as const,
+    };
+  }
+
+  public async bind(
+    reference: string,
+    body: BindQrSourceDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    assertDistributionContext(body.context);
+    const existing = await this.repository.findBindingHistory(reference);
+    if (existing === undefined) throw new NotFoundException('QR source was not found.');
+    const action = existing.length === 0 ? 'QR_SOURCE_BOUND' : 'QR_SOURCE_REBOUND';
+    const result = await this.repository.bindSource({
+      audit: audit(context, action, 'QrSource', reference),
+      context: body.context,
+      createdById: context.principal.internalUserId,
+      effectiveFrom: new Date(),
+      expectedVersion: body.expectedVersion,
+      reason: body.reason,
+      sourceReference: reference,
+      surveyVersionReference: body.surveyVersionReference,
+    });
+    await this.handleConflict(result, context, action, reference);
+  }
+
+  public async transition(
+    reference: string,
+    body: LifecycleTransitionDto,
+    targetStatus: 'ACTIVE' | 'SUSPENDED' | 'RETIRED',
+    action: string,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.transitionSource({
+      audit: audit(context, action, 'QrSource', reference),
+      expectedVersion: body.expectedVersion,
+      modifiedAt: new Date(),
+      modifiedById: context.principal.internalUserId,
+      reason: body.reason,
+      sourceReference: reference,
+      targetStatus,
+    });
+    await this.handleConflict(result, context, action, reference);
+  }
+
+  public async rotate(
+    reference: string,
+    body: VersionPreconditionDto,
+    context: QrSourceRequestContext,
+  ): Promise<{ readonly canonicalUrl: string; readonly publicReference: string }> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const newPublicReference = generatePublicSourceReference();
+      const result = await this.repository.rotatePublicReference({
+        audit: audit(context, 'QR_SOURCE_PUBLIC_REFERENCE_ROTATED', 'QrSource', reference),
+        expectedVersion: body.expectedVersion,
+        modifiedAt: new Date(),
+        modifiedById: context.principal.internalUserId,
+        newPublicReference,
+        sourceReference: reference,
+      });
+      if (result === 'DUPLICATE') continue;
+      await this.handleConflict(result, context, 'QR_SOURCE_PUBLIC_REFERENCE_ROTATED', reference);
+      return {
+        canonicalUrl: canonicalPublicSurveyUrl(this.#publicBaseUrl, newPublicReference),
+        publicReference: newPublicReference,
+      };
+    }
+    throw new ServiceUnavailableException('A source reference could not be generated.');
+  }
+
+  public async artifact(
+    reference: string,
+    query: QrArtifactQueryDto,
+    format: 'svg' | 'png',
+    context: QrSourceRequestContext,
+  ): Promise<{ readonly body: Buffer | string; readonly filename: string; readonly type: string }> {
+    const source = await this.repository.findSource(reference);
+    if (source === undefined) throw new NotFoundException('QR source was not found.');
+    const url = canonicalPublicSurveyUrl(this.#publicBaseUrl, source.publicReference);
+    const options = { errorCorrectionLevel: 'M' as const, margin: query.margin, width: query.size };
+    const body =
+      format === 'svg'
+        ? await QRCode.toString(url, { ...options, type: 'svg' })
+        : await QRCode.toBuffer(url, { ...options, type: 'png' });
+    if (
+      format === 'svg' &&
+      /<script|foreignObject|\bon\w+=|(?:href|src)=["'](?:https?:|\/\/|data:)/i.test(body as string)
+    ) {
+      throw new ServiceUnavailableException('QR artifact generation failed.');
+    }
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'QR_SOURCE_ARTIFACT_GENERATED', 'QrSource', reference),
+    );
+    return {
+      body,
+      filename: `qr-source-${reference}.${format}`,
+      type: format === 'svg' ? 'image/svg+xml; charset=utf-8' : 'image/png',
+    };
+  }
+
+  public async resolve(
+    publicReference: string,
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<PublicSurveyManifest> {
+    const manifest = await this.repository.findPublicManifest(publicReference, locale);
+    if (manifest === undefined) throw new NotFoundException('Survey source is unavailable.');
+    return manifest;
+  }
+
+  public async withdraw(
+    versionReference: string,
+    body: WithdrawSurveyVersionDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.withdrawSurveyVersion({
+      audit: audit(context, 'SURVEY_VERSION_WITHDRAWN', 'SurveyVersion', versionReference),
+      bindingsAudit: audit(
+        context,
+        'QR_BINDINGS_UNAVAILABLE_AFTER_WITHDRAWAL',
+        'SurveyVersion',
+        versionReference,
+      ),
+      expectedVersion: body.expectedVersion,
+      ...(body.note === undefined ? {} : { note: body.note }),
+      versionReference,
+      withdrawnAt: new Date(),
+    });
+    await this.handleConflict(result, context, 'SURVEY_VERSION_WITHDRAWN', versionReference);
+  }
+
+  private async handleConflict(
+    result: QrSourceMutationResult,
+    context: QrSourceRequestContext,
+    attemptedAction: string,
+    reference: string,
+  ): Promise<void> {
+    if (result === 'CONFLICT') {
+      await this.repository.appendQrSourceAudit({
+        ...audit(
+          context,
+          'QR_SOURCE_CONFLICT_REJECTED',
+          'QrSource',
+          reference,
+          'DENIED',
+          'STALE_WRITE',
+        ),
+        safeMetadata: { attemptedAction, state: 'REJECTED' },
+      });
+    }
+    throwForMutation(result);
+  }
+}

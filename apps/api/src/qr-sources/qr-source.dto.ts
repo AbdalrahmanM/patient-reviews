@@ -1,0 +1,118 @@
+import { Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+const machineCodePattern = /^[a-z][a-z0-9_]{2,79}$/;
+
+export class QrSourceListDto {
+  @IsOptional()
+  @IsUUID('4')
+  public cursor?: string;
+
+  @IsInt()
+  @IsOptional()
+  @Max(50)
+  @Min(1)
+  @Type(() => Number)
+  public limit = 25;
+
+  @IsIn(['INACTIVE', 'ACTIVE', 'SUSPENDED', 'RETIRED'])
+  @IsOptional()
+  public status?: 'INACTIVE' | 'ACTIVE' | 'SUSPENDED' | 'RETIRED';
+}
+
+export class CreateQrSourceDto {
+  @IsString()
+  @Matches(machineCodePattern)
+  public machineCode!: string;
+}
+
+export class VersionPreconditionDto {
+  @IsInt()
+  @Min(1)
+  public expectedVersion!: number;
+}
+
+export class QrDistributionContextDto {
+  @IsOptional()
+  @IsUUID('4')
+  public departmentReference?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  public floorReference?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  public locationReference?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  public unitReference?: string;
+}
+
+export class BindQrSourceDto extends VersionPreconditionDto {
+  @Type(() => QrDistributionContextDto)
+  @ValidateNested()
+  public context!: QrDistributionContextDto;
+
+  @IsIn(['INITIAL_ASSIGNMENT', 'SURVEY_VERSION_CHANGE', 'CONTEXT_CHANGE', 'CORRECTION'])
+  public reason!: 'INITIAL_ASSIGNMENT' | 'SURVEY_VERSION_CHANGE' | 'CONTEXT_CHANGE' | 'CORRECTION';
+
+  @IsUUID('4')
+  public surveyVersionReference!: string;
+}
+
+export class LifecycleTransitionDto extends VersionPreconditionDto {
+  @IsIn([
+    'ADMINISTRATIVE',
+    'COMPROMISED',
+    'SUSPICIOUS_MISUSE',
+    'MATERIAL_CONTEXT_MOVE',
+    'SURVEY_UNAVAILABLE',
+  ])
+  public reason!:
+    | 'ADMINISTRATIVE'
+    | 'COMPROMISED'
+    | 'SUSPICIOUS_MISUSE'
+    | 'MATERIAL_CONTEXT_MOVE'
+    | 'SURVEY_UNAVAILABLE';
+}
+
+export class QrArtifactQueryDto {
+  @IsInt()
+  @IsOptional()
+  @Max(1024)
+  @Min(128)
+  @Type(() => Number)
+  public size = 512;
+
+  @IsInt()
+  @IsOptional()
+  @Max(8)
+  @Min(0)
+  @Type(() => Number)
+  public margin = 4;
+}
+
+export class PublicManifestQueryDto {
+  @IsIn(['tr', 'ar', 'en'])
+  public locale!: 'tr' | 'ar' | 'en';
+}
+
+export class WithdrawSurveyVersionDto extends VersionPreconditionDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  public note?: string;
+}
