@@ -28,6 +28,8 @@
 
 > Phase 4 owner approval (2026-08-06): the project owner approved the reviewed Phase 4 implementation at `aaef2e24e39c11bd68c5968670dc8bbf9900b620` and authorized transition to the separately governed Response Domain implementation workstream. The approval does not add response behavior, alter architecture, close DEC-031 or other production findings, or authorize staging or production deployment.
 
+> Phase 5 closure (2026-08-09): the Modular Monolith now contains API-owned anonymous response capture and follow-up Case boundaries, database-owned immutable response/answer and transactional Case/audit/outbox persistence, a separate optional daily-alert Worker foundation, and a protected Next.js Case operations UI. Case creation is synchronous with accepted low-rating responses; backend authorization remains permission-, scope-, explicit-deny-, and doctor-data-aware. The owner accepts this implementation boundary as complete for controlled-pilot deployment preparation. DEC-032, privacy/legal/content approval, secured deployment, target-environment smoke verification, and all production findings remain open; this is not deployment or real-data approval.
+
 ## Phase 0 reconciliation
 
 | Audit finding | Resolution |

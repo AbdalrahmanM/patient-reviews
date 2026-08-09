@@ -6,6 +6,16 @@ This matrix maps major source requirements to planning boundaries and verificati
 
 The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
+## Phase 5 implementation closure traceability
+
+| Concern | Closure evidence |
+| --- | --- |
+| Anonymous submission, validation, immutability, attribution, and idempotency | Phase 5A implementation, migration, tests, and `PHASE_5A_REVIEW_REPORT.md` |
+| Low-rating Case creation, priority, lifecycle, scope/RBAC, audit/outbox, and alert foundation | Phase 5B implementation, migration, tests, and `PHASE_5B_REVIEW_REPORT.md` |
+| Case queue/detail/filters/lifecycle UX, TR/AR/EN, RTL, and safe authorization handling | Phase 5C1 implementation, `PHASE_5C1_TEST_MATRIX.md`, and `PHASE_5C1_ADMIN_CASE_UI.md` |
+| Controlled-pilot implementation closure and deferred scope | `docs/phase-5/PHASE_5_IMPLEMENTATION_CLOSURE.md` |
+| Real-data and deployment gates | DEC-032, privacy/legal/content approval, secured deployment, and target-environment smoke remain required |
+
 ## Phase 5A implementation traceability
 
 | Requirement | Phase 5A evidence |
