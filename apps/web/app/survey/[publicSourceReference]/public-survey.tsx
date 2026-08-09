@@ -1,38 +1,77 @@
 'use client';
-import type { Locale, PublicSurveyManifest } from '@medar/types';
+import type { Locale, PublicSurveyManifest, ResponseAnswerValue } from '@medar/types';
 import type { ReactElement } from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
-const demoCopy: Readonly<
-  Record<Locale, { readonly notice: string; readonly unavailable: string }>
+const copy: Readonly<
+  Record<Locale, Record<'error' | 'notice' | 'retry' | 'submit' | 'submitting' | 'success', string>>
 > = {
   en: {
-    notice: 'Interactive preview: answers are not saved or sent.',
-    unavailable: 'Response submission is not available in this demonstration.',
+    error:
+      'Your response was not accepted. Check your answers or scan the current QR code and try again.',
+    notice: 'Your answers are submitted anonymously. Do not include contact details in comments.',
+    retry: 'Try again',
+    submit: 'Submit answers',
+    submitting: 'Submitting…',
+    success: 'Thank you. Your response was received.',
   },
   tr: {
-    notice: 'Etkileşimli önizleme: yanıtlar kaydedilmez veya gönderilmez.',
-    unavailable: 'Bu gösterimde yanıt gönderimi kullanılamaz.',
+    error:
+      'Yanıtınız kabul edilmedi. Yanıtları kontrol edin veya güncel QR kodunu tarayıp yeniden deneyin.',
+    notice: 'Yanıtlarınız anonim olarak gönderilir. Yorumlara iletişim bilgisi eklemeyin.',
+    retry: 'Yeniden dene',
+    submit: 'Yanıtları gönder',
+    submitting: 'Gönderiliyor…',
+    success: 'Teşekkürler. Yanıtınız alındı.',
   },
   ar: {
-    notice: 'معاينة تفاعلية: لا يتم حفظ الإجابات أو إرسالها.',
-    unavailable: 'إرسال الإجابات غير متاح في هذا العرض.',
+    error: 'لم يتم قبول إجابتك. تحقق من الإجابات أو امسح رمز QR الحالي ثم أعد المحاولة.',
+    notice: 'تُرسل إجاباتك دون الكشف عن هويتك. لا تضف بيانات اتصال في التعليقات.',
+    retry: 'إعادة المحاولة',
+    submit: 'إرسال الإجابات',
+    submitting: 'جارٍ الإرسال…',
+    success: 'شكرًا لك. تم استلام إجابتك.',
   },
 };
 
 export const PublicSurvey = ({
+  apiBaseUrl = 'http://localhost:3001',
   manifest,
 }: {
+  readonly apiBaseUrl?: string;
   readonly manifest: PublicSurveyManifest;
 }): ReactElement => {
   const [ratings, setRatings] = useState<Readonly<Record<string, number>>>({});
   const [choices, setChoices] = useState<Readonly<Record<string, string>>>({});
   const [comments, setComments] = useState<Readonly<Record<string, string>>>({});
+  const [submission, setSubmission] = useState<'editing' | 'submitting' | 'error' | 'success'>(
+    'editing',
+  );
+  const idempotencyKey = useRef<string | undefined>(undefined);
   const policy = manifest.conditionalCommentPolicy;
   const showConditional = useMemo(
     () => policy !== undefined && Object.values(ratings).some((value) => value <= policy.threshold),
     [policy, ratings],
   );
+  const complete = useMemo(
+    () =>
+      manifest.questions.every((question) => {
+        if (question.code === policy?.targetQuestionCode && !showConditional && !question.required)
+          return true;
+        if (!question.required && question.code !== policy?.targetQuestionCode) return true;
+        if (question.type === 'RATING') return ratings[question.code] !== undefined;
+        if (question.type === 'SINGLE_CHOICE') return choices[question.code] !== undefined;
+        const value = (comments[question.code] ?? '').trim().replace(/\s+/gu, ' ');
+        if (!showConditional || question.code !== policy?.targetQuestionCode)
+          return value.length > 0;
+        return (
+          value.length >= policy.minimumCharacters &&
+          (value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= policy.minimumWords
+        );
+      }),
+    [choices, comments, manifest.questions, policy, ratings, showConditional],
+  );
+
   return (
     <main className="public-shell" dir={manifest.direction} lang={manifest.locale}>
       <header className="public-header">
@@ -40,7 +79,7 @@ export const PublicSurvey = ({
           <span aria-hidden="true">M</span>
           <strong>Medar</strong>
         </div>
-        <nav aria-label={manifest.locale === 'en' ? 'Language' : 'Language / اللغة'}>
+        <nav aria-label="Language">
           {(['tr', 'ar', 'en'] as const).map((locale) => (
             <a
               aria-current={manifest.locale === locale ? 'page' : undefined}
@@ -54,7 +93,7 @@ export const PublicSurvey = ({
         </nav>
       </header>
       <section className="public-intro" aria-labelledby="survey-title">
-        <p className="experience-kicker">{demoCopy[manifest.locale].notice}</p>
+        <p className="experience-kicker">{copy[manifest.locale].notice}</p>
         <h1 id="survey-title">{manifest.title}</h1>
         {manifest.description === undefined ? null : <p>{manifest.description}</p>}
         {manifest.introductoryText === undefined ? null : <p>{manifest.introductoryText}</p>}
@@ -63,6 +102,51 @@ export const PublicSurvey = ({
         className="public-form"
         onSubmit={(event) => {
           event.preventDefault();
+          void (async (): Promise<void> => {
+            if (!complete || submission === 'submitting' || submission === 'success') return;
+            setSubmission('submitting');
+            idempotencyKey.current ??= crypto.randomUUID();
+            const answers: ResponseAnswerValue[] = [];
+            for (const question of manifest.questions) {
+              const ratingValue = ratings[question.code];
+              const optionCode = choices[question.code];
+              const textValue = comments[question.code]?.trim();
+              if (question.type === 'RATING' && ratingValue !== undefined)
+                answers.push({ questionCode: question.code, ratingValue, type: 'RATING' });
+              if (question.type === 'SINGLE_CHOICE' && optionCode !== undefined)
+                answers.push({ optionCode, questionCode: question.code, type: 'SINGLE_CHOICE' });
+              if (question.type === 'FREE_TEXT' && textValue !== undefined && textValue.length > 0)
+                answers.push({ questionCode: question.code, textValue, type: 'FREE_TEXT' });
+            }
+            try {
+              const response = await fetch(
+                `${apiBaseUrl}/api/v1/public/survey-sources/${encodeURIComponent(manifest.publicSourceReference)}/responses`,
+                {
+                  body: JSON.stringify({
+                    answers,
+                    locale: manifest.locale,
+                    surveyVersionReference: manifest.surveyVersionReference,
+                  }),
+                  credentials: 'omit',
+                  headers: {
+                    'content-type': 'application/json',
+                    'idempotency-key': idempotencyKey.current,
+                  },
+                  method: 'POST',
+                },
+              );
+              if (!response.ok) {
+                setSubmission('error');
+                return;
+              }
+              setRatings({});
+              setChoices({});
+              setComments({});
+              setSubmission('success');
+            } catch {
+              setSubmission('error');
+            }
+          })();
         }}
       >
         {manifest.questions.map((question) => {
@@ -71,7 +155,10 @@ export const PublicSurvey = ({
             <fieldset className="public-question" key={question.code}>
               <legend>
                 <span>{question.text}</span>
-                {question.required ? <span aria-label="required"> *</span> : null}
+                {question.required ||
+                (showConditional && question.code === policy?.targetQuestionCode) ? (
+                  <span aria-label="required"> *</span>
+                ) : null}
               </legend>
               {question.helpText === undefined ? null : (
                 <p className="question-help">{question.helpText}</p>
@@ -138,14 +225,18 @@ export const PublicSurvey = ({
           );
         })}
         <div aria-live="polite" className="demo-submit">
-          <button disabled type="button">
-            {manifest.locale === 'en'
-              ? 'Submit answers'
-              : manifest.locale === 'tr'
-                ? 'Yanıtları gönder'
-                : 'إرسال الإجابات'}
+          <button
+            disabled={!complete || submission === 'submitting' || submission === 'success'}
+            type="submit"
+          >
+            {submission === 'submitting'
+              ? copy[manifest.locale].submitting
+              : submission === 'error'
+                ? copy[manifest.locale].retry
+                : copy[manifest.locale].submit}
           </button>
-          <p>{demoCopy[manifest.locale].unavailable}</p>
+          {submission === 'error' ? <p role="alert">{copy[manifest.locale].error}</p> : null}
+          {submission === 'success' ? <p>{copy[manifest.locale].success}</p> : null}
         </div>
       </form>
       <footer>

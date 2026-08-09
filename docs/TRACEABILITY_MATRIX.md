@@ -6,6 +6,17 @@ This matrix maps major source requirements to planning boundaries and verificati
 
 The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
+## Phase 5A implementation traceability
+
+| Requirement | Phase 5A evidence |
+| --- | --- |
+| `FR-RESP-001`-`FR-RESP-006` | response endpoint/service, typed repository transaction, migration constraints, integration tests |
+| `FR-LOW-001`-`FR-LOW-005` | immutable conditional policy and tests for ratings 1–5 and missing/short/valid comments |
+| `FR-QR-004`-`FR-QR-010`, `FR-SURVEY-006` | server-derived source/binding/version, rendered-version precondition, attribution guard |
+| `SEC-DATA-013`-`SEC-DATA-016` | strict input/body bounds, no contact/IP/user-agent/metadata, opaque acknowledgement |
+| Replay/failure workflows | hashed UUID-v4 key, canonical digest, unique constraint, serializable transaction, concurrent test |
+| UX/i18n | TR/AR/EN states, Arabic RTL, double-submit prevention, retry key retention, success clearing |
+
 ## Phase 4C2 closure traceability
 
 | Review concern | Closure evidence |

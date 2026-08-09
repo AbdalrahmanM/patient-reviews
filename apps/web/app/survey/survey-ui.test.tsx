@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { PublicSurveyManifest } from '@medar/types';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getSurveyUiMessages } from '../../../../packages/localization/src/survey-ui';
@@ -58,7 +58,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('public read-only survey UX', () => {
+describe('public survey submission UX', () => {
   it.each([
     ['tr', 'ltr'],
     ['en', 'ltr'],
@@ -75,8 +75,10 @@ describe('public read-only survey UX', () => {
     },
   );
 
-  it('supports rating, choice, and conditional-comment interaction without submission', () => {
-    const request = vi.spyOn(globalThis, 'fetch');
+  it('submits rating, choice, and conditional comment once and clears sensitive local state', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200 }));
     render(<PublicSurvey manifest={manifest('en')} />);
     expect(screen.queryByRole('group', { name: /Synthetic comment/u })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /2 of 5/u }));
@@ -85,8 +87,13 @@ describe('public read-only survey UX', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Synthetic local comment only' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answers' }));
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledOnce();
+    });
+    expect(await screen.findByText('Thank you. Your response was received.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit answers' })).toBeDisabled();
-    expect(request).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('provides complete localized administration dictionaries and Arabic copy', () => {

@@ -2,6 +2,22 @@
 
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
+## 2026-08-07 - Phase 5A response core implementation
+
+### Added
+
+- Anonymous public response submission with exact rendered-version, QR-source, and binding attribution.
+- Typed answers, conditional-comment enforcement, hashed idempotency, retry-safe TR/AR/EN UX, database immutability, migration, tests, and Phase 5 documentation.
+
+### Verification status
+
+- The final LF-safe Node 24 Linux `pnpm check` passes repository-wide formatting, lint, strict typecheck, 218 unit/HTTP/component coverage tests, 36 PostgreSQL integration tests, the production build, schema validation, and Compose validation after all seven migrations were applied to fresh PostgreSQL 18.3.
+- The earlier 90-file formatting result was caused by CRLF Windows working-copy materialization, not a Phase 5A formatting defect. No approved Phase 0–4 file was mass-formatted.
+- The high-severity GHSA-2v37-7h3g-55p8 / CVE-2026-67213 finding affected transitive `nanoid` 3.3.16 through PostCSS; the production chain was `apps__web > next > postcss > nanoid`.
+- A narrow pnpm override now resolves `nanoid` to patched version 3.3.18 without upgrading Next.js, PostCSS, or unrelated dependencies. Full and production high-severity audits, peer checks, frozen installation, and the complete clean Linux gate pass.
+- Phase 5A is complete for its approved response-capture and persistence-core scope. Phase 5 project-owner approval and later Phase 5 workstreams remain separate.
+- No owner approval, commit, push, PR, merge, production data, contact collection, or deferred case/report/notification functionality is claimed.
+
 ## 2026-08-06 - Phase 4 project-owner approval
 
 ### Approved

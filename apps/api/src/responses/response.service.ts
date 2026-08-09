@@ -1,0 +1,78 @@
+import type {
+  ResponseAcknowledgement,
+  ResponseAnswerValue,
+  ResponseRepository,
+} from '@medar/types';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { RESPONSE_REPOSITORY } from '../database/database.constants';
+
+import {
+  generateResponseReference,
+  hashValue,
+  isIdempotencyKey,
+  payloadDigest,
+  ResponseValidationError,
+  validateAnswers,
+} from './response.domain';
+import type { SubmitResponseDto } from './response.dto';
+
+@Injectable()
+export class ResponseService {
+  public constructor(
+    @Inject(RESPONSE_REPOSITORY) private readonly repository: ResponseRepository,
+  ) {}
+
+  public async submit(
+    publicSourceReference: string,
+    idempotencyKey: string | undefined,
+    body: SubmitResponseDto,
+  ): Promise<ResponseAcknowledgement> {
+    if (idempotencyKey === undefined || !isIdempotencyKey(idempotencyKey)) {
+      throw new BadRequestException('INVALID_IDEMPOTENCY_KEY');
+    }
+    const context = await this.repository.findSubmissionContext(publicSourceReference);
+    if (context === undefined) throw new NotFoundException('SURVEY_UNAVAILABLE');
+    if (context.surveyVersionReference !== body.surveyVersionReference) {
+      throw new ConflictException('STALE_SURVEY_VERSION');
+    }
+    let answers: readonly ResponseAnswerValue[];
+    try {
+      answers = validateAnswers(context, body.answers as readonly ResponseAnswerValue[]);
+    } catch (error: unknown) {
+      if (error instanceof ResponseValidationError) throw new BadRequestException(error.code);
+      throw error;
+    }
+    const result = await this.repository.persistResponse({
+      answers,
+      idempotencyKeyHash: hashValue(idempotencyKey),
+      locale: body.locale,
+      publicReference: generateResponseReference(),
+      publicSourceReference,
+      receivedAt: new Date(),
+      requestPayloadHash: payloadDigest(body.locale, body.surveyVersionReference, answers),
+      surveyVersionReference: body.surveyVersionReference,
+    });
+    switch (result.outcome) {
+      case 'UNAVAILABLE':
+        throw new NotFoundException('SURVEY_UNAVAILABLE');
+      case 'STALE_VERSION':
+        throw new ConflictException('STALE_SURVEY_VERSION');
+      case 'IDEMPOTENCY_CONFLICT':
+        throw new ConflictException('IDEMPOTENCY_CONFLICT');
+      case 'CREATED':
+      case 'REPLAY':
+        return {
+          receivedAt: result.receivedAt,
+          responseReference: result.publicReference,
+          status: 'ACCEPTED',
+        };
+    }
+  }
+}

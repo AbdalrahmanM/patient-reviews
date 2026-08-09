@@ -169,6 +169,12 @@ enum QrLifecycleReason {
   SURVEY_UNAVAILABLE
 }
 
+enum SurveyResponseAnswerType {
+  RATING
+  FREE_TEXT
+  SINGLE_CHOICE
+}
+
 model InternalUser {
   id                       String                  @id @default(uuid()) @db.Uuid
   administrationReference  String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
@@ -252,6 +258,7 @@ model SurveyVersion {
   conditionalPolicy       SurveyConditionalPolicy?
   publicationRecords      SurveyPublicationRecord[]
   qrSourceBindings        QrSourceBinding[]
+  responses               SurveyResponse[]
 
   @@unique([surveyTemplateId, versionNumber])
   @@index([surveyTemplateId, status, versionNumber])
@@ -277,6 +284,7 @@ model QrSource {
   createdBy               InternalUser       @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
   lastModifiedBy          InternalUser       @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
   bindings                QrSourceBinding[]
+  responses               SurveyResponse[]
 
   @@index([status, administrationReference])
   @@index([createdAt, administrationReference])
@@ -299,6 +307,7 @@ model QrSourceBinding {
   qrSource              QrSource        @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
   surveyVersion         SurveyVersion   @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
   createdBy             InternalUser    @relation("QrBindingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  responses             SurveyResponse[]
 
   @@index([qrSourceId, effectiveFrom])
   @@index([surveyVersionId, endedAt])
@@ -337,6 +346,7 @@ model SurveyQuestion {
   ratingConfiguration     RatingConfiguration?
   options                 QuestionOption[]
   targetedByPolicies      SurveyConditionalPolicy[] @relation("ConditionalTargetQuestion")
+  responseAnswers         SurveyResponseAnswer[]
 
   @@unique([surveyVersionId, code])
   @@unique([surveyVersionId, displayOrder])
@@ -390,11 +400,54 @@ model QuestionOption {
   isOther                 Boolean             @default(false) @map("is_other")
   question                SurveyQuestion      @relation(fields: [questionId], references: [id], onDelete: Restrict)
   translations            OptionTranslation[]
+  responseAnswers         SurveyResponseAnswer[]
 
   @@unique([questionId, code])
   @@unique([questionId, displayOrder])
   @@index([questionId, displayOrder])
   @@map("question_option")
+}
+
+model SurveyResponse {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  publicReference          String                 @unique @map("public_reference") @db.Uuid
+  surveyVersionId          String                 @map("survey_version_id") @db.Uuid
+  qrSourceId               String                 @map("qr_source_id") @db.Uuid
+  qrSourceBindingId        String                 @map("qr_source_binding_id") @db.Uuid
+  locale                   SurveyLocale
+  idempotencyKeyHash       String                 @unique @map("idempotency_key_hash") @db.Char(64)
+  requestPayloadHash       String                 @map("request_payload_hash") @db.Char(64)
+  receivedAt               DateTime               @map("received_at") @db.Timestamptz(6)
+  createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  surveyVersion            SurveyVersion          @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  qrSource                 QrSource               @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  qrSourceBinding          QrSourceBinding        @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
+  answers                  SurveyResponseAnswer[]
+
+  @@index([surveyVersionId, receivedAt])
+  @@index([qrSourceId, receivedAt])
+  @@index([qrSourceBindingId])
+  @@index([receivedAt])
+  @@map("survey_response")
+}
+
+model SurveyResponseAnswer {
+  id               String                   @id @default(uuid()) @db.Uuid
+  responseId       String                   @map("response_id") @db.Uuid
+  questionId       String                   @map("question_id") @db.Uuid
+  answerType       SurveyResponseAnswerType @map("answer_type")
+  ratingValue      Int?                     @map("rating_value")
+  textValue        String?                  @map("text_value") @db.VarChar(1000)
+  selectedOptionId String?                  @map("selected_option_id") @db.Uuid
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  response         SurveyResponse           @relation(fields: [responseId], references: [id], onDelete: Restrict)
+  question         SurveyQuestion           @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption   QuestionOption?          @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([responseId, questionId])
+  @@index([questionId])
+  @@index([selectedOptionId])
+  @@map("survey_response_answer")
 }
 
 model OptionTranslation {

@@ -71,6 +71,10 @@ import type {
   RotateQrSourceReferencePersistenceInput,
   WithdrawSurveyVersionPersistenceInput,
   QrSourceMutationResult,
+  ResponseRepository,
+  ResponseSubmissionContext,
+  PersistResponseInput,
+  PersistResponseResult,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
@@ -78,6 +82,7 @@ import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaQrSourceRepository } from './qr-source.repository';
+import { PrismaResponseRepository } from './response.repository';
 import { PrismaSurveyRepository } from './survey.repository';
 
 export interface DatabasePort {
@@ -103,6 +108,7 @@ export class DatabaseClient
     AuthenticationRepository,
     AuthorizationAdministrationRepository,
     QrSourceRepository,
+    ResponseRepository,
     SurveyRepository,
     DatabasePort
 {
@@ -112,6 +118,7 @@ export class DatabaseClient
   readonly #administrationRepository;
   readonly #surveyRepository;
   readonly #qrSourceRepository;
+  readonly #responseRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
@@ -120,6 +127,7 @@ export class DatabaseClient
     this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
     this.#surveyRepository = new PrismaSurveyRepository(this.#client);
     this.#qrSourceRepository = new PrismaQrSourceRepository(this.#client);
+    this.#responseRepository = new PrismaResponseRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -221,6 +229,16 @@ export class DatabaseClient
     input: WithdrawSurveyVersionPersistenceInput,
   ): Promise<QrSourceMutationResult> {
     return this.#qrSourceRepository.withdrawSurveyVersion(input);
+  }
+
+  public async findSubmissionContext(
+    publicSourceReference: string,
+  ): Promise<ResponseSubmissionContext | undefined> {
+    return this.#responseRepository.findSubmissionContext(publicSourceReference);
+  }
+
+  public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {
+    return this.#responseRepository.persistResponse(input);
   }
 
   public async findAuthorizationSnapshot(

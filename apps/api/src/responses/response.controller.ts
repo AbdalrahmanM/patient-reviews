@@ -1,0 +1,46 @@
+import type { ApiSuccess, ResponseAcknowledgement } from '@medar/types';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Headers,
+  Param,
+  Post,
+  Req,
+  UnsupportedMediaTypeException,
+  ValidationPipe,
+} from '@nestjs/common';
+import type { Request } from 'express';
+
+import { isPublicSourceReference } from '../qr-sources/qr-source.domain';
+
+import { SubmitResponseDto } from './response.dto';
+import { ResponseService } from './response.service';
+
+@Controller('public/survey-sources')
+export class ResponseController {
+  public constructor(private readonly responses: ResponseService) {}
+
+  @Post(':publicSourceReference/responses')
+  public async submit(
+    @Param('publicSourceReference') publicSourceReference: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() rawBody: unknown,
+    @Req() request: Request,
+  ): Promise<ApiSuccess<ResponseAcknowledgement>> {
+    if (request.is('application/json') !== 'application/json')
+      throw new UnsupportedMediaTypeException('JSON_REQUIRED');
+    if (!isPublicSourceReference(publicSourceReference))
+      throw new BadRequestException('INVALID_SOURCE_REFERENCE');
+    const body = (await new ValidationPipe({
+      forbidNonWhitelisted: true,
+      transform: true,
+      whitelist: true,
+    }).transform(rawBody, {
+      data: '',
+      metatype: SubmitResponseDto,
+      type: 'body',
+    })) as SubmitResponseDto;
+    return { data: await this.responses.submit(publicSourceReference, idempotencyKey, body) };
+  }
+}
