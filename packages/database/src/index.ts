@@ -71,13 +71,26 @@ import type {
   RotateQrSourceReferencePersistenceInput,
   WithdrawSurveyVersionPersistenceInput,
   QrSourceMutationResult,
+  ResponseRepository,
+  ResponseSubmissionContext,
+  PersistResponseInput,
+  PersistResponseResult,
+  CaseRepository,
+  CaseDetail,
+  CaseListQuery,
+  CasePage,
+  CaseScope,
+  TransitionCaseInput,
+  CaseMutationResult,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
 import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
+import { PrismaCaseRepository } from './case.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaQrSourceRepository } from './qr-source.repository';
+import { PrismaResponseRepository } from './response.repository';
 import { PrismaSurveyRepository } from './survey.repository';
 
 export interface DatabasePort {
@@ -103,7 +116,9 @@ export class DatabaseClient
     AuthenticationRepository,
     AuthorizationAdministrationRepository,
     QrSourceRepository,
+    ResponseRepository,
     SurveyRepository,
+    CaseRepository,
     DatabasePort
 {
   readonly #client;
@@ -112,6 +127,8 @@ export class DatabaseClient
   readonly #administrationRepository;
   readonly #surveyRepository;
   readonly #qrSourceRepository;
+  readonly #responseRepository;
+  readonly #caseRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
@@ -120,6 +137,8 @@ export class DatabaseClient
     this.#administrationRepository = new PrismaAdministrationRepository(this.#client);
     this.#surveyRepository = new PrismaSurveyRepository(this.#client);
     this.#qrSourceRepository = new PrismaQrSourceRepository(this.#client);
+    this.#responseRepository = new PrismaResponseRepository(this.#client);
+    this.#caseRepository = new PrismaCaseRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -221,6 +240,40 @@ export class DatabaseClient
     input: WithdrawSurveyVersionPersistenceInput,
   ): Promise<QrSourceMutationResult> {
     return this.#qrSourceRepository.withdrawSurveyVersion(input);
+  }
+
+  public async findSubmissionContext(
+    publicSourceReference: string,
+  ): Promise<ResponseSubmissionContext | undefined> {
+    return this.#responseRepository.findSubmissionContext(publicSourceReference);
+  }
+
+  public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {
+    return this.#responseRepository.persistResponse(input);
+  }
+
+  public async findCase(reference: string): Promise<CaseDetail | undefined> {
+    return this.#caseRepository.findCase(reference);
+  }
+
+  public async listCases(
+    query: CaseListQuery,
+    scopes: readonly CaseScope[],
+    global: boolean,
+    doctorData: boolean,
+  ): Promise<CasePage> {
+    return this.#caseRepository.listCases(query, scopes, global, doctorData);
+  }
+
+  public async transitionCase(input: TransitionCaseInput): Promise<CaseMutationResult> {
+    return this.#caseRepository.transitionCase(input);
+  }
+
+  public async createDailyAlertBatches(
+    reportingDate: string,
+    now: Date,
+  ): Promise<{ readonly batchesCreated: number; readonly casesIncluded: number }> {
+    return this.#caseRepository.createDailyAlertBatches(reportingDate, now);
   }
 
   public async findAuthorizationSnapshot(

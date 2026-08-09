@@ -69,5 +69,5 @@ export default async function Page({
         </section>
       </main>
     );
-  return <PublicSurvey manifest={manifest} />;
+  return <PublicSurvey apiBaseUrl={baseUrl} manifest={manifest} />;
 }

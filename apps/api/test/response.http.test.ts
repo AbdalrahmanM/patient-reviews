@@ -1,0 +1,98 @@
+import type { ResponseRepository, ResponseSubmissionContext } from '@medar/types';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { configureApiApplication } from '../src/bootstrap';
+import { RESPONSE_REPOSITORY } from '../src/database/database.constants';
+import { ResponseController } from '../src/responses/response.controller';
+import { ResponseService } from '../src/responses/response.service';
+
+import { apiTestEnvironment } from './api-test-environment';
+
+const source = 'qrs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const version = '55555555-5555-4555-8555-555555555555';
+const context: ResponseSubmissionContext = {
+  bindingId: crypto.randomUUID(),
+  sourceId: crypto.randomUUID(),
+  surveyVersionId: crypto.randomUUID(),
+  surveyVersionReference: version,
+  questions: [
+    {
+      code: 'rating',
+      id: crypto.randomUUID(),
+      options: [],
+      ratingValues: [1, 2, 3, 4, 5],
+      required: true,
+      type: 'RATING',
+    },
+  ],
+};
+const validBody = {
+  answers: [{ questionCode: 'rating', ratingValue: 5, type: 'RATING' }],
+  locale: 'en',
+  surveyVersionReference: version,
+};
+
+describe('public response HTTP API', () => {
+  let application: NestExpressApplication;
+  let repository: ResponseRepository;
+  beforeEach(async () => {
+    repository = {
+      findSubmissionContext: vi.fn(() => Promise.resolve(context)),
+      persistResponse: vi.fn(() =>
+        Promise.resolve({
+          outcome: 'CREATED' as const,
+          publicReference: crypto.randomUUID(),
+          receivedAt: new Date('2026-08-07T08:00:00Z'),
+        }),
+      ),
+    };
+    const module = await Test.createTestingModule({
+      controllers: [ResponseController],
+      providers: [ResponseService, { provide: RESPONSE_REPOSITORY, useValue: repository }],
+    }).compile();
+    application = module.createNestApplication<NestExpressApplication>();
+    configureApiApplication(application, apiTestEnvironment);
+    await application.init();
+  });
+  afterEach(async () => application.close());
+
+  it('accepts an anonymous JSON request and exposes no internal identifiers', async () => {
+    const response = await request(application.getHttpServer())
+      .post(`/api/v1/public/survey-sources/${source}/responses`)
+      .set('content-type', 'application/json')
+      .set('idempotency-key', crypto.randomUUID())
+      .send(validBody)
+      .expect(201);
+    expect(response.body).toMatchObject({ data: { status: 'ACCEPTED' } });
+    expect(JSON.stringify(response.body)).not.toMatch(/bindingId|sourceId|surveyVersionId/u);
+  });
+  it('rejects missing idempotency, wrong content type, and unknown fields', async () => {
+    await request(application.getHttpServer())
+      .post(`/api/v1/public/survey-sources/${source}/responses`)
+      .send(validBody)
+      .expect(400);
+    await request(application.getHttpServer())
+      .post(`/api/v1/public/survey-sources/${source}/responses`)
+      .set('content-type', 'text/plain')
+      .set('idempotency-key', crypto.randomUUID())
+      .send(JSON.stringify(validBody))
+      .expect(415);
+    await request(application.getHttpServer())
+      .post(`/api/v1/public/survey-sources/${source}/responses`)
+      .set('idempotency-key', crypto.randomUUID())
+      .send({ ...validBody, qrSourceId: crypto.randomUUID() })
+      .expect(400);
+  });
+  it('has no public update or delete endpoint', async () => {
+    await request(application.getHttpServer())
+      .put(`/api/v1/public/survey-sources/${source}/responses/${crypto.randomUUID()}`)
+      .send(validBody)
+      .expect(404);
+    await request(application.getHttpServer())
+      .delete(`/api/v1/public/survey-sources/${source}/responses/${crypto.randomUUID()}`)
+      .expect(404);
+  });
+});

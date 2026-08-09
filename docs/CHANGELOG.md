@@ -1,6 +1,43 @@
 # Changelog
 
+## 2026-08-09 — Phase 5 implementation closure
+
+- Recorded owner acceptance of Phase 5A response capture, Phase 5B low-rating Case/alert foundations, and Phase 5C1 Case operations UI as implementation-complete for the controlled-pilot boundary.
+- Recorded the readiness conclusion that no additional first-pilot product feature is required; all-response administration, analytics/reporting, production notification delivery, automated scheduling, contact collection, and integrations remain deferred.
+- Set project status to **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**.
+- Preserved DEC-032, hospital privacy/legal/content approval, secured deployment, and target-environment smoke verification as mandatory gates before real patient collection.
+
+## 2026-08-09 — Phase 5C1
+
+- Added localized TR/AR/EN staff Case queue and detail routes with Arabic RTL, bounded API filters, safe operational evidence, and responsive accessible structure.
+- Added versioned lifecycle actions using the existing authenticated CSRF mechanism, safe stale/invalid/denied handling, and duplicate-submit prevention.
+- Added focused deterministic Case UI/API tests and Phase 5C1 scope/test documentation. Analytics, assignment, notes, exports, delivery integrations, and patient identity/contact remain deferred.
+- The project owner approved the Phase 5C1 Admin Case Operations UI after two manual reviews covering TR/AR/EN, Arabic RTL, queue/detail presentation, multi-trigger evidence, safe references, and read-only mutation-denial behavior.
+- A successful lifecycle mutation was not manually exercised because the approved demo harness exposes no synthetic session with both `case.read` and `case.update_status`; existing backend, HTTP/RBAC/security, CSRF, concurrency, denial, pending-lockout, stale-conflict, and focused UI coverage remains passing.
+
+## 2026-08-09 — Phase 5B
+
+- Added atomic low-rating follow-up cases, trigger evidence, governed lifecycle/concurrency, scoped Case API, and transactional audit/outbox evidence.
+- Added Europe/Istanbul creation-day daily alert batches eligible at 00:05, safe recipient resolution/unresolved handling, and explicit Worker invocation without a production provider or scheduler.
+- Completed the authoritative LF-safe Linux gate with 240 unit tests, 37 PostgreSQL integration tests, 17 dedicated Case HTTP/RBAC/security tests, all 8 migrations, coverage, production build, modern Compose validation, dependency audits, and peer checks passing.
+
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
+
+## 2026-08-07 - Phase 5A response core implementation
+
+### Added
+
+- Anonymous public response submission with exact rendered-version, QR-source, and binding attribution.
+- Typed answers, conditional-comment enforcement, hashed idempotency, retry-safe TR/AR/EN UX, database immutability, migration, tests, and Phase 5 documentation.
+
+### Verification status
+
+- The final LF-safe Node 24 Linux `pnpm check` passes repository-wide formatting, lint, strict typecheck, 218 unit/HTTP/component coverage tests, 36 PostgreSQL integration tests, the production build, schema validation, and Compose validation after all seven migrations were applied to fresh PostgreSQL 18.3.
+- The earlier 90-file formatting result was caused by CRLF Windows working-copy materialization, not a Phase 5A formatting defect. No approved Phase 0–4 file was mass-formatted.
+- The high-severity GHSA-2v37-7h3g-55p8 / CVE-2026-67213 finding affected transitive `nanoid` 3.3.16 through PostCSS; the production chain was `apps__web > next > postcss > nanoid`.
+- A narrow pnpm override now resolves `nanoid` to patched version 3.3.18 without upgrading Next.js, PostCSS, or unrelated dependencies. Full and production high-severity audits, peer checks, frozen installation, and the complete clean Linux gate pass.
+- Phase 5A is complete for its approved response-capture and persistence-core scope. Phase 5 project-owner approval and later Phase 5 workstreams remain separate.
+- No owner approval, commit, push, PR, merge, production data, contact collection, or deferred case/report/notification functionality is claimed.
 
 ## 2026-08-06 - Phase 4 project-owner approval
 

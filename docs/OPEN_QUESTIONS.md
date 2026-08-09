@@ -17,8 +17,8 @@ Open canonical decisions:
 | Original ID | Canonical decision | Gate | Open topic |
 | --- | --- | --- | --- |
 | OQ-017 / OQ-018 | DEC-017 | Production | Conditional Access, MFA/session duration, revocation, privileged activation, break-glass |
-| OQ-019 | DEC-018 | Production | Report recipients, schedule, cutoff, email service/sender |
-| OQ-020 | DEC-019 | Production | Scheduled-job retries, missed-run recovery, escalation, bounce handling |
+| OQ-019 | DEC-018 | Production | Phase 5B recipient/scope, timezone and cutoff resolved by DL-062; production email service/sender/addresses remain open |
+| OQ-020 | DEC-019 | Production | Phase 5B deterministic idempotency resolved by DL-062; production retries, missed-run recovery, escalation and bounce handling remain open |
 | OQ-021 | DEC-020 | Production | Large-export threshold and artifact/download controls |
 | OQ-022 | DEC-021 | Production | Retention, disposition, legal hold, backups, purge evidence |
 | OQ-024 | DEC-023 | Production | Phone cryptography and key lifecycle |

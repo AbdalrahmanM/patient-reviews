@@ -19,7 +19,13 @@ export const configureApiApplication = (
   application.use(helmet());
   application.enableCors({
     credentials: true,
-    allowedHeaders: ['content-type', 'x-correlation-id', 'x-csrf-token', 'x-request-id'],
+    allowedHeaders: [
+      'content-type',
+      'idempotency-key',
+      'x-correlation-id',
+      'x-csrf-token',
+      'x-request-id',
+    ],
     methods: ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'],
     origin: environment.API_CORS_ORIGINS,
   });

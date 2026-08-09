@@ -6,6 +6,27 @@ This matrix maps major source requirements to planning boundaries and verificati
 
 The authoritative SRS inventory is **171 requirements across 23 families**. Both `DESIGN_TRACEABILITY_MATRIX.md` and `UX_TRACEABILITY_MATRIX.md` disposition all 171 with zero missing, extra or duplicate IDs. The prior 165/22-family report resulted from a matcher that failed to recognize the digit-bearing `NFR-I18N` family; see `docs/phase-1/SRS_TRACEABILITY_RECONCILIATION.md`.
 
+## Phase 5 implementation closure traceability
+
+| Concern | Closure evidence |
+| --- | --- |
+| Anonymous submission, validation, immutability, attribution, and idempotency | Phase 5A implementation, migration, tests, and `PHASE_5A_REVIEW_REPORT.md` |
+| Low-rating Case creation, priority, lifecycle, scope/RBAC, audit/outbox, and alert foundation | Phase 5B implementation, migration, tests, and `PHASE_5B_REVIEW_REPORT.md` |
+| Case queue/detail/filters/lifecycle UX, TR/AR/EN, RTL, and safe authorization handling | Phase 5C1 implementation, `PHASE_5C1_TEST_MATRIX.md`, and `PHASE_5C1_ADMIN_CASE_UI.md` |
+| Controlled-pilot implementation closure and deferred scope | `docs/phase-5/PHASE_5_IMPLEMENTATION_CLOSURE.md` |
+| Real-data and deployment gates | DEC-032, privacy/legal/content approval, secured deployment, and target-environment smoke remain required |
+
+## Phase 5A implementation traceability
+
+| Requirement | Phase 5A evidence |
+| --- | --- |
+| `FR-RESP-001`-`FR-RESP-006` | response endpoint/service, typed repository transaction, migration constraints, integration tests |
+| `FR-LOW-001`-`FR-LOW-005` | immutable conditional policy and tests for ratings 1–5 and missing/short/valid comments |
+| `FR-QR-004`-`FR-QR-010`, `FR-SURVEY-006` | server-derived source/binding/version, rendered-version precondition, attribution guard |
+| `SEC-DATA-013`-`SEC-DATA-016` | strict input/body bounds, no contact/IP/user-agent/metadata, opaque acknowledgement |
+| Replay/failure workflows | hashed UUID-v4 key, canonical digest, unique constraint, serializable transaction, concurrent test |
+| UX/i18n | TR/AR/EN states, Arabic RTL, double-submit prevention, retry key retention, success clearing |
+
 ## Phase 4C2 closure traceability
 
 | Review concern | Closure evidence |
@@ -68,9 +89,9 @@ Status values:
 | R-018 | Rating and free-text initial question types | §6 | Surveys/responses | Unit, E2E | 4–6 | Phase 4A rating/free-text plus approved versioned single-choice definition implemented; response handling pending |
 | R-019 | Immutable published versions and exact response linkage | §6 | Surveys/responses | Unit, database integration, E2E | 4–6 | Phase 4A version lifecycle and database immutability implemented; exact response linkage awaits response domain |
 | R-020 | Any rating <=3 makes a reason mandatory with client/backend validation | §7; owner items 5-6 | Survey validation | Unit, API integration, E2E | 5 | Baseline documented: DEC-008 |
-| R-021 | Any rating <=3 creates one case and maps lowest 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Baseline documented: DEC-007 |
-| R-022 | Case fields, approved state machine, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Baseline documented: DEC-011 |
-| R-023 | Immediate in-app indicator and scheduled digest, no patient data in email | §9 | Notifications/worker | Unit, integration, E2E, privacy | 7, 9 | Decision required |
+| R-021 | Any rating <=3 creates one case and maps lowest 3/2/1 to Medium/High/Critical | §8; owner items 7, 21 | Responses/cases | Unit, transaction integration, E2E | 6 | Phase 5B atomic case creation complete; concurrency, replay, and advisory-lock regression verified in PostgreSQL integration |
+| R-022 | Case fields, approved state machine, assignment, notes, append-only activity | §8 | Cases/case activity | Unit, database integration, E2E | 6–7 | Phase 5B lifecycle/activity core and Phase 5C1 localized staff queue/detail/lifecycle UI complete; assignment and notes remain unavailable pending separately approved backend commands |
+| R-023 | Immediate in-app indicator and scheduled digest, no patient data in email | §9 | Notifications/worker | Unit, integration, E2E, privacy | 7, 9 | Phase 5B privacy-safe daily batch foundation complete and verified; production delivery remains deferred |
 | R-024 | Daily report measures | §10 | Reporting | Unit, aggregate integration, E2E | 9 | Metric baseline documented: DEC-014; delivery gates open |
 | R-025 | Monthly report measures and prior-month comparison | §10 | Reporting | Unit, aggregate integration, E2E | 8–9 | Metric baseline documented: DEC-014/015; delivery gates open |
 | R-026 | Senior-management KPIs, trends, heatmap | §10 | Reporting/staff web | Unit, integration, E2E | 8 | Metric baseline documented: DEC-014 |

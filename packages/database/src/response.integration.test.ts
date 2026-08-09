@@ -1,0 +1,243 @@
+import { randomUUID } from 'node:crypto';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { PrismaCaseRepository } from './case.repository';
+import { createPrismaClient } from './prisma-client';
+import { PrismaResponseRepository } from './response.repository';
+
+const databaseUrl = process.env['INTEGRATION_DATABASE_URL'];
+if (databaseUrl === undefined || !/phase4|phase5|test/i.test(databaseUrl))
+  throw new Error('INTEGRATION_DATABASE_URL must identify an isolated test database.');
+const client = createPrismaClient(databaseUrl);
+const repository = new PrismaResponseRepository(client);
+const caseRepository = new PrismaCaseRepository(client);
+let sourcePublicReference: string;
+let versionPublicReference: string;
+
+describe('PostgreSQL Phase 5A response persistence', () => {
+  beforeAll(async () => {
+    await client.$connect();
+    const actor = await client.internalUser.create({ data: {} });
+    const template = await client.surveyTemplate.create({
+      data: {
+        category: 'SERVICE',
+        createdById: actor.id,
+        machineCode: `response_${randomUUID().replaceAll('-', '')}`,
+      },
+    });
+    const version = await client.surveyVersion.create({
+      data: {
+        createdById: actor.id,
+        surveyTemplateId: template.id,
+        versionNumber: 1,
+      },
+    });
+    versionPublicReference = version.publicReference;
+    await client.surveyQuestion.create({
+      data: {
+        code: 'rating',
+        displayOrder: 1,
+        ratingConfiguration: {
+          create: {
+            labels: {
+              create: [1, 2, 3, 4, 5].flatMap((value) =>
+                (['tr', 'ar', 'en'] as const).map((locale) => ({
+                  label: String(value),
+                  locale,
+                  value,
+                })),
+              ),
+            },
+          },
+        },
+        required: true,
+        surveyVersionId: version.id,
+        translations: {
+          create: (['tr', 'ar', 'en'] as const).map((locale) => ({ locale, text: 'Rating' })),
+        },
+        type: 'RATING',
+      },
+    });
+    const choice = await client.surveyQuestion.create({
+      data: {
+        code: 'choice',
+        displayOrder: 2,
+        options: { create: { code: 'yes', displayOrder: 1 } },
+        required: true,
+        surveyVersionId: version.id,
+        translations: {
+          create: (['tr', 'ar', 'en'] as const).map((locale) => ({ locale, text: 'Choice' })),
+        },
+        type: 'SINGLE_CHOICE',
+      },
+    });
+    expect(choice.id).toBeDefined();
+    await client.surveyVersion.update({
+      data: {
+        contentHash: 'b'.repeat(64),
+        publishedAt: new Date(),
+        publishedById: actor.id,
+        status: 'PUBLISHED',
+      },
+      where: { id: version.id },
+    });
+    const sourceCreatedAt = new Date();
+    const source = await client.qrSource.create({
+      data: {
+        activatedAt: sourceCreatedAt,
+        createdAt: sourceCreatedAt,
+        createdById: actor.id,
+        lastModifiedById: actor.id,
+        machineCode: `response_source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'r')}`,
+        status: 'ACTIVE',
+        updatedAt: sourceCreatedAt,
+      },
+    });
+    sourcePublicReference = source.publicReference;
+    await client.qrSourceBinding.create({
+      data: {
+        createdById: actor.id,
+        effectiveFrom: new Date(),
+        locationReference: randomUUID(),
+        qrSourceId: source.id,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionId: version.id,
+      },
+    });
+  });
+  afterAll(async () => client.$disconnect());
+
+  it('has the reviewed Phase 5A migration applied', async () => {
+    const rows = await client.$queryRaw<
+      readonly { migration_name: string }[]
+    >`SELECT migration_name FROM "_prisma_migrations" WHERE migration_name = '20260807120000_phase_5a_response_domain' AND finished_at IS NOT NULL`;
+    expect(rows).toHaveLength(1);
+  });
+  it('atomically persists typed answers with exact attribution and replays safely', async () => {
+    const context = await repository.findSubmissionContext(sourcePublicReference);
+    expect(context).toBeDefined();
+    const question = context?.questions.find((item) => item.code === 'choice');
+    const option = question?.options[0];
+    expect(option).toBeDefined();
+    const input = {
+      answers: [
+        { questionCode: 'rating', ratingValue: 5, type: 'RATING' as const },
+        { optionCode: 'yes', questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
+      ],
+      idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      locale: 'en' as const,
+      publicReference: randomUUID(),
+      publicSourceReference: sourcePublicReference,
+      receivedAt: new Date(),
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      surveyVersionReference: versionPublicReference,
+    };
+    const created = await repository.persistResponse(input);
+    const replay = await repository.persistResponse({ ...input, publicReference: randomUUID() });
+    expect(created.outcome).toBe('CREATED');
+    expect(replay).toMatchObject({ outcome: 'REPLAY', publicReference: input.publicReference });
+    const stored = await client.surveyResponse.findUniqueOrThrow({
+      include: { answers: true, qrSourceBinding: true },
+      where: { publicReference: input.publicReference },
+    });
+    expect(stored.answers).toHaveLength(2);
+    expect(stored.surveyVersionId).toBe(stored.qrSourceBinding.surveyVersionId);
+    await expect(
+      repository.persistResponse({
+        ...input,
+        requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      }),
+    ).resolves.toEqual({ outcome: 'IDEMPOTENCY_CONFLICT' });
+    const concurrentInput = {
+      ...input,
+      idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      publicReference: randomUUID(),
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+    };
+    const concurrent = await Promise.all([
+      repository.persistResponse(concurrentInput),
+      repository.persistResponse({ ...concurrentInput, publicReference: randomUUID() }),
+    ]);
+    expect(concurrent.map((item) => item.outcome).sort()).toEqual(['CREATED', 'REPLAY']);
+    expect(
+      await client.surveyResponse.count({
+        where: { idempotencyKeyHash: concurrentInput.idempotencyKeyHash },
+      }),
+    ).toBe(1);
+    await expect(
+      client.surveyResponse.update({ data: { locale: 'tr' }, where: { id: stored.id } }),
+    ).rejects.toThrow();
+    const storedAnswer = stored.answers[0];
+    if (storedAnswer === undefined) throw new Error('Expected a stored answer.');
+    await expect(
+      client.surveyResponseAnswer.delete({ where: { id: storedAnswer.id } }),
+    ).rejects.toThrow();
+  });
+
+  it('creates exactly one case with immutable trigger evidence for a low rating', async () => {
+    const context = await repository.findSubmissionContext(sourcePublicReference);
+    const choice = context?.questions.find((item) => item.code === 'choice')?.options[0];
+    if (choice === undefined) throw new Error('Expected choice fixture.');
+    const input = {
+      answers: [
+        { questionCode: 'rating', ratingValue: 2, type: 'RATING' as const },
+        { optionCode: choice.code, questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
+      ],
+      correlationId: randomUUID(),
+      idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      locale: 'en' as const,
+      publicReference: randomUUID(),
+      publicSourceReference: sourcePublicReference,
+      receivedAt: new Date(),
+      requestId: randomUUID(),
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      surveyVersionReference: versionPublicReference,
+    };
+    await expect(repository.persistResponse(input)).resolves.toMatchObject({ outcome: 'CREATED' });
+    await expect(
+      repository.persistResponse({ ...input, publicReference: randomUUID() }),
+    ).resolves.toMatchObject({ outcome: 'REPLAY' });
+    const response = await client.surveyResponse.findUniqueOrThrow({
+      include: { followUpCase: { include: { triggers: true } } },
+      where: { publicReference: input.publicReference },
+    });
+    expect(response.followUpCase).toMatchObject({ priority: 'HIGH', status: 'NEW' });
+    expect(response.followUpCase?.triggers).toHaveLength(1);
+    expect(await client.followUpCase.count({ where: { responseId: response.id } })).toBe(1);
+    const reportingDate = new Intl.DateTimeFormat('en-CA', {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+    }).format(input.receivedAt);
+    const generated = await Promise.all([
+      caseRepository.createDailyAlertBatches(
+        reportingDate,
+        new Date(input.receivedAt.getTime() + 2 * 86_400_000),
+      ),
+      caseRepository.createDailyAlertBatches(
+        reportingDate,
+        new Date(input.receivedAt.getTime() + 2 * 86_400_000),
+      ),
+    ]);
+    expect(generated).toEqual(
+      expect.arrayContaining([
+        { batchesCreated: 2, casesIncluded: 2 },
+        { batchesCreated: 0, casesIncluded: 0 },
+      ]),
+    );
+    expect(
+      await client.dailyLowRatingAlertBatch.findMany({
+        include: { items: true },
+        where: { reportingDate: new Date(`${reportingDate}T00:00:00.000Z`) },
+      }),
+    ).toHaveLength(2);
+    const payloads = await client.integrationOutboxEvent.findMany({
+      select: { payload: true },
+      where: { aggregateType: 'daily_low_rating_alert_batch' },
+    });
+    expect(JSON.stringify(payloads)).not.toMatch(/comment|textValue|patient|phone|SENT|DELIVERED/i);
+  });
+});
