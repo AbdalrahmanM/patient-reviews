@@ -18,7 +18,9 @@ const bootstrap = async (): Promise<void> => {
     WorkerModule.register(environment),
   );
   application.enableShutdownHooks();
-  logger.log('Worker foundation started; no jobs are registered.');
+  logger.log(
+    'Worker started; daily alert generation is available for explicit governed invocation.',
+  );
 };
 
 void bootstrap();

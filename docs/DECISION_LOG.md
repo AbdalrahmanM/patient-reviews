@@ -93,6 +93,12 @@ These decisions close the remaining Phase 1 UX questions. They do not approve fi
 
 On 2026-08-01 the project owner reviewed the Phase 1A, Phase 1B, and Phase 1C design package, accepted the final `APPROVE_WITH_NON_BLOCKING_ACTIONS` recommendation, and approved Phase 1 on branch `phase-1/system-design`. The governed statement is **PHASE 1 APPROVED — READY FOR PROJECT SETUP**. This approval permits Phase 2 to establish only the approved repository toolchain and implementation foundations; Phase 2 has not started. Production/pilot gates, synthetic-data-only restrictions, Version 1 exclusions, and remaining non-blocking refinements continue unchanged.
 
+## Phase 5B project-owner decision approved on 2026-08-09
+
+| ID | Date | Decision | Status | Authority | Notes |
+| --- | --- | --- | --- | --- | --- |
+| DL-062 | 2026-08-09 | Resolve Phase 5B portions of DEC-018/019 with Europe/Istanbul creation days, 00:05 next-day eligibility, creation-day-only membership, canonical role/scope recipient resolution, safe unresolved-recipient evidence, idempotent batches, and no production delivery or escalation. | Approved | Project owner | Production provider/sender/addresses/scheduler infrastructure and later retry/delivery operations remain deferred. |
+
 ## Decision-recording procedure
 
 1. Reference the related open-question ID and source section.

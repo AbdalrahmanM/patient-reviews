@@ -153,6 +153,95 @@ export class PrismaResponseRepository implements ResponseRepository {
               surveyVersionId: binding.surveyVersion.id,
             },
           });
+          const ratingAnswers = await transaction.surveyResponseAnswer.findMany({
+            select: { id: true, ratingValue: true },
+            where: { responseId: created.id, answerType: 'RATING', ratingValue: { lte: 3 } },
+          });
+          if (ratingAnswers.length > 0) {
+            const minimum = Math.min(
+              ...ratingAnswers.map((answer) => {
+                if (answer.ratingValue === null) throw new Error('Rating answer is malformed.');
+                return answer.ratingValue;
+              }),
+            );
+            const template = await transaction.surveyTemplate.findFirstOrThrow({
+              select: { category: true },
+              where: { versions: { some: { id: binding.surveyVersion.id } } },
+            });
+            const scope = await transaction.qrSourceBinding.findUniqueOrThrow({
+              select: {
+                departmentReference: true,
+                floorReference: true,
+                locationReference: true,
+                unitReference: true,
+              },
+              where: { id: binding.id },
+            });
+            const followUpCase = await transaction.followUpCase.create({
+              data: {
+                category: template.category,
+                departmentReference: scope.departmentReference,
+                floorReference: scope.floorReference,
+                locationReference: scope.locationReference,
+                openedAt: input.receivedAt,
+                priority: minimum === 1 ? 'CRITICAL' : minimum === 2 ? 'HIGH' : 'MEDIUM',
+                responseId: created.id,
+                triggers: {
+                  create: ratingAnswers.map((answer) => ({
+                    answerId: answer.id,
+                    ratingValue: answer.ratingValue ?? 3,
+                  })),
+                },
+                unitReference: scope.unitReference,
+              },
+            });
+            await transaction.caseActivity.create({
+              data: {
+                activityType: 'CREATED',
+                caseId: followUpCase.id,
+                correlationId: input.correlationId ?? input.publicReference,
+              },
+            });
+            const audit = await transaction.auditEvent.create({
+              data: {
+                action: 'case.created',
+                actorType: 'PUBLIC',
+                correlationId: input.correlationId ?? input.publicReference,
+                occurredAtUtc: input.receivedAt,
+                outcome: 'SUCCESS',
+                requestId: input.requestId ?? input.publicReference,
+                safeMetadata: {
+                  priority: followUpCase.priority,
+                  triggerCount: ratingAnswers.length,
+                },
+                sourceChannel: 'PATIENT_WEB',
+                targetId: followUpCase.id,
+                targetType: 'follow_up_case',
+                schemaVersion: 1,
+              },
+            });
+            await transaction.auditOutboxEvent.create({
+              data: {
+                auditEventId: audit.id,
+                availableAt: input.receivedAt,
+                destinationContract: 'audit-event.v1',
+              },
+            });
+            await transaction.integrationOutboxEvent.create({
+              data: {
+                aggregateId: followUpCase.id,
+                aggregateType: 'follow_up_case',
+                availableAt: input.receivedAt,
+                eventType: 'case.created.v1',
+                payload: {
+                  caseReference: followUpCase.administrationReference,
+                  category: followUpCase.category,
+                  priority: followUpCase.priority,
+                  triggerCount: ratingAnswers.length,
+                },
+              },
+            });
+          }
           return {
             outcome: 'CREATED' as const,
             publicReference: created.publicReference,

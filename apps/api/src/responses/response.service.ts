@@ -33,6 +33,10 @@ export class ResponseService {
     publicSourceReference: string,
     idempotencyKey: string | undefined,
     body: SubmitResponseDto,
+    requestContext: { readonly correlationId: string; readonly requestId: string } = {
+      correlationId: 'response-service',
+      requestId: 'response-service',
+    },
   ): Promise<ResponseAcknowledgement> {
     if (idempotencyKey === undefined || !isIdempotencyKey(idempotencyKey)) {
       throw new BadRequestException('INVALID_IDEMPOTENCY_KEY');
@@ -58,6 +62,8 @@ export class ResponseService {
       receivedAt: new Date(),
       requestPayloadHash: payloadDigest(body.locale, body.surveyVersionReference, answers),
       surveyVersionReference: body.surveyVersionReference,
+      correlationId: requestContext.correlationId,
+      requestId: requestContext.requestId,
     });
     switch (result.outcome) {
       case 'UNAVAILABLE':

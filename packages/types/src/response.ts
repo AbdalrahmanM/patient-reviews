@@ -38,6 +38,8 @@ export interface PersistResponseInput {
   readonly receivedAt: Date;
   readonly requestPayloadHash: string;
   readonly surveyVersionReference: string;
+  readonly correlationId?: string;
+  readonly requestId?: string;
 }
 
 export type PersistResponseResult =

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PrismaCaseRepository } from './case.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaResponseRepository } from './response.repository';
 
@@ -10,6 +11,7 @@ if (databaseUrl === undefined || !/phase4|phase5|test/i.test(databaseUrl))
   throw new Error('INTEGRATION_DATABASE_URL must identify an isolated test database.');
 const client = createPrismaClient(databaseUrl);
 const repository = new PrismaResponseRepository(client);
+const caseRepository = new PrismaCaseRepository(client);
 let sourcePublicReference: string;
 let versionPublicReference: string;
 
@@ -172,5 +174,70 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     await expect(
       client.surveyResponseAnswer.delete({ where: { id: storedAnswer.id } }),
     ).rejects.toThrow();
+  });
+
+  it('creates exactly one case with immutable trigger evidence for a low rating', async () => {
+    const context = await repository.findSubmissionContext(sourcePublicReference);
+    const choice = context?.questions.find((item) => item.code === 'choice')?.options[0];
+    if (choice === undefined) throw new Error('Expected choice fixture.');
+    const input = {
+      answers: [
+        { questionCode: 'rating', ratingValue: 2, type: 'RATING' as const },
+        { optionCode: choice.code, questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
+      ],
+      correlationId: randomUUID(),
+      idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      locale: 'en' as const,
+      publicReference: randomUUID(),
+      publicSourceReference: sourcePublicReference,
+      receivedAt: new Date(),
+      requestId: randomUUID(),
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      surveyVersionReference: versionPublicReference,
+    };
+    await expect(repository.persistResponse(input)).resolves.toMatchObject({ outcome: 'CREATED' });
+    await expect(
+      repository.persistResponse({ ...input, publicReference: randomUUID() }),
+    ).resolves.toMatchObject({ outcome: 'REPLAY' });
+    const response = await client.surveyResponse.findUniqueOrThrow({
+      include: { followUpCase: { include: { triggers: true } } },
+      where: { publicReference: input.publicReference },
+    });
+    expect(response.followUpCase).toMatchObject({ priority: 'HIGH', status: 'NEW' });
+    expect(response.followUpCase?.triggers).toHaveLength(1);
+    expect(await client.followUpCase.count({ where: { responseId: response.id } })).toBe(1);
+    const reportingDate = new Intl.DateTimeFormat('en-CA', {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+    }).format(input.receivedAt);
+    const generated = await Promise.all([
+      caseRepository.createDailyAlertBatches(
+        reportingDate,
+        new Date(input.receivedAt.getTime() + 2 * 86_400_000),
+      ),
+      caseRepository.createDailyAlertBatches(
+        reportingDate,
+        new Date(input.receivedAt.getTime() + 2 * 86_400_000),
+      ),
+    ]);
+    expect(generated).toEqual(
+      expect.arrayContaining([
+        { batchesCreated: 2, casesIncluded: 2 },
+        { batchesCreated: 0, casesIncluded: 0 },
+      ]),
+    );
+    expect(
+      await client.dailyLowRatingAlertBatch.findMany({
+        include: { items: true },
+        where: { reportingDate: new Date(`${reportingDate}T00:00:00.000Z`) },
+      }),
+    ).toHaveLength(2);
+    const payloads = await client.integrationOutboxEvent.findMany({
+      select: { payload: true },
+      where: { aggregateType: 'daily_low_rating_alert_batch' },
+    });
+    expect(JSON.stringify(payloads)).not.toMatch(/comment|textValue|patient|phone|SENT|DELIVERED/i);
   });
 });

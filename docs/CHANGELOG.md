@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-09 — Phase 5B
+
+- Added atomic low-rating follow-up cases, trigger evidence, governed lifecycle/concurrency, scoped Case API, and transactional audit/outbox evidence.
+- Added Europe/Istanbul creation-day daily alert batches eligible at 00:05, safe recipient resolution/unresolved handling, and explicit Worker invocation without a production provider or scheduler.
+- Completed the authoritative LF-safe Linux gate with 240 unit tests, 37 PostgreSQL integration tests, 17 dedicated Case HTTP/RBAC/security tests, all 8 migrations, coverage, production build, modern Compose validation, dependency audits, and peer checks passing.
+
 All notable governance and architecture-documentation changes are recorded here. Application releases will use a separately approved versioning convention when implementation begins.
 
 ## 2026-08-07 - Phase 5A response core implementation

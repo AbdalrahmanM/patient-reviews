@@ -10,8 +10,8 @@ import {
   UnsupportedMediaTypeException,
   ValidationPipe,
 } from '@nestjs/common';
-import type { Request } from 'express';
 
+import type { CorrelatedRequest } from '../http/request-context';
 import { isPublicSourceReference } from '../qr-sources/qr-source.domain';
 
 import { SubmitResponseDto } from './response.dto';
@@ -26,7 +26,7 @@ export class ResponseController {
     @Param('publicSourceReference') publicSourceReference: string,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() rawBody: unknown,
-    @Req() request: Request,
+    @Req() request: CorrelatedRequest,
   ): Promise<ApiSuccess<ResponseAcknowledgement>> {
     if (request.is('application/json') !== 'application/json')
       throw new UnsupportedMediaTypeException('JSON_REQUIRED');
@@ -41,6 +41,11 @@ export class ResponseController {
       metatype: SubmitResponseDto,
       type: 'body',
     })) as SubmitResponseDto;
-    return { data: await this.responses.submit(publicSourceReference, idempotencyKey, body) };
+    return {
+      data: await this.responses.submit(publicSourceReference, idempotencyKey, body, {
+        correlationId: request.correlationId,
+        requestId: request.requestId,
+      }),
+    };
   }
 }

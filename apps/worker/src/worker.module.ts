@@ -1,9 +1,10 @@
 import type { WorkerEnvironment } from '@medar/config';
-import { DatabaseClient, type DatabasePort } from '@medar/database';
+import { DatabaseClient } from '@medar/database';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
-import { DATABASE_PORT } from './database.constants';
+import { DailyAlertService } from './daily-alert.service';
+import { CASE_REPOSITORY, DATABASE_PORT } from './database.constants';
 import { DatabaseLifecycle } from './database.lifecycle';
 
 @Module({})
@@ -23,10 +24,12 @@ export class WorkerModule {
         {
           inject: [ConfigService],
           provide: DATABASE_PORT,
-          useFactory: (config: ConfigService): DatabasePort =>
+          useFactory: (config: ConfigService): DatabaseClient =>
             new DatabaseClient(config.getOrThrow<string>('DATABASE_URL')),
         },
+        { provide: CASE_REPOSITORY, useExisting: DATABASE_PORT },
         DatabaseLifecycle,
+        DailyAlertService,
       ],
     };
   }

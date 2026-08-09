@@ -175,6 +175,41 @@ enum SurveyResponseAnswerType {
   SINGLE_CHOICE
 }
 
+enum FollowUpCasePriority {
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FollowUpCaseStatus {
+  NEW
+  IN_REVIEW
+  CONTACT_PENDING
+  CONTACTED
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+enum CaseActivityType {
+  CREATED
+  STATUS_CHANGED
+  ASSIGNED
+  NOTE_ADDED
+}
+
+enum DailyAlertBatchStatus {
+  PENDING_DELIVERY
+  RECIPIENT_UNRESOLVED
+}
+
+enum IntegrationOutboxState {
+  PENDING
+  CLAIMED
+  DELIVERED
+  TERMINAL_FAILURE
+}
+
 model InternalUser {
   id                       String                  @id @default(uuid()) @db.Uuid
   administrationReference  String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
@@ -203,9 +238,11 @@ model InternalUser {
   surveysCreated           SurveyTemplate[]        @relation("SurveyCreator")
   surveyVersionsCreated    SurveyVersion[]         @relation("SurveyVersionCreator")
   surveyVersionsPublished  SurveyVersion[]         @relation("SurveyVersionPublisher")
-  qrSourcesCreated         QrSource[]               @relation("QrSourceCreator")
-  qrSourcesModified        QrSource[]               @relation("QrSourceModifier")
-  qrBindingsCreated        QrSourceBinding[]        @relation("QrBindingCreator")
+  qrSourcesCreated         QrSource[]              @relation("QrSourceCreator")
+  qrSourcesModified        QrSource[]              @relation("QrSourceModifier")
+  qrBindingsCreated        QrSourceBinding[]       @relation("QrBindingCreator")
+  caseActivities           CaseActivity[]          @relation("CaseActivityActor")
+  assignedCases            FollowUpCase[]          @relation("CaseAssignee")
 
   @@index([status])
   @@index([status, administrationReference])
@@ -292,22 +329,22 @@ model QrSource {
 }
 
 model QrSourceBinding {
-  id                    String          @id @default(uuid()) @db.Uuid
-  qrSourceId            String          @map("qr_source_id") @db.Uuid
-  surveyVersionId       String          @map("survey_version_id") @db.Uuid
-  departmentReference   String?         @map("department_reference") @db.Uuid
-  unitReference         String?         @map("unit_reference") @db.Uuid
-  floorReference        String?         @map("floor_reference") @db.Uuid
-  locationReference     String?         @map("location_reference") @db.Uuid
-  reason                QrBindingReason
-  effectiveFrom         DateTime        @map("effective_from") @db.Timestamptz(6)
-  endedAt               DateTime?       @map("ended_at") @db.Timestamptz(6)
-  createdById           String          @map("created_by_id") @db.Uuid
-  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  qrSource              QrSource        @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
-  surveyVersion         SurveyVersion   @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
-  createdBy             InternalUser    @relation("QrBindingCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  responses             SurveyResponse[]
+  id                  String           @id @default(uuid()) @db.Uuid
+  qrSourceId          String           @map("qr_source_id") @db.Uuid
+  surveyVersionId     String           @map("survey_version_id") @db.Uuid
+  departmentReference String?          @map("department_reference") @db.Uuid
+  unitReference       String?          @map("unit_reference") @db.Uuid
+  floorReference      String?          @map("floor_reference") @db.Uuid
+  locationReference   String?          @map("location_reference") @db.Uuid
+  reason              QrBindingReason
+  effectiveFrom       DateTime         @map("effective_from") @db.Timestamptz(6)
+  endedAt             DateTime?        @map("ended_at") @db.Timestamptz(6)
+  createdById         String           @map("created_by_id") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  qrSource            QrSource         @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  surveyVersion       SurveyVersion    @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  createdBy           InternalUser     @relation("QrBindingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  responses           SurveyResponse[]
 
   @@index([qrSourceId, effectiveFrom])
   @@index([surveyVersionId, endedAt])
@@ -392,13 +429,13 @@ model RatingLabel {
 }
 
 model QuestionOption {
-  id                      String              @id @default(uuid()) @db.Uuid
-  administrationReference String              @unique @default(uuid()) @map("administration_reference") @db.Uuid
-  questionId              String              @map("question_id") @db.Uuid
-  code                    String              @db.VarChar(80)
-  displayOrder            Int                 @map("display_order")
-  isOther                 Boolean             @default(false) @map("is_other")
-  question                SurveyQuestion      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  id                      String                 @id @default(uuid()) @db.Uuid
+  administrationReference String                 @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  questionId              String                 @map("question_id") @db.Uuid
+  code                    String                 @db.VarChar(80)
+  displayOrder            Int                    @map("display_order")
+  isOther                 Boolean                @default(false) @map("is_other")
+  question                SurveyQuestion         @relation(fields: [questionId], references: [id], onDelete: Restrict)
   translations            OptionTranslation[]
   responseAnswers         SurveyResponseAnswer[]
 
@@ -409,20 +446,21 @@ model QuestionOption {
 }
 
 model SurveyResponse {
-  id                       String                 @id @default(uuid()) @db.Uuid
-  publicReference          String                 @unique @map("public_reference") @db.Uuid
-  surveyVersionId          String                 @map("survey_version_id") @db.Uuid
-  qrSourceId               String                 @map("qr_source_id") @db.Uuid
-  qrSourceBindingId        String                 @map("qr_source_binding_id") @db.Uuid
-  locale                   SurveyLocale
-  idempotencyKeyHash       String                 @unique @map("idempotency_key_hash") @db.Char(64)
-  requestPayloadHash       String                 @map("request_payload_hash") @db.Char(64)
-  receivedAt               DateTime               @map("received_at") @db.Timestamptz(6)
-  createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  surveyVersion            SurveyVersion          @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
-  qrSource                 QrSource               @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
-  qrSourceBinding          QrSourceBinding        @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
-  answers                  SurveyResponseAnswer[]
+  id                 String                 @id @default(uuid()) @db.Uuid
+  publicReference    String                 @unique @map("public_reference") @db.Uuid
+  surveyVersionId    String                 @map("survey_version_id") @db.Uuid
+  qrSourceId         String                 @map("qr_source_id") @db.Uuid
+  qrSourceBindingId  String                 @map("qr_source_binding_id") @db.Uuid
+  locale             SurveyLocale
+  idempotencyKeyHash String                 @unique @map("idempotency_key_hash") @db.Char(64)
+  requestPayloadHash String                 @map("request_payload_hash") @db.Char(64)
+  receivedAt         DateTime               @map("received_at") @db.Timestamptz(6)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  surveyVersion      SurveyVersion          @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  qrSource           QrSource               @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  qrSourceBinding    QrSourceBinding        @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
+  answers            SurveyResponseAnswer[]
+  followUpCase       FollowUpCase?
 
   @@index([surveyVersionId, receivedAt])
   @@index([qrSourceId, receivedAt])
@@ -443,11 +481,117 @@ model SurveyResponseAnswer {
   response         SurveyResponse           @relation(fields: [responseId], references: [id], onDelete: Restrict)
   question         SurveyQuestion           @relation(fields: [questionId], references: [id], onDelete: Restrict)
   selectedOption   QuestionOption?          @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+  caseTriggers     FollowUpCaseTrigger[]
 
   @@unique([responseId, questionId])
   @@index([questionId])
   @@index([selectedOptionId])
   @@map("survey_response_answer")
+}
+
+model FollowUpCase {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  administrationReference String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  responseId              String                    @unique @map("response_id") @db.Uuid
+  category                SurveyCategory
+  priority                FollowUpCasePriority
+  status                  FollowUpCaseStatus        @default(NEW)
+  departmentReference     String?                   @map("department_reference") @db.Uuid
+  unitReference           String?                   @map("unit_reference") @db.Uuid
+  floorReference          String?                   @map("floor_reference") @db.Uuid
+  locationReference       String?                   @map("location_reference") @db.Uuid
+  assignedToId            String?                   @map("assigned_to_id") @db.Uuid
+  openedAt                DateTime                  @map("opened_at") @db.Timestamptz(6)
+  acknowledgedAt          DateTime?                 @map("acknowledged_at") @db.Timestamptz(6)
+  resolvedAt              DateTime?                 @map("resolved_at") @db.Timestamptz(6)
+  closedAt                DateTime?                 @map("closed_at") @db.Timestamptz(6)
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version                 Int                       @default(1)
+  response                SurveyResponse            @relation(fields: [responseId], references: [id], onDelete: Restrict)
+  assignedTo              InternalUser?             @relation("CaseAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  triggers                FollowUpCaseTrigger[]
+  activities              CaseActivity[]
+  alertItems              DailyLowRatingAlertItem[]
+
+  @@index([status, priority, createdAt, administrationReference])
+  @@index([departmentReference, status, createdAt])
+  @@index([category, status, createdAt])
+  @@map("follow_up_case")
+}
+
+model FollowUpCaseTrigger {
+  caseId       String               @map("case_id") @db.Uuid
+  answerId     String               @map("answer_id") @db.Uuid
+  ratingValue  Int                  @map("rating_value")
+  followUpCase FollowUpCase         @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  answer       SurveyResponseAnswer @relation(fields: [answerId], references: [id], onDelete: Restrict)
+
+  @@id([caseId, answerId])
+  @@unique([answerId])
+  @@map("follow_up_case_trigger")
+}
+
+model CaseActivity {
+  id            String              @id @default(uuid()) @db.Uuid
+  caseId        String              @map("case_id") @db.Uuid
+  activityType  CaseActivityType    @map("activity_type")
+  actorId       String?             @map("actor_id") @db.Uuid
+  fromStatus    FollowUpCaseStatus? @map("from_status")
+  toStatus      FollowUpCaseStatus? @map("to_status")
+  reasonCode    String?             @map("reason_code") @db.VarChar(80)
+  summary       String?             @db.VarChar(1000)
+  correlationId String              @map("correlation_id") @db.VarChar(128)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  followUpCase  FollowUpCase        @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  actor         InternalUser?       @relation("CaseActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
+  @@map("case_activity")
+}
+
+model DailyLowRatingAlertBatch {
+  id                String                    @id @default(uuid()) @db.Uuid
+  batchReference    String                    @unique @default(uuid()) @map("batch_reference") @db.Uuid
+  reportingDate     DateTime                  @map("reporting_date") @db.Date
+  recipientRoleCode String?                   @map("recipient_role_code") @db.VarChar(80)
+  scopeType         ScopeType                 @map("scope_type")
+  scopeReferenceId  String?                   @map("scope_reference_id") @db.Uuid
+  status            DailyAlertBatchStatus
+  eligibleAt        DateTime                  @map("eligible_at") @db.Timestamptz(6)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  items             DailyLowRatingAlertItem[]
+
+  @@unique([reportingDate, recipientRoleCode, scopeType, scopeReferenceId])
+  @@index([status, eligibleAt])
+  @@map("daily_low_rating_alert_batch")
+}
+
+model DailyLowRatingAlertItem {
+  batchId      String                   @map("batch_id") @db.Uuid
+  caseId       String                   @map("case_id") @db.Uuid
+  triggerCount Int                      @map("trigger_count")
+  batch        DailyLowRatingAlertBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  followUpCase FollowUpCase             @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@id([batchId, caseId])
+  @@map("daily_low_rating_alert_item")
+}
+
+model IntegrationOutboxEvent {
+  id            String                 @id @default(uuid()) @db.Uuid
+  eventType     String                 @map("event_type") @db.VarChar(120)
+  schemaVersion Int                    @default(1) @map("schema_version")
+  aggregateType String                 @map("aggregate_type") @db.VarChar(80)
+  aggregateId   String                 @map("aggregate_id") @db.Uuid
+  payload       Json
+  state         IntegrationOutboxState @default(PENDING)
+  availableAt   DateTime               @map("available_at") @db.Timestamptz(6)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([state, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@map("integration_outbox_event")
 }
 
 model OptionTranslation {
