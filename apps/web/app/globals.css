@@ -428,6 +428,106 @@ body {
   background: #fee2e2;
   color: #991b1b;
 }
+.case-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.priority-critical {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #991b1b;
+}
+.priority-high {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #c2410c;
+}
+.priority-medium {
+  background: #fef3c7;
+  color: #854d0e;
+  border: 1px solid #a16207;
+}
+.case-grid .entity-card {
+  min-height: 100%;
+}
+.case-reference-compact,
+.case-reference-metadata {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+.case-reference-compact code,
+.case-reference-metadata code {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.case-detail-list {
+  display: grid;
+  gap: 1rem;
+}
+.case-detail-list div {
+  border-bottom: 1px solid var(--color-border-default);
+  padding-bottom: 0.75rem;
+}
+.case-detail-list dt {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.case-detail-list dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+.trigger-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.trigger-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.trigger-list bdi {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.trigger-list code {
+  align-self: center;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.case-action-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.case-action-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+.case-action-form textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.case-notice {
+  min-height: 1.5rem;
+  margin-top: 1rem;
+  font-weight: 700;
+}
+.back-link {
+  display: inline-flex;
+  margin-bottom: 1rem;
+  font-weight: 700;
+}
 .workflow-nav ol {
   display: flex;
   flex-wrap: wrap;

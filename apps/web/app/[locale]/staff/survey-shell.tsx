@@ -1,6 +1,6 @@
 'use client';
 
-import type { SurveyUiMessages } from '@medar/localization';
+import { getCaseUiMessages, type SurveyUiMessages } from '@medar/localization';
 import type { Locale } from '@medar/types';
 import { LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, ReactNode } from 'react';
@@ -85,6 +85,7 @@ export const SurveyShell = ({
       <div className="experience-layout">
         <aside>
           <nav aria-label={messages.surveyAdministration}>
+            <a href={`/${locale}/staff/cases`}>{getCaseUiMessages(locale).cases}</a>
             <a href={`/${locale}/staff/surveys`}>{messages.surveys}</a>
             <a href={`/${locale}/staff/qr-sources`}>{messages.qrSources}</a>
             <a href={`/${locale}/staff/admin`}>

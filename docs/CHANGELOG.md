@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-08-09 — Phase 5C1
+
+- Added localized TR/AR/EN staff Case queue and detail routes with Arabic RTL, bounded API filters, safe operational evidence, and responsive accessible structure.
+- Added versioned lifecycle actions using the existing authenticated CSRF mechanism, safe stale/invalid/denied handling, and duplicate-submit prevention.
+- Added focused deterministic Case UI/API tests and Phase 5C1 scope/test documentation. Analytics, assignment, notes, exports, delivery integrations, and patient identity/contact remain deferred.
+- The project owner approved the Phase 5C1 Admin Case Operations UI after two manual reviews covering TR/AR/EN, Arabic RTL, queue/detail presentation, multi-trigger evidence, safe references, and read-only mutation-denial behavior.
+- A successful lifecycle mutation was not manually exercised because the approved demo harness exposes no synthetic session with both `case.read` and `case.update_status`; existing backend, HTTP/RBAC/security, CSRF, concurrency, denial, pending-lockout, stale-conflict, and focused UI coverage remains passing.
+
 ## 2026-08-09 — Phase 5B
 
 - Added atomic low-rating follow-up cases, trigger evidence, governed lifecycle/concurrency, scoped Case API, and transactional audit/outbox evidence.

@@ -1,14 +1,14 @@
 # Project Status
 
-**PHASE 5 IN PROGRESS — LOW-RATING CASE AND ALERT FOUNDATION COMPLETE**
+**PHASE 5 IN PROGRESS — ADMIN CASE OPERATIONS UI COMPLETE**
 
 ## Current state
 
 - Project: Medar Patient Experience Platform
 - Date: August 9, 2026
 - Current phase: Phase 5 - Response Domain
-- Phase status: **PHASE 5 IN PROGRESS — LOW-RATING CASE AND ALERT FOUNDATION COMPLETE**
-- Current workstream: Phase 5A response capture and Phase 5B low-rating case/alert foundations are complete. Later Phase 5 work and project-owner approval remain separate gates.
+- Phase status: **PHASE 5 IN PROGRESS — ADMIN CASE OPERATIONS UI COMPLETE**
+- Current workstream: Phase 5A response capture, Phase 5B low-rating case/alert foundations, and the owner-approved Phase 5C1 staff Case operations UI are complete. Later Phase 5 work and overall Phase 5 project-owner approval remain separate gates.
 - Repository: pnpm Modular Monolith with pinned lockfile, CI, identity/authorization persistence, and server-side authentication/session boundaries
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
