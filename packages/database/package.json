@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.20.3",
+    "dotenv": "catalog:",
     "prisma": "7.9.1"
   }
 }

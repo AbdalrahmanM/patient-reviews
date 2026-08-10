@@ -9,6 +9,9 @@ catalogs:
     '@azure/msal-node':
       specifier: 5.4.3
       version: 5.4.3
+    dotenv:
+      specifier: 17.4.2
+      version: 17.4.2
     jose:
       specifier: 6.2.6
       version: 6.2.6
@@ -285,6 +288,9 @@ importers:
       '@types/pg':
         specifier: 8.20.3
         version: 8.20.3
+      dotenv:
+        specifier: 'catalog:'
+        version: 17.4.2
       prisma:
         specifier: 7.9.1
         version: 7.9.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(magicast@0.5.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@6.0.3)
