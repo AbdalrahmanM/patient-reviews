@@ -15,6 +15,9 @@ apps/worker
 infrastructure
 docs
 scripts
+!scripts/
+scripts/*
+!scripts/provision-first-pilot-staff.ts
 test
 **/test
 **/*.test.ts
