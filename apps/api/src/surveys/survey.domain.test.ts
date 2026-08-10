@@ -14,6 +14,7 @@ import {
 
 const completeDraft = (): SurveyVersionContract => {
   const commentReference = randomUUID();
+  const structuredReasonReference = randomUUID();
   const translations = ['tr', 'ar', 'en'].map((locale) => ({
     locale: locale as 'tr' | 'ar' | 'en',
     lowRatingValidationMessage: `validation-${locale}`,
@@ -52,6 +53,7 @@ const completeDraft = (): SurveyVersionContract => {
       minimumCharacters: 20,
       minimumWords: 4,
       operator: 'LESS_THAN_OR_EQUAL',
+      structuredReasonQuestionReference: structuredReasonReference,
       targetQuestionReference: commentReference,
       threshold: 3,
       triggerScope: 'ANY_RATING',
@@ -75,7 +77,7 @@ const completeDraft = (): SurveyVersionContract => {
             })),
           },
         ],
-        reference: randomUUID(),
+        reference: structuredReasonReference,
         required: false,
         translations: questionTranslations,
         type: 'SINGLE_CHOICE',
@@ -117,6 +119,21 @@ describe('survey domain', () => {
 
   it('reports a complete governed draft as ready', () => {
     expect(validateSurveyDraft(completeDraft())).toEqual({ issues: [], ready: true });
+  });
+
+  it('requires exactly six ratings, one structured choice, and one comment question', () => {
+    const draft = completeDraft();
+    const comment = draft.questions.find((question) => question.type === 'FREE_TEXT');
+    if (comment === undefined) throw new Error('Comment fixture is missing.');
+    const extraComment = {
+      ...comment,
+      code: 'extra_comment',
+      displayOrder: draft.questions.length + 1,
+      reference: randomUUID(),
+    };
+    expect(
+      validateSurveyDraft({ ...draft, questions: [...draft.questions, extraComment] }).issues,
+    ).toContainEqual({ code: 'QUESTION_COUNT_VIOLATION' });
   });
 
   it('reports missing locales, invalid order, rating labels, and policy target safely', () => {

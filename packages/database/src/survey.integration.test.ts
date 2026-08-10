@@ -34,6 +34,7 @@ const audit = (action: string, targetId: string, eventId = randomUUID()): Survey
 const completeDraft = (base: SurveyVersionContract): SurveyVersionContract => {
   const locales = ['tr', 'ar', 'en'] as const;
   const commentReference = randomUUID();
+  const structuredReasonReference = randomUUID();
   const translations = locales.map((locale) => ({
     locale,
     lowRatingValidationMessage: `validation ${locale}`,
@@ -66,6 +67,7 @@ const completeDraft = (base: SurveyVersionContract): SurveyVersionContract => {
       minimumCharacters: 20,
       minimumWords: 4,
       operator: 'LESS_THAN_OR_EQUAL',
+      structuredReasonQuestionReference: structuredReasonReference,
       targetQuestionReference: commentReference,
       threshold: 3,
       triggerScope: 'ANY_RATING',
@@ -85,7 +87,7 @@ const completeDraft = (base: SurveyVersionContract): SurveyVersionContract => {
             translations: locales.map((locale) => ({ label: `other ${locale}`, locale })),
           },
         ],
-        reference: randomUUID(),
+        reference: structuredReasonReference,
         required: false,
         translations: questionTranslations,
         type: 'SINGLE_CHOICE',
@@ -197,6 +199,9 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
     ).resolves.toBe('APPLIED');
     const published = await repository.findVersion(draftReference);
     expect(published?.status).toBe('PUBLISHED');
+    expect(published?.conditionalPolicy?.structuredReasonQuestionReference).toBe(
+      draft.conditionalPolicy?.structuredReasonQuestionReference,
+    );
     expect(published?.questions.map((question) => question.displayOrder)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8,
     ]);
@@ -223,6 +228,9 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
       }),
     ).resolves.toBe('APPLIED');
     const clonedDraft = await repository.findVersion(clonedDraftReference);
+    expect(clonedDraft?.conditionalPolicy?.structuredReasonQuestionReference).toBe(
+      clonedDraft?.questions.find((question) => question.type === 'SINGLE_CHOICE')?.reference,
+    );
     expect(clonedDraft?.questions.map((question) => question.code)).toEqual(
       published?.questions.map((question) => question.code),
     );

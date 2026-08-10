@@ -211,6 +211,8 @@ export class SurveyTranslationDto extends VersionPreconditionDto {
 }
 
 export class ConditionalPolicyDto extends VersionPreconditionDto {
+  @IsUUID('4')
+  public structuredReasonQuestionReference!: string;
   @IsIn(['REQUIRE_FREE_TEXT'])
   public effect!: 'REQUIRE_FREE_TEXT';
 

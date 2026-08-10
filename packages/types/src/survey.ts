@@ -85,6 +85,7 @@ export interface SurveyConditionalPolicyContract {
   readonly minimumWords: 4;
   readonly operator: 'LESS_THAN_OR_EQUAL';
   readonly targetQuestionReference: string;
+  readonly structuredReasonQuestionReference?: string;
   readonly threshold: number;
   readonly triggerScope: 'ANY_RATING';
   readonly version: number;

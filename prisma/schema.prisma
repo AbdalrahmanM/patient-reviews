@@ -395,20 +395,21 @@ model SurveyTranslation {
 }
 
 model SurveyQuestion {
-  id                      String                    @id @default(uuid()) @db.Uuid
-  administrationReference String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
-  surveyVersionId         String                    @map("survey_version_id") @db.Uuid
-  code                    String                    @db.VarChar(80)
-  type                    SurveyQuestionType
-  required                Boolean                   @default(true)
-  displayOrder            Int                       @map("display_order")
-  version                 Int                       @default(1)
-  surveyVersion           SurveyVersion             @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
-  translations            QuestionTranslation[]
-  ratingConfiguration     RatingConfiguration?
-  options                 QuestionOption[]
-  targetedByPolicies      SurveyConditionalPolicy[] @relation("ConditionalTargetQuestion")
-  responseAnswers         SurveyResponseAnswer[]
+  id                          String                    @id @default(uuid()) @db.Uuid
+  administrationReference     String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  surveyVersionId             String                    @map("survey_version_id") @db.Uuid
+  code                        String                    @db.VarChar(80)
+  type                        SurveyQuestionType
+  required                    Boolean                   @default(true)
+  displayOrder                Int                       @map("display_order")
+  version                     Int                       @default(1)
+  surveyVersion               SurveyVersion             @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  translations                QuestionTranslation[]
+  ratingConfiguration         RatingConfiguration?
+  options                     QuestionOption[]
+  targetedByPolicies          SurveyConditionalPolicy[] @relation("ConditionalTargetQuestion")
+  structuredReasonForPolicies SurveyConditionalPolicy[] @relation("StructuredReasonQuestion")
+  responseAnswers             SurveyResponseAnswer[]
 
   @@unique([surveyVersionId, code])
   @@unique([surveyVersionId, displayOrder])
@@ -632,21 +633,24 @@ model OptionTranslation {
 }
 
 model SurveyConditionalPolicy {
-  id                String                  @id @default(uuid()) @db.Uuid
-  surveyVersionId   String                  @unique @map("survey_version_id") @db.Uuid
-  triggerScope      ConditionalTriggerScope @default(ANY_RATING) @map("trigger_scope")
-  operator          ConditionalOperator     @default(LESS_THAN_OR_EQUAL)
-  threshold         Int                     @default(3)
-  effect            ConditionalEffect       @default(REQUIRE_FREE_TEXT)
-  targetQuestionId  String                  @map("target_question_id") @db.Uuid
-  minimumWords      Int                     @default(4) @map("minimum_words")
-  minimumCharacters Int                     @default(20) @map("minimum_characters")
-  maximumCharacters Int                     @default(1000) @map("maximum_characters")
-  version           Int                     @default(1)
-  surveyVersion     SurveyVersion           @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
-  targetQuestion    SurveyQuestion          @relation("ConditionalTargetQuestion", fields: [targetQuestionId], references: [id], onDelete: Restrict)
+  id                         String                  @id @default(uuid()) @db.Uuid
+  surveyVersionId            String                  @unique @map("survey_version_id") @db.Uuid
+  triggerScope               ConditionalTriggerScope @default(ANY_RATING) @map("trigger_scope")
+  operator                   ConditionalOperator     @default(LESS_THAN_OR_EQUAL)
+  threshold                  Int                     @default(3)
+  effect                     ConditionalEffect       @default(REQUIRE_FREE_TEXT)
+  targetQuestionId           String                  @map("target_question_id") @db.Uuid
+  structuredReasonQuestionId String?                 @map("structured_reason_question_id") @db.Uuid
+  minimumWords               Int                     @default(4) @map("minimum_words")
+  minimumCharacters          Int                     @default(20) @map("minimum_characters")
+  maximumCharacters          Int                     @default(1000) @map("maximum_characters")
+  version                    Int                     @default(1)
+  surveyVersion              SurveyVersion           @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  targetQuestion             SurveyQuestion          @relation("ConditionalTargetQuestion", fields: [targetQuestionId], references: [id], onDelete: Restrict)
+  structuredReasonQuestion   SurveyQuestion?         @relation("StructuredReasonQuestion", fields: [structuredReasonQuestionId], references: [id], onDelete: Restrict)
 
   @@index([targetQuestionId])
+  @@index([structuredReasonQuestionId])
   @@map("survey_conditional_policy")
 }
 

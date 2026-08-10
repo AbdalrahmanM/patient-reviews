@@ -168,21 +168,23 @@ export const PublicSurvey = ({
               )}
               {question.type === 'RATING' ? (
                 <div className="rating-grid">
-                  {question.ratingLabels.map((rating) => (
-                    <label key={rating.value}>
-                      <input
-                        checked={ratings[question.code] === rating.value}
-                        name={question.code}
-                        onChange={() => {
-                          setRatings({ ...ratings, [question.code]: rating.value });
-                        }}
-                        type="radio"
-                        value={rating.value}
-                      />
-                      <span className="rating-number">{rating.value}</span>
-                      <span>{rating.label}</span>
-                    </label>
-                  ))}
+                  {[...question.ratingLabels]
+                    .sort((left, right) => left.value - right.value)
+                    .map((rating) => (
+                      <label key={rating.value}>
+                        <input
+                          checked={ratings[question.code] === rating.value}
+                          name={question.code}
+                          onChange={() => {
+                            setRatings({ ...ratings, [question.code]: rating.value });
+                          }}
+                          type="radio"
+                          value={rating.value}
+                        />
+                        <span className="rating-number">{rating.value}</span>
+                        <span>{rating.label}</span>
+                      </label>
+                    ))}
                 </div>
               ) : null}
               {question.type === 'SINGLE_CHOICE' ? (

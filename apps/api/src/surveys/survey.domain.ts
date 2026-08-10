@@ -138,20 +138,20 @@ export const validateSurveyDraft = (draft: SurveyVersionContract): SurveyReadine
   });
 
   const ratingCount = draft.questions.filter((question) => question.type === 'RATING').length;
-  if (ratingCount !== governedRatingQuestionCount)
+  const singleChoiceCount = draft.questions.filter(
+    (question) => question.type === 'SINGLE_CHOICE',
+  ).length;
+  const freeTextCount = draft.questions.filter((question) => question.type === 'FREE_TEXT').length;
+  if (ratingCount !== governedRatingQuestionCount || singleChoiceCount !== 1 || freeTextCount !== 1)
     issues.push({ code: 'QUESTION_COUNT_VIOLATION' });
 
-  const structuredReasons = draft.questions.filter(
-    (question) => question.type === 'SINGLE_CHOICE' && question.code === 'dissatisfaction_reason',
+  const structuredReason = draft.questions.find(
+    (question) => question.reference === draft.conditionalPolicy?.structuredReasonQuestionReference,
   );
-  if (structuredReasons.length !== 1) {
+  if (structuredReason?.type !== 'SINGLE_CHOICE') {
     issues.push({ code: 'MISSING_STRUCTURED_REASON_QUESTION' });
   } else {
-    const structuredReason = structuredReasons[0];
-    if (
-      structuredReason !== undefined &&
-      !structuredReason.options.some((option) => option.isOther)
-    ) {
+    if (!structuredReason.options.some((option) => option.isOther)) {
       issues.push({ code: 'MISSING_OTHER_OPTION', questionCode: structuredReason.code });
     }
   }

@@ -54,6 +54,24 @@ export const VersionView = ({
       </div>
       <Surface>
         <h2>{messages.history}</h2>
+        <dl className="version-metadata">
+          <div>
+            <dt>Status</dt>
+            <dd>{version.status}</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd>{version.version}</dd>
+          </div>
+          <div>
+            <dt>Questions</dt>
+            <dd>{version.questions.length}</dd>
+          </div>
+          <div>
+            <dt>Locales</dt>
+            <dd>{version.translations.map((item) => item.locale.toUpperCase()).join(' / ')}</dd>
+          </div>
+        </dl>
         <ol className="timeline">
           {survey.versions.map((item) => (
             <li key={item.reference}>
@@ -121,6 +139,13 @@ export const VersionView = ({
       </Surface>
       <Surface className="mt-5">
         <h2>{messages.questions}</h2>
+        <p className="section-summary">
+          {version.questions.length} questions ·{' '}
+          {version.questions.filter((question) => question.type === 'RATING').length} ratings ·{' '}
+          {version.questions.filter((question) => question.type === 'SINGLE_CHOICE').length}{' '}
+          structured choice ·{' '}
+          {version.questions.filter((question) => question.type === 'FREE_TEXT').length} free text
+        </p>
         <ol className="read-only-questions">
           {version.questions.map((question) => (
             <li key={question.reference}>

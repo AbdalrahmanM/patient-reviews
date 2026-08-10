@@ -137,14 +137,20 @@ const parseQuestion = (value: unknown): SurveyQuestionContract => {
       ? {}
       : {
           ratingConfiguration: {
-            labels: array(rating['labels'], (entry) => {
-              const label = object(entry);
-              return {
-                label: string(label['label']),
-                locale: choice(label['locale'], locales),
-                value: number(label['value']),
-              };
-            }),
+            labels: [
+              ...array(rating['labels'], (entry) => {
+                const label = object(entry);
+                return {
+                  label: string(label['label']),
+                  locale: choice(label['locale'], locales),
+                  value: number(label['value']),
+                };
+              }),
+            ].sort((left, right) =>
+              left.locale === right.locale
+                ? left.value - right.value
+                : locales.indexOf(left.locale) - locales.indexOf(right.locale),
+            ),
             maximum: number(rating['maximum']),
             minimum: number(rating['minimum']),
           },
@@ -180,6 +186,13 @@ export const parseSurveyVersion = (value: unknown): SurveyVersionContract => {
             minimumCharacters: 20,
             minimumWords: 4,
             operator: 'LESS_THAN_OR_EQUAL',
+            ...(optionalString(policy['structuredReasonQuestionReference']) === undefined
+              ? {}
+              : {
+                  structuredReasonQuestionReference: reference(
+                    policy['structuredReasonQuestionReference'],
+                  ),
+                }),
             targetQuestionReference: reference(policy['targetQuestionReference']),
             threshold: number(policy['threshold']),
             triggerScope: 'ANY_RATING',
@@ -465,6 +478,7 @@ export class SurveyAdministrationApi {
   public updatePolicy(
     versionReference: string,
     targetQuestionReference: string,
+    structuredReasonQuestionReference: string,
     expectedVersion: number,
   ): Promise<unknown> {
     return this.request(
@@ -480,6 +494,7 @@ export class SurveyAdministrationApi {
           minimumWords: 4,
           operator: 'LESS_THAN_OR_EQUAL',
           targetQuestionReference: reference(targetQuestionReference),
+          structuredReasonQuestionReference: reference(structuredReasonQuestionReference),
           threshold: 3,
           triggerScope: 'ANY_RATING',
         }),

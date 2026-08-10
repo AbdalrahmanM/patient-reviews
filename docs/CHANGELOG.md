@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-11
+
+- Fixed pilot survey administration readiness by persisting explicit structured-reason and conditional-comment question designations, refreshing authoritative draft state during revalidation, and keeping the governed 6-rating/1-choice/1-comment rule deterministic.
+- Stabilized 1–5 rating-label ordering across administration parsing, editing, preview, and patient rendering; expanded the single-choice editor for translated option add/edit/remove/reorder workflows; and clarified readiness/version-detail layouts.
+
 ## 2026-08-11 — Pilot survey translation persistence correction
 
 - Corrected Survey Admin translation editor state so TR, AR, and EN saves contain only the five visible locale-specific fields and cannot inherit the survey machine code, another locale, or an API error body.

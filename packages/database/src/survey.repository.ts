@@ -20,7 +20,7 @@ import { appendAuditEvent } from './authorization.repository';
 import { type Prisma, type PrismaClient } from './generated/prisma/client';
 
 const versionInclude = {
-  conditionalPolicy: { include: { targetQuestion: true } },
+  conditionalPolicy: { include: { structuredReasonQuestion: true, targetQuestion: true } },
   questions: {
     include: {
       options: { include: { translations: true }, orderBy: { displayOrder: 'asc' as const } },
@@ -57,6 +57,12 @@ const toVersion = (row: VersionRow): SurveyVersionContract => ({
           minimumWords: row.conditionalPolicy.minimumWords as 4,
           operator: row.conditionalPolicy.operator,
           targetQuestionReference: row.conditionalPolicy.targetQuestion.administrationReference,
+          ...(row.conditionalPolicy.structuredReasonQuestion === null
+            ? {}
+            : {
+                structuredReasonQuestionReference:
+                  row.conditionalPolicy.structuredReasonQuestion.administrationReference,
+              }),
           threshold: row.conditionalPolicy.threshold,
           triggerScope: row.conditionalPolicy.triggerScope,
           version: row.conditionalPolicy.version,
@@ -147,6 +153,10 @@ const cloneVersionContent = (
     source.conditionalPolicy === undefined
       ? undefined
       : questionReferences.get(source.conditionalPolicy.targetQuestionReference);
+  const structuredReasonQuestionReference =
+    source.conditionalPolicy?.structuredReasonQuestionReference === undefined
+      ? undefined
+      : questionReferences.get(source.conditionalPolicy.structuredReasonQuestionReference);
   return {
     createdAt: source.createdAt,
     questions,
@@ -163,6 +173,9 @@ const cloneVersionContent = (
           conditionalPolicy: {
             ...source.conditionalPolicy,
             targetQuestionReference,
+            ...(structuredReasonQuestionReference === undefined
+              ? {}
+              : { structuredReasonQuestionReference }),
             version: 1,
           },
         }),
@@ -296,6 +309,15 @@ const createContent = async (
   if (draft.conditionalPolicy !== undefined) {
     const targetQuestionId = questionIds.get(draft.conditionalPolicy.targetQuestionReference);
     if (targetQuestionId === undefined) throw new Error('Conditional policy target is missing.');
+    const structuredReasonQuestionId =
+      draft.conditionalPolicy.structuredReasonQuestionReference === undefined
+        ? undefined
+        : questionIds.get(draft.conditionalPolicy.structuredReasonQuestionReference);
+    if (
+      draft.conditionalPolicy.structuredReasonQuestionReference !== undefined &&
+      structuredReasonQuestionId === undefined
+    )
+      throw new Error('Structured reason question is missing.');
     await transaction.surveyConditionalPolicy.create({
       data: {
         effect: draft.conditionalPolicy.effect,
@@ -304,6 +326,7 @@ const createContent = async (
         minimumWords: draft.conditionalPolicy.minimumWords,
         operator: draft.conditionalPolicy.operator,
         surveyVersionId: versionId,
+        structuredReasonQuestionId: structuredReasonQuestionId ?? null,
         targetQuestionId,
         threshold: draft.conditionalPolicy.threshold,
         triggerScope: draft.conditionalPolicy.triggerScope,

@@ -268,7 +268,8 @@ export class SurveyService {
     const { conditionalPolicy: _conditionalPolicy, ...draftWithoutPolicy } = draft;
     void _conditionalPolicy;
     const nextDraft =
-      draft.conditionalPolicy?.targetQuestionReference === questionReference
+      draft.conditionalPolicy?.targetQuestionReference === questionReference ||
+      draft.conditionalPolicy?.structuredReasonQuestionReference === questionReference
         ? { ...draftWithoutPolicy, questions }
         : { ...draft, questions };
     await this.save(
@@ -353,6 +354,14 @@ export class SurveyService {
         'Conditional policy requires a draft free-text target.',
       );
     }
+    const structuredReason = draft.questions.find(
+      (question) => question.reference === body.structuredReasonQuestionReference,
+    );
+    if (structuredReason?.type !== 'SINGLE_CHOICE') {
+      throw new UnprocessableEntityException(
+        'Conditional policy requires a draft single-choice structured reason.',
+      );
+    }
     const policy: SurveyConditionalPolicyContract = {
       effect: body.effect,
       maximumCharacters: body.maximumCharacters,
@@ -360,6 +369,7 @@ export class SurveyService {
       minimumWords: body.minimumWords,
       operator: body.operator,
       targetQuestionReference: body.targetQuestionReference,
+      structuredReasonQuestionReference: body.structuredReasonQuestionReference,
       threshold: body.threshold,
       triggerScope: body.triggerScope,
       version: (draft.conditionalPolicy?.version ?? 0) + 1,

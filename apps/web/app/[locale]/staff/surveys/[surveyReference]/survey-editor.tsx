@@ -49,6 +49,18 @@ const translationEditorState = (
 const ratingLabels = localeValues.flatMap((locale) =>
   [1, 2, 3, 4, 5].map((value) => ({ label: String(value), locale, value })),
 );
+interface ChoiceOptionDraft {
+  readonly key: string;
+  readonly code: string;
+  readonly isOther: boolean;
+  readonly translations: Readonly<Record<Locale, string>>;
+}
+const blankChoiceOption = (code: string, isOther = false): ChoiceOptionDraft => ({
+  code,
+  isOther,
+  key: crypto.randomUUID(),
+  translations: { ar: '', en: '', tr: '' },
+});
 
 const draftManifest = (
   draft: SurveyVersionContract,
@@ -94,6 +106,7 @@ const draftManifest = (
         ratingLabels:
           question.ratingConfiguration?.labels
             .filter((item) => item.locale === locale)
+            .sort((left, right) => left.value - right.value)
             .map(({ label, value }) => ({ label, value })) ?? [],
         required: question.required,
         text: localized?.text ?? '',
@@ -318,9 +331,14 @@ export const SurveyEditor = ({
             </ol>
             <ConditionalPolicyEditor
               draft={draft}
-              onSave={(targetQuestionReference) =>
+              onSave={(targetQuestionReference, structuredReasonQuestionReference) =>
                 mutate(() =>
-                  api.updatePolicy(draft.reference, targetQuestionReference, draft.version),
+                  api.updatePolicy(
+                    draft.reference,
+                    targetQuestionReference,
+                    structuredReasonQuestionReference,
+                    draft.version,
+                  ),
                 )
               }
             />
@@ -335,10 +353,7 @@ export const SurveyEditor = ({
                     : `${String(readiness?.issues.length ?? 0)} issue(s)`}
                 </p>
               </div>
-              <Button
-                className="admin-button-secondary"
-                onClick={() => void api.readiness(draft.reference).then(setReadiness)}
-              >
+              <Button className="admin-button-secondary" onClick={() => void load()}>
                 {locale === 'en'
                   ? 'Validate again'
                   : locale === 'tr'
@@ -508,14 +523,23 @@ const ConditionalPolicyEditor = ({
   onSave,
 }: {
   readonly draft: SurveyVersionContract;
-  readonly onSave: (targetQuestionReference: string) => Promise<void>;
+  readonly onSave: (
+    targetQuestionReference: string,
+    structuredReasonQuestionReference: string,
+  ) => Promise<void>;
 }): ReactElement | null => {
   const { locale } = useSurveyContext();
   const targets = draft.questions.filter((question) => question.type === 'FREE_TEXT');
+  const structuredReasons = draft.questions.filter((question) => question.type === 'SINGLE_CHOICE');
   const [target, setTarget] = useState(
     draft.conditionalPolicy?.targetQuestionReference ?? targets[0]?.reference ?? '',
   );
-  if (targets.length === 0) return null;
+  const [structuredReason, setStructuredReason] = useState(
+    draft.conditionalPolicy?.structuredReasonQuestionReference ??
+      structuredReasons[0]?.reference ??
+      '',
+  );
+  if (targets.length === 0 && structuredReasons.length === 0) return null;
   return (
     <section className="conditional-policy" aria-labelledby="conditional-policy-heading">
       <h3 id="conditional-policy-heading">
@@ -551,7 +575,30 @@ const ConditionalPolicyEditor = ({
           ))}
         </select>
       </label>
-      <Button disabled={target === ''} onClick={() => void onSave(target)}>
+      <label>
+        {locale === 'en'
+          ? 'Structured low-rating reason question'
+          : locale === 'tr'
+            ? 'Yapılandırılmış düşük puan nedeni sorusu'
+            : 'سؤال سبب التقييم المنخفض المنظم'}
+        <select
+          value={structuredReason}
+          onChange={(event) => {
+            setStructuredReason(event.target.value);
+          }}
+        >
+          <option value="">—</option>
+          {structuredReasons.map((question) => (
+            <option key={question.reference} value={question.reference}>
+              {question.code}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button
+        disabled={target === '' || structuredReason === ''}
+        onClick={() => void onSave(target, structuredReason)}
+      >
         {locale === 'en' ? 'Save policy' : locale === 'tr' ? 'İlkeyi kaydet' : 'حفظ السياسة'}
       </Button>
     </section>
@@ -571,16 +618,22 @@ const AddQuestion = ({
   const [code, setCode] = useState('');
   const [required, setRequired] = useState(true);
   const [texts, setTexts] = useState<Readonly<Record<Locale, string>>>({ ar: '', en: '', tr: '' });
-  const [firstOption, setFirstOption] = useState<Readonly<Record<Locale, string>>>({
-    ar: '',
-    en: '',
-    tr: '',
-  });
-  const [otherOption, setOtherOption] = useState<Readonly<Record<Locale, string>>>({
-    ar: '',
-    en: '',
-    tr: '',
-  });
+  const [options, setOptions] = useState<readonly ChoiceOptionDraft[]>([
+    blankChoiceOption('option_one'),
+    blankChoiceOption('other', true),
+  ]);
+  const firstOption = options[0]?.translations ?? { ar: '', en: '', tr: '' };
+  const otherOption = options[1]?.translations ?? { ar: '', en: '', tr: '' };
+  const setFirstOption = (translations: Readonly<Record<Locale, string>>): void => {
+    setOptions(
+      options.map((option, index) => (index === 0 ? { ...option, translations } : option)),
+    );
+  };
+  const setOtherOption = (translations: Readonly<Record<Locale, string>>): void => {
+    setOptions(
+      options.map((option, index) => (index === 1 ? { ...option, translations } : option)),
+    );
+  };
   const submit = (): void => {
     const translations = localeValues.map((locale) => ({
       locale,
@@ -591,24 +644,14 @@ const AddQuestion = ({
       expectedVersion: draft.version,
       options:
         type === 'SINGLE_CHOICE'
-          ? [
-              {
-                code: 'option_one',
-                isOther: false,
-                translations: localeValues.map((locale) => ({
-                  label: firstOption[locale],
-                  locale,
-                })),
-              },
-              {
-                code: 'other',
-                isOther: true,
-                translations: localeValues.map((locale) => ({
-                  label: otherOption[locale],
-                  locale,
-                })),
-              },
-            ]
+          ? options.map((option) => ({
+              code: option.code,
+              isOther: option.isOther,
+              translations: localeValues.map((locale) => ({
+                label: option.translations[locale],
+                locale,
+              })),
+            }))
           : [],
       ...(type === 'RATING'
         ? { ratingConfiguration: { labels: ratingLabels, maximum: 5, minimum: 1 } }
@@ -698,6 +741,72 @@ const AddQuestion = ({
               </label>
             </div>
           ))}
+          {options.length <= 2 ? null : (
+            <div className="choice-option-list">
+              {options.slice(2).map((option) => (
+                <article className="choice-option-row" key={option.key}>
+                  <label>
+                    Option code
+                    <input
+                      pattern="[a-z][a-z0-9_]{2,79}"
+                      required
+                      value={option.code}
+                      onChange={(event) => {
+                        setOptions(
+                          options.map((item) =>
+                            item.key === option.key ? { ...item, code: event.target.value } : item,
+                          ),
+                        );
+                      }}
+                    />
+                  </label>
+                  {localeValues.map((locale) => (
+                    <label key={`${option.key}-${locale}`}>
+                      {locale.toUpperCase()}
+                      <input
+                        dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                        required
+                        value={option.translations[locale]}
+                        onChange={(event) => {
+                          setOptions(
+                            options.map((item) =>
+                              item.key === option.key
+                                ? {
+                                    ...item,
+                                    translations: {
+                                      ...item.translations,
+                                      [locale]: event.target.value,
+                                    },
+                                  }
+                                : item,
+                            ),
+                          );
+                        }}
+                      />
+                    </label>
+                  ))}
+                  <Button
+                    className="admin-button-danger"
+                    onClick={() => {
+                      setOptions(options.filter((item) => item.key !== option.key));
+                    }}
+                    type="button"
+                  >
+                    Remove
+                  </Button>
+                </article>
+              ))}
+            </div>
+          )}
+          <Button
+            className="admin-button-secondary"
+            onClick={() => {
+              setOptions([...options, blankChoiceOption(`option_${String(options.length + 1)}`)]);
+            }}
+            type="button"
+          >
+            Add option
+          </Button>
         </fieldset>
       ) : null}
       <label className="checkbox-field">
@@ -1030,6 +1139,26 @@ const QuestionEditor = ({
       ),
     });
   };
+  const replaceOptions = (options: SurveyQuestionContract['options']): void => {
+    setValue({
+      ...value,
+      options: options.map((option, optionIndex) => ({
+        ...option,
+        displayOrder: optionIndex + 1,
+      })),
+    });
+  };
+  const moveOption = (optionIndex: number, direction: -1 | 1): void => {
+    const targetIndex = optionIndex + direction;
+    if (targetIndex < 0 || targetIndex >= value.options.length) return;
+    const options = [...value.options];
+    const current = options[optionIndex];
+    const target = options[targetIndex];
+    if (current === undefined || target === undefined) return;
+    options[optionIndex] = target;
+    options[targetIndex] = current;
+    replaceOptions(options);
+  };
   return (
     <li>
       <article className="question-card">
@@ -1076,6 +1205,7 @@ const QuestionEditor = ({
                 (locale) =>
                   value.ratingConfiguration?.labels
                     .filter((label) => label.locale === locale)
+                    .sort((left, right) => left.value - right.value)
                     .map((label) => (
                       <label key={`${locale}-${String(label.value)}`}>
                         {locale.toUpperCase()} · {label.value}
@@ -1092,25 +1222,124 @@ const QuestionEditor = ({
             </fieldset>
           )}
           {value.options.length === 0 ? null : (
-            <fieldset className="nested-translation-fields">
+            <fieldset className="choice-option-editor">
               <legend>Choice options</legend>
-              {value.options.flatMap((option) =>
-                localeValues.map((locale) => (
-                  <label key={`${option.code}-${locale}`}>
-                    {option.code} · {locale.toUpperCase()}
-                    <input
-                      dir={locale === 'ar' ? 'rtl' : 'ltr'}
-                      value={
-                        option.translations.find((translation) => translation.locale === locale)
-                          ?.label ?? ''
-                      }
-                      onChange={(event) => {
-                        updateOptionLabel(option.code, locale, event.target.value);
-                      }}
-                    />
-                  </label>
-                )),
-              )}
+              <div className="choice-option-list">
+                {value.options.map((option, optionIndex) => (
+                  <article className="choice-option-row" key={option.reference}>
+                    <label>
+                      Option code
+                      <input
+                        pattern="[a-z][a-z0-9_]{2,79}"
+                        required
+                        value={option.code}
+                        onChange={(event) => {
+                          replaceOptions(
+                            value.options.map((item) =>
+                              item.reference === option.reference
+                                ? { ...item, code: event.target.value }
+                                : item,
+                            ),
+                          );
+                        }}
+                      />
+                    </label>
+                    <label className="checkbox-field">
+                      <input
+                        checked={option.isOther}
+                        onChange={(event) => {
+                          replaceOptions(
+                            value.options.map((item) => ({
+                              ...item,
+                              isOther:
+                                item.reference === option.reference
+                                  ? event.target.checked
+                                  : event.target.checked
+                                    ? false
+                                    : item.isOther,
+                            })),
+                          );
+                        }}
+                        type="checkbox"
+                      />
+                      Other
+                    </label>
+                    <div className="button-row">
+                      <Button
+                        aria-label={`Move ${option.code} up`}
+                        className="icon-button"
+                        disabled={optionIndex === 0}
+                        onClick={() => {
+                          moveOption(optionIndex, -1);
+                        }}
+                        type="button"
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        aria-label={`Move ${option.code} down`}
+                        className="icon-button"
+                        disabled={optionIndex === value.options.length - 1}
+                        onClick={() => {
+                          moveOption(optionIndex, 1);
+                        }}
+                        type="button"
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        className="admin-button-danger"
+                        disabled={value.options.length <= 1}
+                        onClick={() => {
+                          replaceOptions(
+                            value.options.filter((item) => item.reference !== option.reference),
+                          );
+                        }}
+                        type="button"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                    <div className="choice-option-translations">
+                      {localeValues.map((locale) => (
+                        <label key={`${option.reference}-${locale}`}>
+                          {locale.toUpperCase()}
+                          <input
+                            dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                            required
+                            value={
+                              option.translations.find(
+                                (translation) => translation.locale === locale,
+                              )?.label ?? ''
+                            }
+                            onChange={(event) => {
+                              updateOptionLabel(option.code, locale, event.target.value);
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <Button
+                className="admin-button-secondary"
+                onClick={() => {
+                  replaceOptions([
+                    ...value.options,
+                    {
+                      code: `option_${String(value.options.length + 1)}`,
+                      displayOrder: value.options.length + 1,
+                      isOther: false,
+                      reference: crypto.randomUUID(),
+                      translations: localeValues.map((locale) => ({ label: '', locale })),
+                    },
+                  ]);
+                }}
+                type="button"
+              >
+                Add option
+              </Button>
             </fieldset>
           )}
           <div className="button-row">

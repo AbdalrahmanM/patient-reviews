@@ -96,6 +96,35 @@ describe('public survey submission UX', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('renders rating labels in numeric order even when the contract arrives out of order', () => {
+    const value = manifest('en');
+    const rating = value.questions[0];
+    if (rating === undefined) throw new Error('Rating fixture is missing.');
+    render(
+      <PublicSurvey
+        manifest={{
+          ...value,
+          questions: [
+            {
+              ...rating,
+              ratingLabels: [3, 4, 5, 1, 2].map((score) => ({
+                label: `${String(score)} of 5`,
+                value: score,
+              })),
+            },
+            ...value.questions.slice(1),
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen
+        .getAllByRole('radio')
+        .slice(0, 5)
+        .map((radio) => radio.getAttribute('value')),
+    ).toEqual(['1', '2', '3', '4', '5']);
+  });
+
   it('provides complete localized administration dictionaries and Arabic copy', () => {
     expect(getSurveyUiMessages('tr').surveys).not.toBe(getSurveyUiMessages('en').surveys);
     expect(getSurveyUiMessages('ar').surveyUnavailable).not.toBe(

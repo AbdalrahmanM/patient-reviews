@@ -297,6 +297,106 @@ describe('survey administration components', () => {
     );
   });
 
+  it('persists both low-rating designations, reloads them, and revalidates authoritatively', async () => {
+    const commentReference = '44444444-4444-4444-8444-444444444444';
+    const reasonReference = '55555555-5555-4555-8555-555555555555';
+    const ratingQuestion = draft.questions[0];
+    const commentQuestion = draft.questions[1];
+    if (ratingQuestion === undefined || commentQuestion === undefined)
+      throw new Error('Survey fixture questions are missing.');
+    const reasonQuestion = {
+      code: 'test6',
+      displayOrder: 2,
+      options: [
+        {
+          code: 'reason_one',
+          displayOrder: 1,
+          isOther: false,
+          reference: '77777777-7777-4777-8777-777777777777',
+          translations: [
+            { label: 'TR reason', locale: 'tr' as const },
+            { label: 'AR reason', locale: 'ar' as const },
+            { label: 'EN reason', locale: 'en' as const },
+          ],
+        },
+        {
+          code: 'other',
+          displayOrder: 2,
+          isOther: true,
+          reference: '88888888-8888-4888-8888-888888888888',
+          translations: [
+            { label: 'TR other', locale: 'tr' as const },
+            { label: 'AR other', locale: 'ar' as const },
+            { label: 'EN other', locale: 'en' as const },
+          ],
+        },
+      ],
+      reference: reasonReference,
+      required: false,
+      translations: draft.questions[0]?.translations ?? [],
+      type: 'SINGLE_CHOICE' as const,
+      version: 1,
+    };
+    const designated = {
+      ...draft,
+      conditionalPolicy: {
+        effect: 'REQUIRE_FREE_TEXT' as const,
+        maximumCharacters: 1000 as const,
+        minimumCharacters: 20 as const,
+        minimumWords: 4 as const,
+        operator: 'LESS_THAN_OR_EQUAL' as const,
+        structuredReasonQuestionReference: reasonReference,
+        targetQuestionReference: commentReference,
+        threshold: 3,
+        triggerScope: 'ANY_RATING' as const,
+        version: 1,
+      },
+      questions: [ratingQuestion, reasonQuestion, commentQuestion],
+      version: 2,
+    } satisfies SurveyVersionContract;
+    const updatePolicy = vi.fn().mockResolvedValue({ status: 'UPDATED' });
+    const readiness = vi
+      .fn()
+      .mockResolvedValueOnce({
+        issues: [{ code: 'MISSING_STRUCTURED_REASON_QUESTION' }],
+        ready: false,
+      })
+      .mockResolvedValue({ issues: [], ready: true });
+    context.api = {
+      readiness,
+      survey: vi.fn().mockResolvedValue(survey),
+      updatePolicy,
+      version: vi
+        .fn()
+        .mockResolvedValueOnce({ ...designated, conditionalPolicy: undefined, version: 1 })
+        .mockResolvedValue(designated),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    expect(await screen.findByText('MISSING STRUCTURED REASON QUESTION')).toBeInTheDocument();
+    const reasonCard = screen.getByRole('heading', { name: 'test6' }).closest('article');
+    if (reasonCard === null) throw new Error('Structured reason editor is missing.');
+    expect(within(reasonCard).getAllByLabelText('Option code')).toHaveLength(2);
+    fireEvent.click(within(reasonCard).getByRole('button', { name: 'Add option' }));
+    expect(within(reasonCard).getAllByLabelText('Option code')).toHaveLength(3);
+    fireEvent.click(within(reasonCard).getByRole('button', { name: 'Move option_3 up' }));
+    expect(within(reasonCard).getAllByLabelText('Option code')[1]).toHaveValue('option_3');
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() => {
+      expect(updatePolicy).toHaveBeenCalledWith(
+        draftReference,
+        commentReference,
+        reasonReference,
+        1,
+      );
+      expect(screen.getByText('Ready to publish')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Validate again' }));
+    await waitFor(() => {
+      expect(readiness).toHaveBeenCalledTimes(3);
+    });
+  });
+
   it('offers localized governed distribution labels without exposing raw references', async () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     context.api = {
