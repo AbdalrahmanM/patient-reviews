@@ -93,13 +93,59 @@ export const StaffShell = ({ apiBaseUrl, locale, messages }: StaffShellProps): R
   }
 
   const hasAccess = session.accessStatus === 'AUTHORIZED';
+  if (hasAccess) {
+    const dashboard =
+      locale === 'en'
+        ? 'Staff dashboard'
+        : locale === 'tr'
+          ? 'Personel ana sayfası'
+          : 'لوحة معلومات الموظفين';
+    return (
+      <div className="w-full">
+        <div className="page-heading">
+          <div>
+            <p className="experience-kicker">Medar</p>
+            <h1>{dashboard}</h1>
+            <p>{messages.authenticatedBody}</p>
+          </div>
+          <Button disabled={signingOut} onClick={() => void signOut()}>
+            {messages.signOutButton}
+          </Button>
+        </div>
+        <div className="dashboard-grid">
+          <a className="dashboard-card" href={`/${locale}/staff/surveys`}>
+            <span aria-hidden="true">01</span>
+            <h2>{locale === 'en' ? 'Surveys' : locale === 'tr' ? 'Anketler' : 'الاستبيانات'}</h2>
+            <p>
+              {locale === 'en'
+                ? 'Create, translate, preview, publish and distribute patient surveys.'
+                : locale === 'tr'
+                  ? 'Hasta anketlerini oluşturun, çevirin, önizleyin, yayımlayın ve dağıtın.'
+                  : 'أنشئ استبيانات المرضى وترجمها وعاينها وانشرها ووزّعها.'}
+            </p>
+          </a>
+          <a className="dashboard-card" href={`/${locale}/staff/cases`}>
+            <span aria-hidden="true">02</span>
+            <h2>{locale === 'en' ? 'Cases' : locale === 'tr' ? 'Vakalar' : 'الحالات'}</h2>
+            <p>
+              {locale === 'en'
+                ? 'Review and follow up on low-rating patient responses.'
+                : locale === 'tr'
+                  ? 'Düşük puanlı hasta yanıtlarını inceleyin ve takip edin.'
+                  : 'راجع ردود المرضى منخفضة التقييم وتابعها.'}
+            </p>
+          </a>
+        </div>
+      </div>
+    );
+  }
   return (
     <Surface aria-labelledby="staff-status-heading" className="w-full">
       <h1 className="text-3xl font-bold" id="staff-status-heading">
-        {hasAccess ? messages.authenticatedHeading : messages.accessPendingHeading}
+        {messages.accessPendingHeading}
       </h1>
       <p className="mt-4 leading-7 text-[var(--color-text-secondary)]">
-        {hasAccess ? messages.authenticatedBody : messages.accessPendingBody}
+        {messages.accessPendingBody}
       </p>
       <Button className="mt-6" disabled={signingOut} onClick={() => void signOut()}>
         {messages.signOutButton}

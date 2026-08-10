@@ -2,7 +2,6 @@
 import type {
   QrDistributionContext,
   QrSourceBindingContract,
-  QrSourceDetailContract,
   SurveyDetailContract,
   SurveyVersionContract,
 } from '@medar/types';
@@ -11,7 +10,7 @@ import Image from 'next/image';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { SurveyApiError } from '../../survey-api';
+import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
 interface VersionPresentation {
@@ -89,7 +88,7 @@ export const QrDetail = ({
 }): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
   const labels = copy[locale];
-  const [source, setSource] = useState<QrSourceDetailContract>();
+  const [source, setSource] = useState<CanonicalQrSourceDetail>();
   const [history, setHistory] = useState<readonly QrSourceBindingContract[]>([]);
   const [presentations, setPresentations] = useState<ReadonlyMap<string, VersionPresentation>>(
     new Map(),
@@ -182,7 +181,7 @@ export const QrDetail = ({
     currentPresentation.survey.status === 'ACTIVE';
   const currentContextType =
     source?.currentBinding === undefined ? undefined : contextType(source.currentBinding.context);
-  const publicUrl = source === undefined ? '' : `/survey/${source.publicReference}`;
+  const publicUrl = source?.canonicalUrl ?? '';
   const formatDate = useMemo(
     () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     [locale],

@@ -63,6 +63,9 @@ export const CaseShell = ({
         <div className="experience-layout">
           <aside>
             <nav aria-label={messages.cases}>
+              <a href={`/${locale}/staff`}>
+                {locale === 'en' ? 'Dashboard' : locale === 'tr' ? 'Ana sayfa' : 'لوحة المعلومات'}
+              </a>
               <a aria-current="page" href={`/${locale}/staff/cases`}>
                 {messages.cases}
               </a>

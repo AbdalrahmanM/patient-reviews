@@ -85,6 +85,9 @@ export const SurveyShell = ({
       <div className="experience-layout">
         <aside>
           <nav aria-label={messages.surveyAdministration}>
+            <a href={`/${locale}/staff`}>
+              {locale === 'en' ? 'Dashboard' : locale === 'tr' ? 'Ana sayfa' : 'لوحة المعلومات'}
+            </a>
             <a href={`/${locale}/staff/cases`}>{getCaseUiMessages(locale).cases}</a>
             <a href={`/${locale}/staff/surveys`}>{messages.surveys}</a>
             <a href={`/${locale}/staff/qr-sources`}>{messages.qrSources}</a>

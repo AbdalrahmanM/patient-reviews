@@ -66,6 +66,7 @@ import type {
   PublicSurveyManifest,
   Locale,
   CreateQrSourcePersistenceInput,
+  GovernedDistributionContextContract,
   BindQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
   RotateQrSourceReferencePersistenceInput,
@@ -195,6 +196,12 @@ export class DatabaseClient
 
   public async listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract> {
     return this.#qrSourceRepository.listSources(query);
+  }
+
+  public async listGovernedContexts(
+    locale: Locale,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.#qrSourceRepository.listGovernedContexts(locale);
   }
 
   public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {

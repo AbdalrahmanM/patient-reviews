@@ -4,19 +4,18 @@ name: Trigger auto deployment for medar-api-pilot
 on:
   # Automatically trigger it when detected changes in repo
   push:
-    branches: 
-      [ pilot/azure-deployment ]
+    branches: [pilot/azure-deployment]
     paths:
-    - '**'
-    - '.github/workflows/medar-api-pilot-AutoDeployTrigger-d5c1db91-0504-46a9-a198-98a1cc4761d6.yml'
+      - '**'
+      - '.github/workflows/medar-api-pilot-AutoDeployTrigger-d5c1db91-0504-46a9-a198-98a1cc4761d6.yml'
 
-  # Allow manual trigger 
-  workflow_dispatch:      
+  # Allow manual trigger
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    permissions: 
+    permissions:
       id-token: write #This is required for requesting the OIDC JWT Token
       contents: read #Required when GH token is used to authenticate with private repo
 
@@ -37,7 +36,7 @@ jobs:
           appSourcePath: ${{ github.workspace }}
           _dockerfilePathKey_: _dockerfilePath_
           _targetLabelKey_: _targetLabel_
-          registryUrl: 
+          registryUrl:
           registryUsername: ${{ secrets.MEDARAPIPILOT_REGISTRY_USERNAME }}
           registryPassword: ${{ secrets.MEDARAPIPILOT_REGISTRY_PASSWORD }}
           containerAppName: medar-api-pilot
@@ -45,5 +44,3 @@ jobs:
           imageToBuild: default/[parameters('containerAppName')]:${{ github.sha }}
           _buildArgumentsKey_: |
             _buildArgumentsValues_
-
-

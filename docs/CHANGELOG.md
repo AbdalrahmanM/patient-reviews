@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-08-10 — Pilot survey workflow completion
+
+- Replaced the staff foundation landing state with a localized dashboard and natural Surveys/Cases navigation.
+- Completed the persisted survey workflow from creation through multilingual question editing, real patient-component preview, publication, governed QR binding/activation, canonical public URL display, copy/open actions, and backend-generated QR presentation.
+- Added a fail-closed, audited, idempotent first-pilot-staff provisioning CLI for a JIT-created immutable Entra identity when no active assignment exists; no authentication or RBAC bypass was added.
+- Added a minimal persisted, localized governed distribution-context catalog, protected read API, operator provisioning command, and additive migration so the normal staff workflow uses human-readable choices instead of pasted UUIDs.
+- Added focused web/client/provisioning tests, deterministic OIDC clock injection, and real PostgreSQL integration coverage. No package, Azure resource, secret, or deployment architecture changed.
+- Deployment still requires real Entra Authentication Context configuration for the existing step-up-protected publish and QR mutations.
+
 ## 2026-08-09 — Phase 5 implementation closure
 
 - Recorded owner acceptance of Phase 5A response capture, Phase 5B low-rating Case/alert foundations, and Phase 5C1 Case operations UI as implementation-complete for the controlled-pilot boundary.

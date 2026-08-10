@@ -175,10 +175,34 @@ describe('survey administration components', () => {
       expect(publish).toHaveBeenCalled();
     });
   });
+
+  it('offers localized governed distribution labels without exposing raw references', async () => {
+    const contextReference = '77777777-7777-4777-8777-777777777777';
+    context.api = {
+      governedContexts: vi
+        .fn()
+        .mockResolvedValue([
+          { label: 'Cardiology', reference: contextReference, type: 'DEPARTMENT' },
+        ]),
+      qrSources: vi.fn().mockResolvedValue({ items: [], nextCursor: undefined }),
+      survey: vi.fn().mockResolvedValue({
+        ...survey,
+        draftVersionReference: undefined,
+        latestPublishedVersionReference: publishedReference,
+      }),
+    };
+
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    expect(await screen.findByRole('option', { name: 'Cardiology' })).toBeInTheDocument();
+    expect(screen.queryByText(contextReference)).not.toBeInTheDocument();
+    expect(context.api.governedContexts).toHaveBeenCalledWith('en');
+  });
 });
 
 describe('QR administration components', () => {
-  const qr: QrSourceDetailContract = {
+  const qr: QrSourceDetailContract & { readonly canonicalUrl: string } = {
+    canonicalUrl: 'https://survey.example/survey/qrs_synthetic_public_reference',
     createdAt: new Date('2026-08-04T12:00:00Z'),
     machineCode: 'synthetic_qr',
     publicReference: 'qrs_synthetic_public_reference',
@@ -225,7 +249,9 @@ describe('QR administration components', () => {
     );
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<QrDetail sourceReference={boundQr.reference} />);
-    expect(await screen.findByText('/survey/qrs_synthetic_public_reference')).toBeInTheDocument();
+    expect(
+      await screen.findByText('https://survey.example/survey/qrs_synthetic_public_reference'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('bound survey version is unavailable');
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);

@@ -247,6 +247,9 @@ const createApplication = async (input?: {
         version: 1,
       }),
     ),
+    listGovernedContexts: vi.fn<QrSourceRepository['listGovernedContexts']>(() =>
+      Promise.resolve([]),
+    ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),
@@ -566,6 +569,23 @@ describe('administration HTTP boundary', () => {
     const denied = await createApplication({ permissions: [] });
     await request(denied.getHttpServer())
       .get('/api/v1/admin/qr-sources')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(403);
+  });
+
+  it('protects the minimal localized governed-context projection', async () => {
+    const application = await createApplication({ permissions: ['qr_source.manage'] });
+    await request(application.getHttpServer())
+      .get('/api/v1/admin/distribution-contexts?locale=ar')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200, { data: [] });
+    await request(application.getHttpServer())
+      .get('/api/v1/admin/distribution-contexts?locale=de')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(400);
+    const denied = await createApplication({ permissions: [] });
+    await request(denied.getHttpServer())
+      .get('/api/v1/admin/distribution-contexts?locale=en')
       .set('Cookie', 'm_s=standard-session')
       .expect(403);
   });

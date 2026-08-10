@@ -44,6 +44,15 @@ const success = (data: unknown): ApiSuccess<unknown> => ({ data });
 export class QrSourceAdminController {
   public constructor(private readonly sources: QrSourceService) {}
 
+  @Get('distribution-contexts')
+  @RequirePermission('qr_source.manage')
+  public async distributionContexts(
+    @Query() query: PublicManifestQueryDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.governedContexts(query.locale, this.context(request)));
+  }
+
   @Get('qr-sources')
   @RequirePermission('qr_source.read')
   public async list(

@@ -194,16 +194,13 @@ describe('strict OIDC token validation', () => {
     });
     provider.setJwks([fixture.jwk]);
     await expect(
-      new MsalOidcClient(environment).validateIdToken(
-        fixture.token,
-        hashOpaqueToken(nonce),
-        true,
-      ),
+      new MsalOidcClient(environment).validateIdToken(fixture.token, hashOpaqueToken(nonce), true),
     ).rejects.toMatchObject({ reasonCode: 'OIDC_STEP_UP_EVIDENCE_REJECTED' });
   });
 
   it('preserves auth_time freshness and future-time rejection', async () => {
-    const nowSeconds = Math.floor(Date.now() / 1_000);
+    const fixedNow = Date.UTC(2026, 7, 10, 12, 0, 0);
+    const nowSeconds = Math.floor(fixedNow / 1_000);
     for (const authTime of [
       nowSeconds - environment.AUTH_STEP_UP_MAX_AGE_SECONDS - 1,
       nowSeconds + 1,
@@ -214,7 +211,7 @@ describe('strict OIDC token validation', () => {
       });
       provider.setJwks([fixture.jwk]);
       await expect(
-        new MsalOidcClient(environment).validateIdToken(
+        new MsalOidcClient(environment, () => fixedNow).validateIdToken(
           fixture.token,
           hashOpaqueToken(nonce),
           true,

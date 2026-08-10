@@ -37,9 +37,11 @@ const copy: Readonly<
 export const PublicSurvey = ({
   apiBaseUrl = 'http://localhost:3001',
   manifest,
+  preview = false,
 }: {
   readonly apiBaseUrl?: string;
   readonly manifest: PublicSurveyManifest;
+  readonly preview?: boolean;
 }): ReactElement => {
   const [ratings, setRatings] = useState<Readonly<Record<string, number>>>({});
   const [choices, setChoices] = useState<Readonly<Record<string, string>>>({});
@@ -103,6 +105,7 @@ export const PublicSurvey = ({
         onSubmit={(event) => {
           event.preventDefault();
           void (async (): Promise<void> => {
+            if (preview) return;
             if (!complete || submission === 'submitting' || submission === 'success') return;
             setSubmission('submitting');
             idempotencyKey.current ??= crypto.randomUUID();
@@ -225,8 +228,19 @@ export const PublicSurvey = ({
           );
         })}
         <div aria-live="polite" className="demo-submit">
+          {preview ? (
+            <p>
+              {manifest.locale === 'en'
+                ? 'Preview — responses are not submitted.'
+                : manifest.locale === 'tr'
+                  ? 'Önizleme — yanıtlar gönderilmez.'
+                  : 'معاينة — لن يتم إرسال الردود.'}
+            </p>
+          ) : null}
           <button
-            disabled={!complete || submission === 'submitting' || submission === 'success'}
+            disabled={
+              preview || !complete || submission === 'submitting' || submission === 'success'
+            }
             type="submit"
           >
             {submission === 'submitting'

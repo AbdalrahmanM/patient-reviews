@@ -66,6 +66,15 @@ export interface QrSourcePageContract {
   readonly nextCursor?: string;
 }
 
+export type GovernedContextType = 'DEPARTMENT' | 'UNIT' | 'FLOOR' | 'LOCATION';
+
+export interface GovernedDistributionContextContract {
+  readonly departmentReference?: string;
+  readonly label: string;
+  readonly reference: string;
+  readonly type: GovernedContextType;
+}
+
 export interface PublicRatingLabel {
   readonly label: string;
   readonly value: number;
@@ -171,6 +180,7 @@ export interface QrSourceRepository {
   ): Promise<PublicSurveyManifest | undefined>;
   findSource(reference: string): Promise<QrSourceDetailContract | undefined>;
   listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
+  listGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
   rotatePublicReference(
     input: RotateQrSourceReferencePersistenceInput,
   ): Promise<QrSourceMutationResult>;

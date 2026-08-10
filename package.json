@@ -29,6 +29,8 @@
     "db:generate": "cross-env DATABASE_URL=postgresql://medar_schema:medar_schema@127.0.0.1:5432/medar_schema prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "pnpm build:packages && tsx prisma/seed.ts",
+    "pilot:provision-first-staff": "pnpm build:packages && tsx scripts/provision-first-pilot-staff.ts",
+    "pilot:provision-context": "pnpm build:packages && tsx scripts/provision-pilot-context.ts",
     "docker:config": "docker compose --env-file infrastructure/local/.env.example -f infrastructure/local/compose.yml config --quiet",
     "docker:up": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml up -d",
     "docker:down": "docker compose --env-file infrastructure/local/.env -f infrastructure/local/compose.yml down",

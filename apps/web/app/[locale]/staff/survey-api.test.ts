@@ -46,7 +46,14 @@ describe('typed survey administration API client', () => {
     const request = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
-      .mockResolvedValueOnce(response(200, { data: { reference: 'synthetic' } }));
+      .mockResolvedValueOnce(
+        response(200, {
+          data: {
+            draftReference: '11111111-1111-4111-8111-111111111111',
+            reference: '22222222-2222-4222-8222-222222222222',
+          },
+        }),
+      );
     await new SurveyAdministrationApi('https://api.example').createSurvey(
       'synthetic_survey',
       'SERVICE',
@@ -58,6 +65,23 @@ describe('typed survey administration API client', () => {
     );
     const init = request.mock.calls[1]?.[1];
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('synthetic-csrf');
+  });
+
+  it('parses localized governed distribution contexts from the protected API', async () => {
+    const contextReference = '77777777-7777-4777-8777-777777777777';
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(200, {
+        data: [{ label: 'Cardiology', reference: contextReference, type: 'DEPARTMENT' }],
+      }),
+    );
+
+    await expect(
+      new SurveyAdministrationApi('https://api.example').governedContexts('en'),
+    ).resolves.toEqual([{ label: 'Cardiology', reference: contextReference, type: 'DEPARTMENT' }]);
+    expect(request).toHaveBeenCalledWith(
+      'https://api.example/api/v1/admin/distribution-contexts?locale=en',
+      expect.objectContaining({ credentials: 'include' }),
+    );
   });
 
   it('contains no response submission method or endpoint', () => {

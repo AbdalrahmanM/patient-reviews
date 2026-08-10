@@ -1,7 +1,10 @@
 'use client';
 
 import type {
+  GovernedDistributionContextContract,
   Locale,
+  PublicSurveyManifest,
+  QrDistributionContext,
   SurveyDetailContract,
   SurveyQuestionContract,
   SurveyQuestionType,
@@ -10,11 +13,13 @@ import type {
   SurveyVersionContract,
 } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
+import Image from 'next/image';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { PublicSurvey } from '../../../../survey/[publicSourceReference]/public-survey';
 import { ConfirmDialog, StepUpButton } from '../../admin/admin-ui';
-import { SurveyApiError } from '../../survey-api';
+import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
 const localeValues = ['tr', 'ar', 'en'] as const;
@@ -28,6 +33,62 @@ const ratingLabels = localeValues.flatMap((locale) =>
   [1, 2, 3, 4, 5].map((value) => ({ label: String(value), locale, value })),
 );
 
+const draftManifest = (
+  draft: SurveyVersionContract,
+  locale: Locale,
+  category: SurveyDetailContract['category'],
+): PublicSurveyManifest => {
+  const translation = draft.translations.find((item) => item.locale === locale);
+  const target = draft.questions.find(
+    (question) => question.reference === draft.conditionalPolicy?.targetQuestionReference,
+  );
+  return {
+    category,
+    ...(draft.conditionalPolicy === undefined || target === undefined
+      ? {}
+      : {
+          conditionalCommentPolicy: {
+            maximumCharacters: 1000,
+            minimumCharacters: 20,
+            minimumWords: 4,
+            targetQuestionCode: target.code,
+            threshold: 3,
+          },
+        }),
+    ...(translation?.description === undefined ? {} : { description: translation.description }),
+    direction: locale === 'ar' ? 'rtl' : 'ltr',
+    ...(translation?.introductoryText === undefined
+      ? {}
+      : { introductoryText: translation.introductoryText }),
+    locale,
+    lowRatingValidationMessage: translation?.lowRatingValidationMessage ?? '',
+    publicSourceReference: 'preview',
+    publishedAt: draft.createdAt,
+    questions: draft.questions.map((question) => {
+      const localized = question.translations.find((item) => item.locale === locale);
+      return {
+        code: question.code,
+        ...(localized?.helpText === undefined ? {} : { helpText: localized.helpText }),
+        options: question.options.map((option) => ({
+          code: option.code,
+          isOther: option.isOther,
+          label: option.translations.find((item) => item.locale === locale)?.label ?? '',
+        })),
+        ratingLabels:
+          question.ratingConfiguration?.labels
+            .filter((item) => item.locale === locale)
+            .map(({ label, value }) => ({ label, value })) ?? [],
+        required: question.required,
+        text: localized?.text ?? '',
+        type: question.type,
+      };
+    }),
+    surveyVersionReference: draft.reference,
+    thankYouMessage: translation?.thankYouMessage ?? '',
+    title: translation?.title ?? locale.toUpperCase(),
+  };
+};
+
 export const SurveyEditor = ({
   surveyReference,
 }: {
@@ -40,6 +101,7 @@ export const SurveyEditor = ({
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState('');
+  const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
   const load = useCallback((): void => {
     setState('loading');
     void api
@@ -83,6 +145,7 @@ export const SurveyEditor = ({
         </Button>
       </Surface>
     );
+  const historyReference = survey.latestPublishedVersionReference ?? survey.draftVersionReference;
   return (
     <div>
       <div className="page-heading">
@@ -96,12 +159,14 @@ export const SurveyEditor = ({
             {survey.version}
           </p>
         </div>
-        <a
-          className="secondary-link"
-          href={`/${locale}/staff/surveys/${surveyReference}/versions/${survey.latestPublishedVersionReference ?? survey.draftVersionReference ?? ''}`}
-        >
-          {messages.history}
-        </a>
+        {historyReference === undefined ? null : (
+          <a
+            className="secondary-link"
+            href={`/${locale}/staff/surveys/${surveyReference}/versions/${historyReference}`}
+          >
+            {messages.history}
+          </a>
+        )}
       </div>
       {notice === '' ? null : (
         <div className="success-banner" role="status">
@@ -112,36 +177,44 @@ export const SurveyEditor = ({
         <EditorError error={error} locale={locale} messages={messages} />
       )}
       {draft === undefined ? (
-        <Surface>
-          <h2>{messages.history}</h2>
-          <p>
-            {locale === 'en'
-              ? 'There is no editable draft. Published versions remain immutable.'
-              : locale === 'tr'
-                ? 'Düzenlenebilir taslak yok. Yayımlanmış sürümler değiştirilemez.'
-                : 'لا توجد مسودة قابلة للتحرير. الإصدارات المنشورة غير قابلة للتغيير.'}
-          </p>
-          {survey.latestPublishedVersionReference === undefined ? null : (
-            <Button
-              className="mt-4"
-              onClick={() =>
-                void mutate(() =>
-                  api.createDraft(
-                    survey.reference,
-                    survey.latestPublishedVersionReference ?? '',
-                    survey.version,
-                  ),
-                )
-              }
-            >
+        <>
+          <Surface>
+            <h2>{messages.history}</h2>
+            <p>
               {locale === 'en'
-                ? 'Create draft from latest published version'
+                ? 'There is no editable draft. Published versions remain immutable.'
                 : locale === 'tr'
-                  ? 'Son yayımlanan sürümden taslak oluştur'
-                  : 'إنشاء مسودة من أحدث إصدار منشور'}
-            </Button>
+                  ? 'Düzenlenebilir taslak yok. Yayımlanmış sürümler değiştirilemez.'
+                  : 'لا توجد مسودة قابلة للتحرير. الإصدارات المنشورة غير قابلة للتغيير.'}
+            </p>
+            {survey.latestPublishedVersionReference === undefined ? null : (
+              <Button
+                className="mt-4"
+                onClick={() =>
+                  void mutate(() =>
+                    api.createDraft(
+                      survey.reference,
+                      survey.latestPublishedVersionReference ?? '',
+                      survey.version,
+                    ),
+                  )
+                }
+              >
+                {locale === 'en'
+                  ? 'Create draft from latest published version'
+                  : locale === 'tr'
+                    ? 'Son yayımlanan sürümden taslak oluştur'
+                    : 'إنشاء مسودة من أحدث إصدار منشور'}
+              </Button>
+            )}
+          </Surface>
+          {survey.latestPublishedVersionReference === undefined ? null : (
+            <PublishedDistribution
+              machineCode={survey.machineCode}
+              versionReference={survey.latestPublishedVersionReference}
+            />
           )}
-        </Surface>
+        </>
       ) : (
         <>
           <Surface className="workflow-nav">
@@ -286,29 +359,29 @@ export const SurveyEditor = ({
           </Surface>
           <Surface className="mt-5" id="preview">
             <h2>{messages.preview}</h2>
-            <div className="preview-grid">
-              {localeValues.map((item) => {
-                const translation = draft.translations.find((entry) => entry.locale === item);
-                return (
-                  <article dir={item === 'ar' ? 'rtl' : 'ltr'} key={item} lang={item}>
-                    <span className="draft-watermark">DRAFT</span>
-                    <h3>
-                      {translation?.title === undefined || translation.title === ''
-                        ? item.toUpperCase()
-                        : translation.title}
-                    </h3>
-                    <p>{translation?.introductoryText}</p>
-                    <ol>
-                      {draft.questions.map((question) => (
-                        <li key={question.reference}>
-                          {question.translations.find((entry) => entry.locale === item)?.text ??
-                            '—'}
-                        </li>
-                      ))}
-                    </ol>
-                  </article>
-                );
-              })}
+            <div
+              aria-label={messages.language}
+              className="button-row preview-locale-picker"
+              role="group"
+            >
+              {localeValues.map((item) => (
+                <Button
+                  className={previewLocale === item ? '' : 'admin-button-secondary'}
+                  key={item}
+                  onClick={() => {
+                    setPreviewLocale(item);
+                  }}
+                >
+                  {item.toUpperCase()}
+                </Button>
+              ))}
+            </div>
+            <div className="embedded-preview">
+              <PublicSurvey
+                apiBaseUrl=""
+                manifest={draftManifest(draft, previewLocale, survey.category)}
+                preview
+              />
             </div>
           </Surface>
         </>
@@ -470,14 +543,26 @@ const AddQuestion = ({
   readonly draft: SurveyVersionContract;
   readonly onAdd: (body: Parameters<SurveyAdministrationAdd>[0]) => Promise<void>;
 }): ReactElement => {
-  const { messages } = useSurveyContext();
+  const { locale: interfaceLocale, messages } = useSurveyContext();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<SurveyQuestionType>('RATING');
   const [code, setCode] = useState('');
+  const [required, setRequired] = useState(true);
+  const [texts, setTexts] = useState<Readonly<Record<Locale, string>>>({ ar: '', en: '', tr: '' });
+  const [firstOption, setFirstOption] = useState<Readonly<Record<Locale, string>>>({
+    ar: '',
+    en: '',
+    tr: '',
+  });
+  const [otherOption, setOtherOption] = useState<Readonly<Record<Locale, string>>>({
+    ar: '',
+    en: '',
+    tr: '',
+  });
   const submit = (): void => {
     const translations = localeValues.map((locale) => ({
       locale,
-      text: `${code} (${locale.toUpperCase()})`,
+      text: texts[locale],
     }));
     const body = {
       code,
@@ -489,7 +574,7 @@ const AddQuestion = ({
                 code: 'option_one',
                 isOther: false,
                 translations: localeValues.map((locale) => ({
-                  label: `Option (${locale})`,
+                  label: firstOption[locale],
                   locale,
                 })),
               },
@@ -497,7 +582,7 @@ const AddQuestion = ({
                 code: 'other',
                 isOther: true,
                 translations: localeValues.map((locale) => ({
-                  label: `Other (${locale})`,
+                  label: otherOption[locale],
                   locale,
                 })),
               },
@@ -506,17 +591,24 @@ const AddQuestion = ({
       ...(type === 'RATING'
         ? { ratingConfiguration: { labels: ratingLabels, maximum: 5, minimum: 1 } }
         : {}),
-      required: true,
+      required,
       translations,
       type,
     };
     void onAdd(body).then(() => {
       setOpen(false);
       setCode('');
+      setTexts({ ar: '', en: '', tr: '' });
     });
   };
   return open ? (
-    <div className="inline-editor">
+    <form
+      className="question-fields inline-question-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <label>
         Code
         <input
@@ -541,7 +633,62 @@ const AddQuestion = ({
           ))}
         </select>
       </label>
-      <Button disabled={code.length < 3} onClick={submit}>
+      <fieldset className="nested-translation-fields">
+        <legend>{messages.translations}</legend>
+        {localeValues.map((locale) => (
+          <label key={locale}>
+            {locale.toUpperCase()}
+            <input
+              dir={locale === 'ar' ? 'rtl' : 'ltr'}
+              required
+              value={texts[locale]}
+              onChange={(event) => {
+                setTexts({ ...texts, [locale]: event.target.value });
+              }}
+            />
+          </label>
+        ))}
+      </fieldset>
+      {type === 'SINGLE_CHOICE' ? (
+        <fieldset className="nested-translation-fields">
+          <legend>{interfaceLocale === 'en' ? 'Choice labels' : messages.translations}</legend>
+          {localeValues.map((locale) => (
+            <div key={locale}>
+              <label>
+                {locale.toUpperCase()} · option
+                <input
+                  required
+                  value={firstOption[locale]}
+                  onChange={(event) => {
+                    setFirstOption({ ...firstOption, [locale]: event.target.value });
+                  }}
+                />
+              </label>
+              <label>
+                {locale.toUpperCase()} · other
+                <input
+                  required
+                  value={otherOption[locale]}
+                  onChange={(event) => {
+                    setOtherOption({ ...otherOption, [locale]: event.target.value });
+                  }}
+                />
+              </label>
+            </div>
+          ))}
+        </fieldset>
+      ) : null}
+      <label className="checkbox-field">
+        <input
+          checked={required}
+          onChange={(event) => {
+            setRequired(event.target.checked);
+          }}
+          type="checkbox"
+        />
+        {interfaceLocale === 'en' ? 'Required' : interfaceLocale === 'tr' ? 'Zorunlu' : 'مطلوب'}
+      </label>
+      <Button disabled={code.length < 3} type="submit">
         Add
       </Button>
       <Button
@@ -552,7 +699,7 @@ const AddQuestion = ({
       >
         Cancel
       </Button>
-    </div>
+    </form>
   ) : (
     <Button
       onClick={() => {
@@ -572,6 +719,235 @@ type SurveyAdministrationAdd = (body: {
   readonly translations: readonly unknown[];
   readonly type: SurveyQuestionType;
 }) => Promise<void>;
+
+const PublishedDistribution = ({
+  machineCode,
+  versionReference,
+}: {
+  readonly machineCode: string;
+  readonly versionReference: string;
+}): ReactElement => {
+  const { api, locale, messages } = useSurveyContext();
+  const [source, setSource] = useState<CanonicalQrSourceDetail>();
+  const [artifactUrl, setArtifactUrl] = useState<string>();
+  const [contexts, setContexts] = useState<readonly GovernedDistributionContextContract[]>([]);
+  const [contextsState, setContextsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [contextReference, setContextReference] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const sourceCode = `${machineCode.slice(0, 73)}_pilot`;
+
+  const findSource = useCallback(async (): Promise<void> => {
+    const page = await api.qrSources('?limit=50');
+    const match = page.items.find((item) => item.machineCode === sourceCode);
+    if (match !== undefined) setSource(await api.qrSource(match.reference));
+  }, [api, sourceCode]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void findSource().catch(setError);
+      void api
+        .governedContexts(locale)
+        .then((items) => {
+          setContexts(items);
+          setContextsState('ready');
+        })
+        .catch(() => {
+          setContextsState('error');
+        });
+    });
+  }, [api, findSource, locale]);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | undefined;
+    if (source === undefined) return;
+    void api
+      .artifact(source.reference, 'svg')
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setArtifactUrl(objectUrl);
+      })
+      .catch(setError);
+    return () => {
+      active = false;
+      if (objectUrl !== undefined) URL.revokeObjectURL(objectUrl);
+    };
+  }, [api, source]);
+
+  const configure = async (): Promise<void> => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      let detail = source;
+      if (detail === undefined) {
+        const created = await api.createQr(sourceCode);
+        detail = await api.qrSource(created.reference);
+      }
+      if (detail.currentBinding?.surveyVersionReference !== versionReference) {
+        const selectedContext = contexts.find((item) => item.reference === contextReference);
+        if (selectedContext === undefined) throw new Error('Distribution context unavailable');
+        const contextKey: keyof QrDistributionContext =
+          selectedContext.type === 'DEPARTMENT'
+            ? 'departmentReference'
+            : selectedContext.type === 'UNIT'
+              ? 'unitReference'
+              : selectedContext.type === 'FLOOR'
+                ? 'floorReference'
+                : 'locationReference';
+        await api.bind(
+          detail.reference,
+          versionReference,
+          { [contextKey]: contextReference },
+          detail.currentBinding === undefined ? 'INITIAL_ASSIGNMENT' : 'SURVEY_VERSION_CHANGE',
+          detail.version,
+        );
+        detail = await api.qrSource(detail.reference);
+      }
+      if (detail.status === 'INACTIVE') {
+        await api.transition(detail.reference, 'activate', 'ADMINISTRATIVE', detail.version);
+        detail = await api.qrSource(detail.reference);
+      }
+      setSource(detail);
+    } catch (caught: unknown) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ready =
+    source?.status === 'ACTIVE' &&
+    source.currentBinding?.surveyVersionReference === versionReference;
+  return (
+    <Surface className="mt-5" id="distribution">
+      <div className="section-heading">
+        <div>
+          <p className="experience-kicker">5. QR</p>
+          <h2>
+            {locale === 'en'
+              ? 'Publish and distribute'
+              : locale === 'tr'
+                ? 'Yayınla ve dağıt'
+                : 'النشر والتوزيع'}
+          </h2>
+          <p className="section-summary">
+            {locale === 'en'
+              ? 'Bind this published version to a governed location, then activate its canonical public URL.'
+              : locale === 'tr'
+                ? 'Bu yayımlanmış sürümü yönetilen bir konuma bağlayın ve standart genel URL’yi etkinleştirin.'
+                : 'اربط هذا الإصدار المنشور بموقع مُدار ثم فعّل الرابط العام المعتمد.'}
+          </p>
+        </div>
+        <span className={`status-pill ${ready ? 'status-active' : ''}`}>
+          {ready ? 'READY' : (source?.status ?? 'NOT CONFIGURED')}
+        </span>
+      </div>
+      {ready ? (
+        <div className="distribution-grid">
+          <div className="qr-preview">
+            {artifactUrl === undefined ? (
+              <LoadingIndicator label={messages.loading} />
+            ) : (
+              <Image
+                alt={`QR: ${machineCode}`}
+                height={512}
+                src={artifactUrl}
+                unoptimized
+                width={512}
+              />
+            )}
+          </div>
+          <div className="question-fields">
+            <label>
+              {locale === 'en'
+                ? 'Exact public survey URL'
+                : locale === 'tr'
+                  ? 'Tam genel anket URL’si'
+                  : 'رابط الاستبيان العام الكامل'}
+              <input dir="ltr" readOnly value={source.canonicalUrl} />
+            </label>
+            <div className="button-row">
+              <Button
+                className="admin-button-secondary"
+                onClick={() => void navigator.clipboard.writeText(source.canonicalUrl)}
+              >
+                {locale === 'en' ? 'Copy URL' : locale === 'tr' ? 'URL’yi kopyala' : 'نسخ الرابط'}
+              </Button>
+              <a
+                className="primary-link"
+                href={source.canonicalUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {locale === 'en'
+                  ? 'Open / test survey'
+                  : locale === 'tr'
+                    ? 'Anketi aç / test et'
+                    : 'فتح / اختبار الاستبيان'}
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="editor-form mt-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void configure();
+          }}
+        >
+          <label>
+            {locale === 'en'
+              ? 'Distribution context'
+              : locale === 'tr'
+                ? 'Dağıtım bağlamı'
+                : 'سياق التوزيع'}
+            <select
+              required
+              value={contextReference}
+              onChange={(event) => {
+                setContextReference(event.target.value);
+              }}
+            >
+              <option value="">
+                {contextsState === 'loading'
+                  ? messages.loading
+                  : contexts.length === 0
+                    ? locale === 'en'
+                      ? 'No configured contexts'
+                      : locale === 'tr'
+                        ? 'Yapılandırılmış bağlam yok'
+                        : 'لا توجد سياقات مهيأة'
+                    : locale === 'en'
+                      ? 'Select a department or location'
+                      : locale === 'tr'
+                        ? 'Bir bölüm veya konum seçin'
+                        : 'اختر قسمًا أو موقعًا'}
+              </option>
+              {contexts.map((item) => (
+                <option key={item.reference} value={item.reference}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button disabled={busy} type="submit">
+            {busy ? messages.loading : messages.createQr}
+          </Button>
+        </form>
+      )}
+      {contextsState === 'error' ? (
+        <p className="error-banner" role="alert">
+          {messages.error}
+        </p>
+      ) : null}
+      {error === undefined ? null : (
+        <EditorError error={error} locale={locale} messages={messages} />
+      )}
+    </Surface>
+  );
+};
 
 const QuestionEditor = ({
   draft,

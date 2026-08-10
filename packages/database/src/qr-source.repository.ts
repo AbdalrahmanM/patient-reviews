@@ -2,6 +2,7 @@ import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
 import type {
   BindQrSourcePersistenceInput,
   CreateQrSourcePersistenceInput,
+  GovernedDistributionContextContract,
   Locale,
   PublicSurveyManifest,
   QrSourceBindingContract,
@@ -190,6 +191,21 @@ const toPublicManifest = (
 
 export class PrismaQrSourceRepository implements QrSourceRepository {
   public constructor(private readonly client: PrismaClient) {}
+
+  public async listGovernedContexts(
+    locale: Locale,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    const rows = await this.client.governedDistributionContext.findMany({
+      orderBy: [{ type: 'asc' }, { machineCode: 'asc' }],
+      where: { active: true },
+    });
+    return rows.map((row) => ({
+      ...(row.departmentReference === null ? {} : { departmentReference: row.departmentReference }),
+      label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
+      reference: row.administrationReference,
+      type: row.type,
+    }));
+  }
 
   public async appendQrSourceAudit(input: SurveyAuditInput): Promise<void> {
     await this.client.$transaction(async (transaction) => appendRequiredAudit(transaction, input));

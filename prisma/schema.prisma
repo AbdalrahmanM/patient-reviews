@@ -154,6 +154,13 @@ enum QrSourceStatus {
   RETIRED
 }
 
+enum GovernedContextType {
+  DEPARTMENT
+  UNIT
+  FLOOR
+  LOCATION
+}
+
 enum QrBindingReason {
   INITIAL_ASSIGNMENT
   SURVEY_VERSION_CHANGE
@@ -326,6 +333,24 @@ model QrSource {
   @@index([status, administrationReference])
   @@index([createdAt, administrationReference])
   @@map("qr_source")
+}
+
+model GovernedDistributionContext {
+  id                      String              @id @default(uuid()) @db.Uuid
+  administrationReference String              @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  type                    GovernedContextType
+  machineCode             String              @unique @map("machine_code") @db.VarChar(80)
+  nameTr                  String              @map("name_tr") @db.VarChar(200)
+  nameAr                  String              @map("name_ar") @db.VarChar(200)
+  nameEn                  String              @map("name_en") @db.VarChar(200)
+  departmentReference     String?             @map("department_reference") @db.Uuid
+  active                  Boolean             @default(true)
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([active, type, administrationReference])
+  @@index([departmentReference, active])
+  @@map("governed_distribution_context")
 }
 
 model QrSourceBinding {

@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  GovernedDistributionContextContract,
   PublicSurveyManifest,
   QrBindingReason,
   QrDistributionContext,
@@ -88,6 +89,7 @@ const reference = (value: unknown): string => {
 const locales = ['tr', 'ar', 'en'] as const;
 const categories = ['DOCTORS', 'NURSING', 'DEPARTMENT', 'SERVICE'] as const;
 const questionTypes = ['RATING', 'FREE_TEXT', 'SINGLE_CHOICE'] as const;
+export type CanonicalQrSourceDetail = QrSourceDetailContract & { readonly canonicalUrl: string };
 
 const parseTranslation = (value: unknown): SurveyTranslationContract => {
   const row = object(value);
@@ -347,11 +349,24 @@ export class SurveyAdministrationApi {
       },
     );
   }
-  public createSurvey(machineCode: string, category: SurveyCategory): Promise<unknown> {
-    return this.request('/api/v1/admin/surveys', (value) => value, {
-      method: 'POST',
-      body: JSON.stringify({ category, machineCode }),
-    });
+  public createSurvey(
+    machineCode: string,
+    category: SurveyCategory,
+  ): Promise<{ readonly draftReference: string; readonly reference: string }> {
+    return this.request(
+      '/api/v1/admin/surveys',
+      (value) => {
+        const row = object(value);
+        return {
+          draftReference: reference(row['draftReference']),
+          reference: reference(row['reference']),
+        };
+      },
+      {
+        method: 'POST',
+        body: JSON.stringify({ category, machineCode }),
+      },
+    );
   }
   public createDraft(
     surveyReference: string,
@@ -497,7 +512,24 @@ export class SurveyAdministrationApi {
       };
     });
   }
-  public qrSource(sourceReference: string): Promise<QrSourceDetailContract> {
+  public governedContexts(
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.request(`/api/v1/admin/distribution-contexts?locale=${locale}`, (value) =>
+      array(value, (entry) => {
+        const row = object(entry);
+        return {
+          ...(optionalString(row['departmentReference']) === undefined
+            ? {}
+            : { departmentReference: reference(row['departmentReference']) }),
+          label: string(row['label']),
+          reference: reference(row['reference']),
+          type: choice(row['type'], ['DEPARTMENT', 'UNIT', 'FLOOR', 'LOCATION']),
+        };
+      }),
+    );
+  }
+  public qrSource(sourceReference: string): Promise<CanonicalQrSourceDetail> {
     return this.request(
       `/api/v1/admin/qr-sources/${encodeURIComponent(reference(sourceReference))}`,
       parseQrDetail,
@@ -509,11 +541,28 @@ export class SurveyAdministrationApi {
       (value) => array(value, parseBinding),
     );
   }
-  public createQr(machineCode: string): Promise<unknown> {
-    return this.request('/api/v1/admin/qr-sources', (value) => value, {
-      method: 'POST',
-      body: JSON.stringify({ machineCode }),
-    });
+  public createQr(machineCode: string): Promise<{
+    readonly canonicalUrl: string;
+    readonly publicReference: string;
+    readonly reference: string;
+    readonly status: 'INACTIVE';
+  }> {
+    return this.request(
+      '/api/v1/admin/qr-sources',
+      (value) => {
+        const row = object(value);
+        return {
+          canonicalUrl: string(row['canonicalUrl']),
+          publicReference: string(row['publicReference']),
+          reference: reference(row['reference']),
+          status: choice(row['status'], ['INACTIVE']),
+        };
+      },
+      {
+        method: 'POST',
+        body: JSON.stringify({ machineCode }),
+      },
+    );
   }
   public bind(
     sourceReference: string,
@@ -616,10 +665,11 @@ const parseQrSummary = (value: unknown): QrSourceSummaryContract => {
     version: number(row['version']),
   };
 };
-const parseQrDetail = (value: unknown): QrSourceDetailContract => {
+const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {
   const row = object(value);
   return {
     ...parseQrSummary(row),
+    canonicalUrl: string(row['canonicalUrl']),
     ...(optionalDate(row['activatedAt']) === undefined
       ? {}
       : { activatedAt: optionalDate(row['activatedAt']) }),
@@ -643,7 +693,7 @@ const parseQrDetail = (value: unknown): QrSourceDetailContract => {
     ...(optionalDate(row['suspendedAt']) === undefined
       ? {}
       : { suspendedAt: optionalDate(row['suspendedAt']) }),
-  } as QrSourceDetailContract;
+  } as CanonicalQrSourceDetail;
 };
 
 export const resolvePublicSurvey = async (

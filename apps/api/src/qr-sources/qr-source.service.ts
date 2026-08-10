@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { ApiEnvironment } from '@medar/config';
 import type {
   PublicSurveyManifest,
+  GovernedDistributionContextContract,
   QrSourceBindingContract,
   QrSourceDetailContract,
   QrSourceMutationResult,
@@ -97,6 +98,17 @@ export class QrSourceService {
     const result = await this.repository.listSources(query);
     await this.repository.appendQrSourceAudit(
       audit(context, 'QR_SOURCE_ADMIN_LIST_ACCESSED', 'QrSource'),
+    );
+    return result;
+  }
+
+  public async governedContexts(
+    locale: 'tr' | 'ar' | 'en',
+    context: QrSourceRequestContext,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    const result = await this.repository.listGovernedContexts(locale);
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'QR_DISTRIBUTION_CONTEXT_LIST_ACCESSED', 'GovernedDistributionContext'),
     );
     return result;
   }

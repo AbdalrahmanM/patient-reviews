@@ -241,3 +241,17 @@ This implementation does not close DEC-017, configure production Conditional Acc
 | Final review and approval | `docs/phase-3/PHASE_3_FINAL_REVIEW.md`, `docs/phase-3/PHASE_3_OWNER_APPROVAL.md`; approved implementation commit `76a9adeca081b3a7fa77199a5b67f259b4943a33` |
 
 Phase 3 is project-owner approved for its verified Identity and Authorization implementation scope. Production Entra, Conditional Access/MFA, session/cookie, break-glass, mutable canonical RBAC, deployment, and all Survey Domain or later business functionality remain outside this approval. The next governed workstream is Survey Domain implementation.
+
+## Pilot demo completion evidence (2026-08-10)
+
+| Concern | Evidence |
+| --- | --- |
+| Localized staff dashboard and Surveys/Cases navigation | `apps/web/app/[locale]/staff/staff-shell.tsx`, survey/case shells, focused component tests |
+| Persisted create/edit/reorder/TR-AR-EN workflow | staff survey API/editor/create routes and existing Survey API/repository tests |
+| Patient-faithful draft preview | shared `PublicSurvey` presentation used in the staff editor; survey UI/component tests |
+| Publish-to-distribution workflow | integrated editor distribution panel, canonical URL parsing, protected QR artifact/bind/activate APIs |
+| Anonymous response, low-score comment, FollowUpCase | existing public survey, Response API/repository, Case service/UI and Phase 5 tests |
+| First authorized pilot identity | `pilot-staff-provisioning.ts`, CLI test, and `docs/phase-5/PILOT_FIRST_STAFF_PROVISIONING.md` |
+| Human-readable governed QR context selection | `GovernedDistributionContext` schema/migration, protected QR administration read API, localized staff selector, provisioning CLI, component/HTTP/PostgreSQL tests |
+
+The CLI does not change JIT default deny: it is an offline, one-time operational closure that requires an already JIT-linked immutable Entra identity and refuses operation after any active assignment exists. Publication and QR mutations retain the approved step-up requirement and therefore still depend on external Entra Authentication Context configuration.

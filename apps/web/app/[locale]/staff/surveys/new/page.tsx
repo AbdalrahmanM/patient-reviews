@@ -17,8 +17,8 @@ export default function Page(): ReactElement {
     setBusy(true);
     setError(false);
     try {
-      await api.createSurvey(machineCode, category);
-      window.location.assign(`/${locale}/staff/surveys`);
+      const created = await api.createSurvey(machineCode, category);
+      window.location.assign(`/${locale}/staff/surveys/${created.reference}`);
     } catch {
       setError(true);
       setBusy(false);

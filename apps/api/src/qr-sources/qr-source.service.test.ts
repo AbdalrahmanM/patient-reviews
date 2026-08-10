@@ -54,6 +54,9 @@ const repository = (): TestRepository => {
         version: 3,
       }),
     ),
+    listGovernedContexts: vi.fn<QrSourceRepository['listGovernedContexts']>(() =>
+      Promise.resolve([]),
+    ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),

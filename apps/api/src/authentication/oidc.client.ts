@@ -50,7 +50,10 @@ export class MsalOidcClient implements OidcClientPort {
   private client: ConfidentialClientApplication | undefined;
   private metadata: OidcMetadata | undefined;
 
-  public constructor(private readonly environment: ApiEnvironment) {}
+  public constructor(
+    private readonly environment: ApiEnvironment,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   public async createAuthorizationUrl(input: OidcAuthorizationRequest): Promise<string> {
     const client = await this.getClient();
@@ -250,7 +253,7 @@ export class MsalOidcClient implements OidcClientPort {
       if (requireStepUpEvidence) {
         const authenticationContexts = result.payload['acrs'];
         const authTime = result.payload['auth_time'];
-        const nowSeconds = Math.floor(Date.now() / 1_000);
+        const nowSeconds = Math.floor(this.now() / 1_000);
         if (
           !Array.isArray(authenticationContexts) ||
           !authenticationContexts.every((context) => typeof context === 'string') ||
