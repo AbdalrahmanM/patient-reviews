@@ -176,6 +176,127 @@ describe('survey administration components', () => {
     });
   });
 
+  it('persists each locale from its editor state and refreshes optimistic versions sequentially', async () => {
+    const versions = [1, 2, 3, 4].map((version) => ({ ...draft, version }));
+    const updateTranslation = vi
+      .fn<SurveyAdministrationApi['updateTranslation']>()
+      .mockResolvedValue({ status: 'UPDATED' });
+    context.api = {
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue(survey),
+      updateTranslation,
+      version: vi
+        .fn()
+        .mockResolvedValueOnce(versions[0])
+        .mockResolvedValueOnce(versions[1])
+        .mockResolvedValueOnce(versions[2])
+        .mockResolvedValueOnce(versions[3]),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    const values = {
+      tr: ['TR title', 'TR description', 'TR intro', 'TR thanks', 'TR validation'],
+      ar: ['عنوان عربي', 'وصف عربي', 'مقدمة عربية', 'شكرا', 'تحقق عربي'],
+      en: ['EN title', 'EN description', 'EN intro', 'EN thanks', 'EN validation'],
+    } as const;
+    const fieldNames = [
+      'title',
+      'description',
+      'introductory Text',
+      'thank You Message',
+      'low Rating Validation Message',
+    ] as const;
+
+    for (const [index, editorLocale] of (['tr', 'ar', 'en'] as const).entries()) {
+      const save = await screen.findByRole('button', {
+        name: `Save ${editorLocale.toUpperCase()}`,
+      });
+      const form = save.closest('form');
+      if (form === null) throw new Error(`Missing ${editorLocale} translation form.`);
+      fieldNames.forEach((fieldName, fieldIndex) => {
+        fireEvent.change(within(form).getByLabelText(fieldName), {
+          target: { value: values[editorLocale][fieldIndex] },
+        });
+      });
+      fireEvent.click(save);
+      await waitFor(() => {
+        expect(updateTranslation).toHaveBeenCalledTimes(index + 1);
+      });
+    }
+
+    (['tr', 'ar', 'en'] as const).forEach((editorLocale, index) => {
+      expect(updateTranslation).toHaveBeenNthCalledWith(index + 1, draftReference, editorLocale, {
+        description: values[editorLocale][1],
+        expectedVersion: index + 1,
+        introductoryText: values[editorLocale][2],
+        lowRatingValidationMessage: values[editorLocale][4],
+        thankYouMessage: values[editorLocale][3],
+        title: values[editorLocale][0],
+      });
+    });
+    const payloads = updateTranslation.mock.calls.map((call) => call[2]);
+    payloads.forEach((payload) => {
+      expect(Object.keys(payload)).not.toContain('locale');
+    });
+    expect(JSON.stringify(payloads)).not.toContain(survey.machineCode);
+  });
+
+  it('keeps a missing translation empty and never displays an API error body as content', async () => {
+    const serializedError = JSON.stringify({
+      code: 'NOT_FOUND',
+      message: 'The requested translation was not found.',
+    });
+    context.api = {
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: false }),
+      survey: vi.fn().mockResolvedValue(survey),
+      version: vi.fn().mockResolvedValue({
+        ...draft,
+        translations: draft.translations.filter((translation) => translation.locale !== 'ar'),
+      }),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    const save = await screen.findByRole('button', { name: 'Save AR' });
+    const form = save.closest('form');
+    if (form === null) throw new Error('Missing AR translation form.');
+    within(form)
+      .getAllByRole('textbox')
+      .forEach((field) => expect(field).toHaveValue(''));
+    expect(screen.queryByDisplayValue(serializedError)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(survey.machineCode)).not.toBeInTheDocument();
+  });
+
+  it('keeps question edits on the existing question mutation path', async () => {
+    const updateQuestion = vi
+      .fn<SurveyAdministrationApi['updateQuestion']>()
+      .mockResolvedValue({ status: 'UPDATED' });
+    context.api = {
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue(survey),
+      updateQuestion,
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    const questionHeading = await screen.findByRole('heading', { name: 'rating_one' });
+    const card = questionHeading.closest('article');
+    if (card === null) throw new Error('Missing rating question card.');
+    fireEvent.change(within(card).getByLabelText('EN'), {
+      target: { value: 'Updated question only' },
+    });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(updateQuestion).toHaveBeenCalledTimes(1);
+    });
+    const call = updateQuestion.mock.calls[0];
+    expect(call?.[0]).toBe(draftReference);
+    expect(call?.[1]).toBe(1);
+    expect(call?.[2].code).toBe('rating_one');
+    expect(call?.[2].translations.find((translation) => translation.locale === 'en')?.text).toBe(
+      'Updated question only',
+    );
+  });
+
   it('offers localized governed distribution labels without exposing raw references', async () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     context.api = {

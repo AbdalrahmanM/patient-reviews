@@ -23,12 +23,29 @@ import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
 const localeValues = ['tr', 'ar', 'en'] as const;
-const blankTranslation = (locale: Locale): SurveyTranslationContract => ({
-  locale,
+type TranslationEditorState = Pick<
+  SurveyTranslationContract,
+  'title' | 'description' | 'introductoryText' | 'thankYouMessage' | 'lowRatingValidationMessage'
+>;
+const blankTranslation = (): TranslationEditorState => ({
   lowRatingValidationMessage: '',
   thankYouMessage: '',
   title: '',
 });
+const translationEditorState = (
+  translation: SurveyTranslationContract | undefined,
+): TranslationEditorState =>
+  translation === undefined
+    ? blankTranslation()
+    : {
+        ...(translation.description === undefined ? {} : { description: translation.description }),
+        ...(translation.introductoryText === undefined
+          ? {}
+          : { introductoryText: translation.introductoryText }),
+        lowRatingValidationMessage: translation.lowRatingValidationMessage,
+        thankYouMessage: translation.thankYouMessage,
+        title: translation.title,
+      };
 const ratingLabels = localeValues.flatMap((locale) =>
   [1, 2, 3, 4, 5].map((value) => ({ label: String(value), locale, value })),
 );
@@ -102,27 +119,25 @@ export const SurveyEditor = ({
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState('');
   const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
-  const load = useCallback((): void => {
+  const load = useCallback(async (): Promise<void> => {
     setState('loading');
-    void api
-      .survey(surveyReference)
-      .then(async (detail) => {
-        setSurvey(detail);
-        const draftRef = detail.draftVersionReference;
-        if (draftRef !== undefined) {
-          const version = await api.version(draftRef);
-          setDraft(version);
-          setReadiness(await api.readiness(draftRef));
-        } else setDraft(undefined);
-        setState('ready');
-      })
-      .catch((caught: unknown) => {
-        setError(caught);
-        setState('error');
-      });
+    try {
+      const detail = await api.survey(surveyReference);
+      setSurvey(detail);
+      const draftRef = detail.draftVersionReference;
+      if (draftRef !== undefined) {
+        const version = await api.version(draftRef);
+        setDraft(version);
+        setReadiness(await api.readiness(draftRef));
+      } else setDraft(undefined);
+      setState('ready');
+    } catch (caught: unknown) {
+      setError(caught);
+      setState('error');
+    }
   }, [api, surveyReference]);
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => void load());
   }, [load]);
   const mutate = async (operation: () => Promise<unknown>): Promise<void> => {
     setError(undefined);
@@ -130,7 +145,7 @@ export const SurveyEditor = ({
     try {
       await operation();
       setNotice(locale === 'en' ? 'Saved.' : locale === 'tr' ? 'Kaydedildi.' : 'تم الحفظ.');
-      load();
+      await load();
     } catch (caught: unknown) {
       setError(caught);
     }
@@ -140,7 +155,7 @@ export const SurveyEditor = ({
     return (
       <Surface>
         <h1>{messages.error}</h1>
-        <Button className="mt-4" onClick={load}>
+        <Button className="mt-4" onClick={() => void load()}>
           Retry
         </Button>
       </Surface>
@@ -436,10 +451,9 @@ const TranslationForm = ({
 }: {
   readonly draft: SurveyVersionContract;
   readonly locale: Locale;
-  readonly onSave: (translation: Omit<SurveyTranslationContract, 'locale'>) => Promise<void>;
+  readonly onSave: (translation: TranslationEditorState) => Promise<void>;
 }): ReactElement => {
-  const initial =
-    draft.translations.find((item) => item.locale === locale) ?? blankTranslation(locale);
+  const initial = translationEditorState(draft.translations.find((item) => item.locale === locale));
   const [value, setValue] = useState(initial);
   const field = (
     key:
@@ -454,7 +468,7 @@ const TranslationForm = ({
       <textarea
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
         onChange={(event) => {
-          setValue({ ...value, [key]: event.target.value });
+          setValue((current) => ({ ...current, [key]: event.target.value }));
         }}
         required={key !== 'description' && key !== 'introductoryText'}
         value={value[key] ?? ''}
@@ -467,7 +481,15 @@ const TranslationForm = ({
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
         event.preventDefault();
-        void onSave(value);
+        void onSave({
+          ...(value.description === undefined ? {} : { description: value.description }),
+          ...(value.introductoryText === undefined
+            ? {}
+            : { introductoryText: value.introductoryText }),
+          lowRatingValidationMessage: value.lowRatingValidationMessage,
+          thankYouMessage: value.thankYouMessage,
+          title: value.title,
+        });
       }}
     >
       <h3>{locale.toUpperCase()}</h3>

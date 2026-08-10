@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-11 — Pilot survey translation persistence correction
+
+- Corrected Survey Admin translation editor state so TR, AR, and EN saves contain only the five visible locale-specific fields and cannot inherit the survey machine code, another locale, or an API error body.
+- Made successful draft mutations await the authoritative reload so sequential locale saves use the incremented optimistic-concurrency version; the existing question mutation path is unchanged.
+- Added focused web regressions for locale payload isolation, missing-translation initialization, sequential version refresh, and unaffected question persistence.
+
 ## 2026-08-10 — Pilot survey workflow completion
 
 - Replaced the staff foundation landing state with a localized dashboard and natural Surveys/Cases navigation.
