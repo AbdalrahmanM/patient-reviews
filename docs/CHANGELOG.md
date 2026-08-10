@@ -2,6 +2,7 @@
 
 ## 2026-08-11
 
+- Restored pilot compatibility for the pre-designation conditional-policy request shape: the API now resolves the sole draft single-choice question when the legacy field is absent, while the current web contract explicitly sends and reloads both structured-reason and comment designations.
 - Fixed pilot survey administration readiness by persisting explicit structured-reason and conditional-comment question designations, refreshing authoritative draft state during revalidation, and keeping the governed 6-rating/1-choice/1-comment rule deterministic.
 - Stabilized 1–5 rating-label ordering across administration parsing, editing, preview, and patient rendering; expanded the single-choice editor for translated option add/edit/remove/reorder workflows; and clarified readiness/version-detail layouts.
 

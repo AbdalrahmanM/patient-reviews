@@ -481,23 +481,24 @@ export class SurveyAdministrationApi {
     structuredReasonQuestionReference: string,
     expectedVersion: number,
   ): Promise<unknown> {
+    const body = {
+      effect: 'REQUIRE_FREE_TEXT',
+      expectedVersion,
+      maximumCharacters: 1000,
+      minimumCharacters: 20,
+      minimumWords: 4,
+      operator: 'LESS_THAN_OR_EQUAL',
+      structuredReasonQuestionReference: reference(structuredReasonQuestionReference),
+      targetQuestionReference: reference(targetQuestionReference),
+      threshold: 3,
+      triggerScope: 'ANY_RATING',
+    } as const;
     return this.request(
       `/api/v1/admin/survey-versions/${encodeURIComponent(reference(versionReference))}/conditional-comment-policy`,
       (value) => value,
       {
         method: 'PUT',
-        body: JSON.stringify({
-          effect: 'REQUIRE_FREE_TEXT',
-          expectedVersion,
-          maximumCharacters: 1000,
-          minimumCharacters: 20,
-          minimumWords: 4,
-          operator: 'LESS_THAN_OR_EQUAL',
-          targetQuestionReference: reference(targetQuestionReference),
-          structuredReasonQuestionReference: reference(structuredReasonQuestionReference),
-          threshold: 3,
-          triggerScope: 'ANY_RATING',
-        }),
+        body: JSON.stringify(body),
       },
     );
   }

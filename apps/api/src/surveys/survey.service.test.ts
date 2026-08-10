@@ -1,0 +1,100 @@
+import type { SurveyRepository, SurveyVersionContract } from '@medar/types';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createApiValidationPipe } from '../bootstrap';
+
+import { ConditionalPolicyDto } from './survey.dto';
+import { SurveyService, type SurveyRequestContext } from './survey.service';
+
+const versionReference = '11111111-1111-4111-8111-111111111111';
+const surveyReference = '22222222-2222-4222-8222-222222222222';
+const commentReference = '33333333-3333-4333-8333-333333333333';
+const reasonReference = '44444444-4444-4444-8444-444444444444';
+
+const draft = (): SurveyVersionContract => ({
+  createdAt: new Date('2026-08-11T00:00:00.000Z'),
+  questions: [
+    {
+      code: 'reason',
+      displayOrder: 1,
+      options: [],
+      reference: reasonReference,
+      required: false,
+      translations: [],
+      type: 'SINGLE_CHOICE',
+      version: 1,
+    },
+    {
+      code: 'comment',
+      displayOrder: 2,
+      options: [],
+      reference: commentReference,
+      required: false,
+      translations: [],
+      type: 'FREE_TEXT',
+      version: 1,
+    },
+  ],
+  reference: versionReference,
+  status: 'DRAFT',
+  surveyReference,
+  translations: [],
+  updatedAt: new Date('2026-08-11T00:00:00.000Z'),
+  version: 14,
+  versionNumber: 1,
+});
+
+const context: SurveyRequestContext = {
+  correlationId: 'correlation',
+  principal: {
+    authenticationStrength: 'STANDARD',
+    externalIdentityId: '55555555-5555-4555-8555-555555555555',
+    internalUserId: '66666666-6666-4666-8666-666666666666',
+    kind: 'VERIFIED_INTERNAL',
+  },
+  requestId: 'request',
+};
+
+const policy = {
+  effect: 'REQUIRE_FREE_TEXT' as const,
+  expectedVersion: 14,
+  maximumCharacters: 1000 as const,
+  minimumCharacters: 20 as const,
+  minimumWords: 4 as const,
+  operator: 'LESS_THAN_OR_EQUAL' as const,
+  targetQuestionReference: commentReference,
+  threshold: 3 as const,
+  triggerScope: 'ANY_RATING' as const,
+};
+
+describe('survey policy service', () => {
+  it('accepts the reproduced legacy request at the strict HTTP validation boundary', async () => {
+    await expect(
+      createApiValidationPipe().transform(policy, {
+        data: '',
+        metatype: ConditionalPolicyDto,
+        type: 'body',
+      }),
+    ).resolves.toMatchObject(policy);
+  });
+
+  it.each([
+    ['current request', { ...policy, structuredReasonQuestionReference: reasonReference }],
+    ['legacy request that reproduced INVALID_REQUEST', policy],
+  ])('persists both designations from the %s', async (_name, body) => {
+    const saveDraft = vi.fn<SurveyRepository['saveDraft']>().mockResolvedValue('APPLIED');
+    const repository = {
+      findVersion: vi.fn<SurveyRepository['findVersion']>().mockResolvedValue(draft()),
+      saveDraft,
+    } as unknown as SurveyRepository;
+
+    await new SurveyService(repository).updatePolicy(versionReference, body, context);
+
+    const saved = saveDraft.mock.calls[0]?.[0];
+    expect(saved?.expectedVersion).toBe(14);
+    expect(saved?.draft.conditionalPolicy).toMatchObject({
+      structuredReasonQuestionReference: reasonReference,
+      targetQuestionReference: commentReference,
+    });
+  });
+});

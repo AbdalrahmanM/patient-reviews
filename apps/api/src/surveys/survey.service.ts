@@ -354,9 +354,17 @@ export class SurveyService {
         'Conditional policy requires a draft free-text target.',
       );
     }
-    const structuredReason = draft.questions.find(
-      (question) => question.reference === body.structuredReasonQuestionReference,
+    const structuredReasonCandidates = draft.questions.filter(
+      (question) => question.type === 'SINGLE_CHOICE',
     );
+    const structuredReason =
+      body.structuredReasonQuestionReference === undefined
+        ? structuredReasonCandidates.length === 1
+          ? structuredReasonCandidates[0]
+          : undefined
+        : structuredReasonCandidates.find(
+            (question) => question.reference === body.structuredReasonQuestionReference,
+          );
     if (structuredReason?.type !== 'SINGLE_CHOICE') {
       throw new UnprocessableEntityException(
         'Conditional policy requires a draft single-choice structured reason.',
@@ -369,7 +377,7 @@ export class SurveyService {
       minimumWords: body.minimumWords,
       operator: body.operator,
       targetQuestionReference: body.targetQuestionReference,
-      structuredReasonQuestionReference: body.structuredReasonQuestionReference,
+      structuredReasonQuestionReference: structuredReason.reference,
       threshold: body.threshold,
       triggerScope: body.triggerScope,
       version: (draft.conditionalPolicy?.version ?? 0) + 1,

@@ -67,6 +67,38 @@ describe('typed survey administration API client', () => {
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('synthetic-csrf');
   });
 
+  it('sends the exact conditional policy contract with both question designations', async () => {
+    const versionReference = '11111111-1111-4111-8111-111111111111';
+    const commentReference = '22222222-2222-4222-8222-222222222222';
+    const reasonReference = '33333333-3333-4333-8333-333333333333';
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
+      .mockResolvedValueOnce(response(200, { data: { status: 'UPDATED' } }));
+
+    await new SurveyAdministrationApi('https://api.example').updatePolicy(
+      versionReference,
+      commentReference,
+      reasonReference,
+      14,
+    );
+
+    const init = request.mock.calls[1]?.[1];
+    if (typeof init?.body !== 'string') throw new Error('Policy request body is missing.');
+    expect(JSON.parse(init.body) as unknown).toEqual({
+      effect: 'REQUIRE_FREE_TEXT',
+      expectedVersion: 14,
+      maximumCharacters: 1000,
+      minimumCharacters: 20,
+      minimumWords: 4,
+      operator: 'LESS_THAN_OR_EQUAL',
+      structuredReasonQuestionReference: reasonReference,
+      targetQuestionReference: commentReference,
+      threshold: 3,
+      triggerScope: 'ANY_RATING',
+    });
+  });
+
   it('parses localized governed distribution contexts from the protected API', async () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
