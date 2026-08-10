@@ -1,4 +1,5 @@
 import { URL } from 'node:url';
+import path from 'node:path';
 
 import process from 'node:process';
 
@@ -39,6 +40,8 @@ const nextConfig = {
   ],
   poweredByHeader: false,
   reactStrictMode: true,
+  output: 'standalone',
+  outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   transpilePackages: ['@medar/localization', '@medar/types', '@medar/ui'],
 };
 

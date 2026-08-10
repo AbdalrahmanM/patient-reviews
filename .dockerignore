@@ -11,10 +11,7 @@
 **/coverage
 **/*.log
 **/*.tsbuildinfo
-apps/web
 apps/worker
-packages/localization
-packages/ui
 infrastructure
 docs
 scripts
