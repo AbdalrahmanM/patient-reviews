@@ -71,7 +71,7 @@ export class MsalOidcClient implements OidcClientPort {
     const client = await this.getClient();
     return client.getAuthCodeUrl({
       claims: JSON.stringify({
-        id_token: { acr: { essential: true, values: [input.policyHint] } },
+        id_token: { acrs: { essential: true, value: input.policyHint } },
       }),
       codeChallenge: input.codeChallenge,
       codeChallengeMethod: 'S256',
@@ -248,11 +248,13 @@ export class MsalOidcClient implements OidcClientPort {
         throw new AuthenticationBoundaryError('OIDC_NONCE_REJECTED');
       }
       if (requireStepUpEvidence) {
-        const acr = result.payload['acr'];
+        const authenticationContexts = result.payload['acrs'];
         const authTime = result.payload['auth_time'];
         const nowSeconds = Math.floor(Date.now() / 1_000);
         if (
-          acr !== this.environment.ENTRA_STEP_UP_POLICY_HINT ||
+          !Array.isArray(authenticationContexts) ||
+          !authenticationContexts.every((context) => typeof context === 'string') ||
+          !authenticationContexts.includes(this.environment.ENTRA_STEP_UP_POLICY_HINT) ||
           typeof authTime !== 'number' ||
           authTime > nowSeconds ||
           nowSeconds - authTime > this.environment.AUTH_STEP_UP_MAX_AGE_SECONDS

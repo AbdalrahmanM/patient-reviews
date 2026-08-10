@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import type { ApiEnvironment } from '@medar/config';
 import { hashOpaqueToken } from '@medar/security';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MsalOidcClient } from './oidc.client';
 
@@ -142,26 +142,85 @@ describe('strict OIDC token validation', () => {
     ).resolves.toEqual({ authenticationStrength: 'MFA', objectId, tenantId });
   });
 
-  it('requires the configured authentication context and fresh auth_time for step-up', async () => {
+  it('requests the configured authentication context through the acrs ID-token claim', async () => {
+    const client = new MsalOidcClient(environment);
+    const getAuthCodeUrl = vi.fn((request: Readonly<{ claims?: string }>) => {
+      const authorizationUrl = new URL('https://login.example.test/authorize');
+      authorizationUrl.searchParams.set('claims', request.claims ?? '');
+      return Promise.resolve(authorizationUrl.toString());
+    });
+    Object.defineProperty(client, 'client', { value: { getAuthCodeUrl } });
+
+    const authorizationUrl = await client.createStepUpAuthorizationUrl({
+      codeChallenge: 'synthetic-code-challenge',
+      nonce,
+      policyHint: environment.ENTRA_STEP_UP_POLICY_HINT,
+      state: 'synthetic-state',
+    });
+
+    const claims = new URL(authorizationUrl).searchParams.get('claims');
+    expect(claims).not.toBeNull();
+    expect(JSON.parse(claims ?? '')).toEqual({
+      id_token: {
+        acrs: {
+          essential: true,
+          value: environment.ENTRA_STEP_UP_POLICY_HINT,
+        },
+      },
+    });
+  });
+
+  it('accepts acrs containing the configured authentication context and fresh auth_time', async () => {
     const authTime = Math.floor(Date.now() / 1_000);
     const valid = await createToken({
-      acr: environment.ENTRA_STEP_UP_POLICY_HINT,
+      acrs: ['c0', environment.ENTRA_STEP_UP_POLICY_HINT],
       auth_time: authTime,
     });
     provider.setJwks([valid.jwk]);
     await expect(
       new MsalOidcClient(environment).validateIdToken(valid.token, hashOpaqueToken(nonce), true),
     ).resolves.toMatchObject({ objectId, tenantId });
+  });
 
-    const ambiguous = await createToken({ auth_time: authTime });
-    provider.setJwks([ambiguous.jwk]);
+  it.each([
+    ['missing', undefined],
+    ['wrong', ['wrong-context']],
+    ['scalar', 'synthetic-step-up-context'],
+    ['mixed', ['synthetic-step-up-context', 1]],
+  ])('rejects %s acrs step-up evidence', async (_description, acrsFixture) => {
+    const fixture = await createToken({
+      acrs: acrsFixture,
+      auth_time: Math.floor(Date.now() / 1_000),
+    });
+    provider.setJwks([fixture.jwk]);
     await expect(
       new MsalOidcClient(environment).validateIdToken(
-        ambiguous.token,
+        fixture.token,
         hashOpaqueToken(nonce),
         true,
       ),
     ).rejects.toMatchObject({ reasonCode: 'OIDC_STEP_UP_EVIDENCE_REJECTED' });
+  });
+
+  it('preserves auth_time freshness and future-time rejection', async () => {
+    const nowSeconds = Math.floor(Date.now() / 1_000);
+    for (const authTime of [
+      nowSeconds - environment.AUTH_STEP_UP_MAX_AGE_SECONDS - 1,
+      nowSeconds + 1,
+    ]) {
+      const fixture = await createToken({
+        acrs: [environment.ENTRA_STEP_UP_POLICY_HINT],
+        auth_time: authTime,
+      });
+      provider.setJwks([fixture.jwk]);
+      await expect(
+        new MsalOidcClient(environment).validateIdToken(
+          fixture.token,
+          hashOpaqueToken(nonce),
+          true,
+        ),
+      ).rejects.toMatchObject({ reasonCode: 'OIDC_STEP_UP_EVIDENCE_REJECTED' });
+    }
   });
 
   it.each([
