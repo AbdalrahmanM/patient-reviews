@@ -13,7 +13,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   `connect-src 'self' ${apiOrigin}`,
   "font-src 'self' data:",
-  "form-action 'self'",
+  "form-action 'self' https://login.microsoftonline.com",
   "frame-ancestors 'none'",
   `img-src 'self' data: blob: ${apiOrigin}`,
   "object-src 'none'",

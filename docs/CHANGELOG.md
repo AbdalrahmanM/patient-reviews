@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-11 - Canonical Step-up web redirects
+
+- Corrected the shared staff Step-up POST handoff to build browser-visible failure redirects from the configured canonical `STAFF_WEB_ORIGIN`, never the Next.js container listener address.
+- Preserved the CSRF-protected API handoff, approved sensitive-action purposes, safe local return paths, Entra Authentication Context/PKCE flow, and manual retry semantics without replaying mutations.
+- Allowed the same-origin Step-up form handoff to navigate to the Microsoft Entra authority under CSP and added an Azure-listener regression covering `HOSTNAME=0.0.0.0` and `PORT=3000`.
+
 ## 2026-08-11
 
 - Completed the remaining pilot lifecycle administration: persisted structured-reason/comment designations revalidate cleanly, clean drafts expose protected publication, standalone QR detail supports explicit published-version plus governed-context initial binding, and activation is disabled until binding exists.

@@ -234,6 +234,10 @@ export interface WebPublicEnvironment {
   readonly NODE_ENV: z.output<typeof nodeEnvironmentSchema>;
 }
 
+export interface WebServerEnvironment {
+  readonly STAFF_WEB_ORIGIN: string;
+}
+
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 
 const pickEnvironment = <const TKeys extends readonly string[]>(
@@ -305,4 +309,15 @@ export const parseWebPublicEnvironment = (source: EnvironmentSource): WebPublicE
     NEXT_PUBLIC_APP_ENV: publicEnvironment,
     NODE_ENV: nodeEnvironment,
   };
+};
+
+export const parseWebServerEnvironment = (source: EnvironmentSource): WebServerEnvironment => {
+  const nodeEnvironment = nodeEnvironmentSchema.parse(source['NODE_ENV'] ?? 'development');
+  const staffWebOrigin = httpOriginSchema.parse(source['STAFF_WEB_ORIGIN']);
+
+  if (nodeEnvironment === 'production' && new URL(staffWebOrigin).protocol !== 'https:') {
+    throw new Error('production staff web origin must use HTTPS');
+  }
+
+  return { STAFF_WEB_ORIGIN: staffWebOrigin };
 };

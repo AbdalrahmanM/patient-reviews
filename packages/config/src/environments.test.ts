@@ -4,6 +4,7 @@ import {
   parseApiEnvironment,
   parseDatabaseEnvironment,
   parseWebPublicEnvironment,
+  parseWebServerEnvironment,
   parseWorkerEnvironment,
 } from './environments';
 
@@ -80,6 +81,21 @@ describe('environment parsing', () => {
       NEXT_PUBLIC_APP_ENV: 'staging',
       NODE_ENV: 'production',
     });
+  });
+
+  it('normalizes the canonical server-side staff web origin and requires HTTPS in production', () => {
+    expect(
+      parseWebServerEnvironment({
+        NODE_ENV: 'production',
+        STAFF_WEB_ORIGIN: 'https://medar.example.test/path',
+      }),
+    ).toEqual({ STAFF_WEB_ORIGIN: 'https://medar.example.test' });
+    expect(() =>
+      parseWebServerEnvironment({
+        NODE_ENV: 'production',
+        STAFF_WEB_ORIGIN: 'http://medar.example.test',
+      }),
+    ).toThrow('production staff web origin must use HTTPS');
   });
 
   it('rejects tenant and issuer confusion', () => {

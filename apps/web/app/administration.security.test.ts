@@ -20,6 +20,10 @@ const qrStepUpFiles = [
 ]
   .map((file) => readFileSync(file, 'utf8'))
   .join('\n');
+const nextConfiguration = readFileSync(
+  path.resolve(import.meta.dirname, '../next.config.mjs'),
+  'utf8',
+);
 
 describe('administration browser security boundary', () => {
   it('does not persist tokens, mutation payloads, identity claims, or authorization assertions', () => {
@@ -48,5 +52,9 @@ describe('administration browser security boundary', () => {
     expect(qrStepUpFiles).toContain('/api/staff/step-up');
     expect(qrStepUpFiles).toContain('?stepUp=complete');
     expect(qrStepUpFiles).not.toMatch(/if\s*\(stepUpComplete\)[^{]*\{[^}]*createQr/su);
+  });
+
+  it('allows the same-origin POST handoff to navigate to the Entra authority', () => {
+    expect(nextConfiguration).toContain(`form-action 'self' https://login.microsoftonline.com`);
   });
 });

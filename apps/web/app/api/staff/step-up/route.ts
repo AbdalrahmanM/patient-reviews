@@ -1,4 +1,4 @@
-import { parseWebPublicEnvironment } from '@medar/config';
+import { parseWebPublicEnvironment, parseWebServerEnvironment } from '@medar/config';
 import { NextResponse } from 'next/server';
 
 const allowedPurposes = [
@@ -27,6 +27,7 @@ export const POST = async (request: Request): Promise<Response> => {
     );
   }
   const environment = parseWebPublicEnvironment(process.env);
+  const serverEnvironment = parseWebServerEnvironment(process.env);
   const response = await fetch(`${environment.NEXT_PUBLIC_API_BASE_URL}/api/v1/auth/step-up`, {
     body: JSON.stringify({ purpose, returnPath }),
     headers: {
@@ -40,7 +41,10 @@ export const POST = async (request: Request): Promise<Response> => {
   const location = response.headers.get('location');
   if (response.status !== 303 || location === null)
     return NextResponse.redirect(
-      new URL(`/${returnPath.split('/')[1] ?? 'tr'}/staff/step-up-failed`, request.url),
+      new URL(
+        `/${returnPath.split('/')[1] ?? 'tr'}/staff/step-up-failed`,
+        serverEnvironment.STAFF_WEB_ORIGIN,
+      ),
       303,
     );
   const destination = new URL(location);
