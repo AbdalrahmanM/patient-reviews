@@ -1,7 +1,11 @@
 import { parseWebPublicEnvironment } from '@medar/config';
 import { NextResponse } from 'next/server';
 
-const allowedPurposes = ['SECURITY_ADMINISTRATION', 'SESSION_REVOCATION'] as const;
+const allowedPurposes = [
+  'SECURITY_ADMINISTRATION',
+  'SESSION_REVOCATION',
+  'OTHER_APPROVED_SENSITIVE_ACTION',
+] as const;
 const localPath = /^\/(?:tr|ar|en)\/staff(?:\/[^?#\\]*)?(?:\?stepUp=complete)?$/u;
 
 export const POST = async (request: Request): Promise<Response> => {

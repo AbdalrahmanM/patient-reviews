@@ -1,5 +1,6 @@
 'use client';
 import type {
+  GovernedDistributionContextContract,
   QrDistributionContext,
   QrSourceBindingContract,
   SurveyDetailContract,
@@ -23,6 +24,7 @@ interface VersionPresentation {
 const copy = {
   en: {
     bindingStatus: 'Current binding status',
+    bind: 'Bind published version and context',
     context: 'Distribution context',
     current: 'Current',
     effective: 'Effective date',
@@ -35,12 +37,14 @@ const copy = {
     rebindConfirm: 'Rebind this QR source while retaining its current context?',
     resolvable: 'Available',
     select: 'Select a published version',
+    selectContext: 'Select a governed distribution context',
     unavailable: 'Unavailable',
     warning:
       'This QR source is active, but its bound survey version is unavailable. Rebind it to a published version.',
   },
   tr: {
     bindingStatus: 'Geçerli bağlama durumu',
+    bind: 'Yayımlanmış sürümü ve bağlamı bağla',
     context: 'Dağıtım bağlamı',
     current: 'Geçerli',
     effective: 'Geçerlilik tarihi',
@@ -53,12 +57,14 @@ const copy = {
     rebindConfirm: 'Geçerli bağlam korunarak bu QR kaynağı yeniden bağlansın mı?',
     resolvable: 'Kullanılabilir',
     select: 'Yayımlanmış bir sürüm seçin',
+    selectContext: 'Yönetilen bir dağıtım bağlamı seçin',
     unavailable: 'Kullanılamıyor',
     warning:
       'Bu QR kaynağı etkin, ancak bağlı anket sürümü kullanılamıyor. Yayımlanmış bir sürüme yeniden bağlayın.',
   },
   ar: {
     bindingStatus: 'حالة الربط الحالي',
+    bind: 'ربط الإصدار المنشور وسياق التوزيع',
     context: 'سياق التوزيع',
     current: 'حالي',
     effective: 'تاريخ السريان',
@@ -71,6 +77,7 @@ const copy = {
     rebindConfirm: 'هل تريد إعادة ربط مصدر QR مع الاحتفاظ بالسياق الحالي؟',
     resolvable: 'متاح',
     select: 'اختر إصدارًا منشورًا',
+    selectContext: 'اختر سياق توزيع مُدارًا',
     unavailable: 'غير متاح',
     warning: 'مصدر QR هذا نشط، لكن إصدار الاستبيان المرتبط به غير متاح. أعد ربطه بإصدار منشور.',
   },
@@ -94,17 +101,20 @@ export const QrDetail = ({
     new Map(),
   );
   const [eligible, setEligible] = useState<readonly VersionPresentation[]>([]);
+  const [contexts, setContexts] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [selectedReference, setSelectedReference] = useState('');
+  const [selectedContextReference, setSelectedContextReference] = useState('');
   const [artifactUrl, setArtifactUrl] = useState<string>();
   const [artifactError, setArtifactError] = useState(false);
   const [error, setError] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     try {
-      const [detail, bindings, surveyPage] = await Promise.all([
+      const [detail, bindings, surveyPage, governedContexts] = await Promise.all([
         api.qrSource(sourceReference),
         api.qrBindings(sourceReference),
         api.surveys('?limit=50&status=ACTIVE'),
+        api.governedContexts(locale),
       ]);
       const surveys = await Promise.all(surveyPage.items.map((item) => api.survey(item.reference)));
       const publishedPairs = surveys.flatMap((survey) =>
@@ -141,7 +151,20 @@ export const QrDetail = ({
       setEligible(
         rows.filter((row) => row.version.status === 'PUBLISHED' && row.survey.status === 'ACTIVE'),
       );
+      setContexts(governedContexts);
       setSelectedReference('');
+      const boundContext = detail.currentBinding?.context;
+      setSelectedContextReference(
+        governedContexts.find((item) =>
+          item.type === 'DEPARTMENT'
+            ? item.reference === boundContext?.departmentReference
+            : item.type === 'UNIT'
+              ? item.reference === boundContext?.unitReference
+              : item.type === 'FLOOR'
+                ? item.reference === boundContext?.floorReference
+                : item.reference === boundContext?.locationReference,
+        )?.reference ?? '',
+      );
       setError(false);
     } catch {
       setError(true);
@@ -310,6 +333,7 @@ export const QrDetail = ({
           <div className="button-column">
             {source.status === 'INACTIVE' ? (
               <Button
+                disabled={source.currentBinding === undefined}
                 onClick={() =>
                   void api
                     .transition(source.reference, 'activate', 'ADMINISTRATIVE', source.version)
@@ -393,22 +417,35 @@ export const QrDetail = ({
         </Surface>
       </div>
       <Surface className="mt-5">
-        <h2>{labels.rebind}</h2>
+        <h2>{source.currentBinding === undefined ? labels.bind : labels.rebind}</h2>
         <form
           className="filter-grid"
           onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
             event.preventDefault();
+            const selectedContext = contexts.find(
+              (item) => item.reference === selectedContextReference,
+            );
             if (
-              source.currentBinding !== undefined &&
               selectedReference !== '' &&
-              window.confirm(labels.rebindConfirm)
+              selectedContext !== undefined &&
+              (source.currentBinding === undefined || window.confirm(labels.rebindConfirm))
             )
               void api
                 .bind(
                   source.reference,
                   selectedReference,
-                  source.currentBinding.context,
-                  'SURVEY_VERSION_CHANGE',
+                  {
+                    [selectedContext.type === 'DEPARTMENT'
+                      ? 'departmentReference'
+                      : selectedContext.type === 'UNIT'
+                        ? 'unitReference'
+                        : selectedContext.type === 'FLOOR'
+                          ? 'floorReference'
+                          : 'locationReference']: selectedContext.reference,
+                  },
+                  source.currentBinding === undefined
+                    ? 'INITIAL_ASSIGNMENT'
+                    : 'SURVEY_VERSION_CHANGE',
                   source.version,
                 )
                 .then(load)
@@ -439,17 +476,28 @@ export const QrDetail = ({
               ))}
             </select>
           </label>
-          <p>
-            {labels.context}:{' '}
-            {currentContextType === undefined
-              ? labels.unavailable
-              : `${currentContextType.replace('Reference', '')}: ${labels.location}`}
-          </p>
+          <label>
+            {labels.context}
+            <select
+              required
+              value={selectedContextReference}
+              onChange={(event) => {
+                setSelectedContextReference(event.target.value);
+              }}
+            >
+              <option value="">{labels.selectContext}</option>
+              {contexts.map((item) => (
+                <option key={item.reference} value={item.reference}>
+                  {item.label} — {item.type}
+                </option>
+              ))}
+            </select>
+          </label>
           <Button
-            disabled={source.currentBinding === undefined || selectedReference === ''}
+            disabled={selectedReference === '' || selectedContextReference === ''}
             type="submit"
           >
-            {labels.rebind}
+            {source.currentBinding === undefined ? labels.bind : labels.rebind}
           </Button>
         </form>
       </Surface>

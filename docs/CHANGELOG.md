@@ -2,6 +2,11 @@
 
 ## 2026-08-11
 
+- Completed the remaining pilot lifecycle administration: persisted structured-reason/comment designations revalidate cleanly, clean drafts expose protected publication, standalone QR detail supports explicit published-version plus governed-context initial binding, and activation is disabled until binding exists.
+- Added step-up-protected, optimistic survey archival using the existing `ARCHIVED` state. Archival preserves published versions, responses, QR bindings, publication records, and audit history; no destructive delete or migration was introduced.
+- Completed QR creation step-up UX: the web client now maps `STEP_UP_AUTHENTICATION_REQUIRED` to the established Entra Authentication Context flow, returns safely to QR administration, and requires explicit review and resubmission without automatic mutation replay.
+- Documented and surfaced the existing QR contract: `machineCode` creates only an inactive, unbound source; an exact published survey version and governed context must be bound before activation can produce a usable patient QR.
+- Added focused regressions for step-up initiation, return-and-retry behavior, no automatic duplicate creation, and the unchanged backend step-up boundary.
 - Restored pilot compatibility for the pre-designation conditional-policy request shape: the API now resolves the sole draft single-choice question when the legacy field is absent, while the current web contract explicitly sends and reloads both structured-reason and comment designations.
 - Fixed pilot survey administration readiness by persisting explicit structured-reason and conditional-comment question designations, refreshing authoritative draft state during revalidation, and keeping the governed 6-rating/1-choice/1-comment rule deterministic.
 - Stabilized 1–5 rating-label ordering across administration parsing, editing, preview, and patient rendering; expanded the single-choice editor for translated option add/edit/remove/reorder workflows; and clarified readiness/version-detail layouts.

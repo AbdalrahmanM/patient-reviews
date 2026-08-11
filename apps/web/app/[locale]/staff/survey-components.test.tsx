@@ -397,6 +397,28 @@ describe('survey administration components', () => {
     });
   });
 
+  it('archives an old pilot survey with confirmation and preserves read-only history', async () => {
+    const archiveSurvey = vi.fn().mockResolvedValue({ status: 'ARCHIVED' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    context.api = {
+      archiveSurvey,
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi
+        .fn()
+        .mockResolvedValueOnce(survey)
+        .mockResolvedValue({ ...survey, status: 'ARCHIVED' }),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive survey' }));
+    await waitFor(() => {
+      expect(archiveSurvey).toHaveBeenCalledWith(surveyReference, 1);
+      expect(screen.getByText('ARCHIVED')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Version history' })).toBeInTheDocument();
+  });
+
   it('offers localized governed distribution labels without exposing raw references', async () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     context.api = {
@@ -438,6 +460,77 @@ describe('QR administration components', () => {
     expect(await screen.findByRole('heading', { name: 'synthetic_qr' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
   });
+  it('binds an inactive source only to an explicit published version and governed context', async () => {
+    const bind = vi.fn().mockResolvedValue({});
+    const inactive = { ...qr, currentBinding: undefined, status: 'INACTIVE' as const };
+    context.api = {
+      artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
+      bind,
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Cardiology',
+          reference: '77777777-7777-4777-8777-777777777777',
+          type: 'DEPARTMENT',
+        },
+      ]),
+      qrBindings: vi.fn().mockResolvedValue([]),
+      qrSource: vi.fn().mockResolvedValue(inactive),
+      survey: vi.fn().mockResolvedValue(survey),
+      surveys: vi.fn().mockResolvedValue({ items: [survey] }),
+      version: vi
+        .fn()
+        .mockImplementation((reference: string) =>
+          Promise.resolve(reference === publishedReference ? published : draft),
+        ),
+    };
+    render(<QrDetail sourceReference={inactive.reference} />);
+    expect(await screen.findByRole('button', { name: 'Activate' })).toBeDisabled();
+    expect(screen.queryByRole('option', { name: /DRAFT/u })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Published survey version'), {
+      target: { value: publishedReference },
+    });
+    fireEvent.change(screen.getByLabelText('Distribution context'), {
+      target: { value: '77777777-7777-4777-8777-777777777777' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Bind published version and context' }));
+    await waitFor(() => {
+      expect(bind).toHaveBeenCalledWith(
+        inactive.reference,
+        publishedReference,
+        { departmentReference: '77777777-7777-4777-8777-777777777777' },
+        'INITIAL_ASSIGNMENT',
+        2,
+      );
+    });
+  });
+  it('offers established step-up without replaying QR creation', async () => {
+    const { SurveyApiError } = await import('./survey-api');
+    const createQr = vi
+      .fn<SurveyAdministrationApi['createQr']>()
+      .mockRejectedValue(new SurveyApiError('step-up', 403));
+    context.api = {
+      createQr,
+      qrSources: vi.fn().mockResolvedValue({ items: [] }),
+    };
+    render(<QrList />);
+    await screen.findByText('No QR sources match these filters.');
+    fireEvent.change(screen.getByLabelText('Machine code'), { target: { value: 'pilot_test_3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create QR source' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Additional verification is required. No QR source was created.',
+    );
+    expect(screen.getByRole('button', { name: 'Continue to verification' })).toBeInTheDocument();
+    expect(createQr).toHaveBeenCalledTimes(1);
+  });
+  it('returns from step-up with an explicit review-and-retry notice', async () => {
+    window.history.replaceState({}, '', '/en/staff/qr-sources?stepUp=complete');
+    context.api = { qrSources: vi.fn().mockResolvedValue({ items: [] }) };
+    render(<QrList />);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Review the machine code and click Create QR source again.',
+    );
+    expect(context.api.createQr).toBeUndefined();
+  });
   it('separates lifecycle from withdrawn-binding availability and loads only published choices', async () => {
     const rotate = vi.fn().mockResolvedValue({ publicReference: 'qrs_rotated' });
     const withdrawn = { ...published, status: 'WITHDRAWN' as const };
@@ -453,6 +546,13 @@ describe('QR administration components', () => {
     context.api = {
       artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
       bind: vi.fn().mockResolvedValue({}),
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Main location',
+          reference: '44444444-4444-4444-8444-444444444444',
+          type: 'LOCATION',
+        },
+      ]),
       qrBindings: vi.fn().mockResolvedValue([boundQr.currentBinding]),
       qrSource: vi.fn().mockResolvedValue(boundQr),
       rotate,
@@ -477,7 +577,7 @@ describe('QR administration components', () => {
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);
     expect(screen.queryByText(publishedReference)).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox')).not.toHaveDisplayValue(/Synthetic/u);
+    expect(screen.getByLabelText('Published survey version')).not.toHaveDisplayValue(/Synthetic/u);
     fireEvent.click(screen.getByRole('button', { name: 'Rotate public URL' }));
     await waitFor(() => {
       expect(rotate).toHaveBeenCalledWith(boundQr.reference, 2);
@@ -498,6 +598,13 @@ describe('QR administration components', () => {
     context.api = {
       artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
       bind,
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Main location',
+          reference: '44444444-4444-4444-8444-444444444444',
+          type: 'LOCATION',
+        },
+      ]),
       qrBindings: vi.fn().mockResolvedValue([boundQr.currentBinding]),
       qrSource: vi.fn().mockResolvedValue(boundQr),
       survey: vi.fn().mockResolvedValue(survey),
@@ -514,7 +621,7 @@ describe('QR administration components', () => {
     );
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<QrDetail sourceReference={boundQr.reference} />);
-    fireEvent.change(await screen.findByRole('combobox'), {
+    fireEvent.change(await screen.findByLabelText('Published survey version'), {
       target: { value: publishedReference },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Rebind to published version' }));

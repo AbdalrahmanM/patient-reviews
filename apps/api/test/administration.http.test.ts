@@ -207,6 +207,7 @@ const createApplication = async (input?: {
   } as unknown as AuthenticationRepository;
   const surveyRepository = {
     appendSurveyAudit: vi.fn<SurveyRepository['appendSurveyAudit']>(() => Promise.resolve()),
+    archiveSurvey: vi.fn<SurveyRepository['archiveSurvey']>(() => Promise.resolve('APPLIED')),
     createDraftFromPublished: vi.fn<SurveyRepository['createDraftFromPublished']>(() =>
       Promise.resolve('APPLIED'),
     ),
@@ -528,6 +529,18 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ expectedVersion: 1 })
       .expect(403);
+    await request(application.getHttpServer())
+      .post(`/api/v1/admin/surveys/${targetUserId}/archive`)
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1 })
+      .expect(403);
+    await request(application.getHttpServer())
+      .post(`/api/v1/admin/surveys/${targetUserId}/archive`)
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1 })
+      .expect(201, { data: { status: 'ARCHIVED' } });
   });
 
   it('enforces QR-source authentication, permission, step-up, CSRF, and strict DTOs', async () => {

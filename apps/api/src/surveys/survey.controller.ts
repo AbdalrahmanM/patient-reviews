@@ -74,6 +74,18 @@ export class SurveyController {
     return response(await this.surveys.getSurvey(surveyReference, this.context(request)));
   }
 
+  @Post('surveys/:surveyReference/archive')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('survey.publish')
+  public async archive(
+    @Param('surveyReference', new ParseUUIDPipe({ version: '4' })) surveyReference: string,
+    @Body() body: VersionPreconditionDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.surveys.archiveSurvey(surveyReference, body, this.context(request));
+    return response({ status: 'ARCHIVED' });
+  }
+
   @Get('surveys/:surveyReference/versions')
   @RequirePermission('survey.read')
   public async versions(

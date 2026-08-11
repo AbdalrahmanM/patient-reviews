@@ -4,6 +4,7 @@ import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
 import type {
   CreateSurveyDraftPersistenceInput,
   CreateSurveyPersistenceInput,
+  ArchiveSurveyPersistenceInput,
   PublishSurveyDraftPersistenceInput,
   SaveSurveyDraftPersistenceInput,
   SurveyAuditInput,
@@ -372,6 +373,40 @@ export class PrismaSurveyRepository implements SurveyRepository {
 
   public async appendSurveyAudit(input: SurveyAuditInput): Promise<void> {
     await this.client.$transaction(async (transaction) => appendSurveyAudit(transaction, input));
+  }
+
+  public async archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const survey = await transaction.surveyTemplate.findUnique({
+            where: { administrationReference: input.surveyReference },
+          });
+          if (survey === null) return 'NOT_FOUND';
+          await lockSurvey(transaction, survey.id);
+          const current = await transaction.surveyTemplate.findUniqueOrThrow({
+            where: { id: survey.id },
+          });
+          if (current.status !== 'ACTIVE') return 'INVALID_STATE';
+          if (current.version !== input.expectedVersion) return 'CONFLICT';
+          await transaction.surveyTemplate.update({
+            data: {
+              archivedAt: input.archivedAt,
+              status: 'ARCHIVED',
+              updatedAt: input.archivedAt,
+              version: { increment: 1 },
+            },
+            where: { id: current.id },
+          });
+          await appendRequiredSurveyAudit(transaction, input.audit);
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
   }
 
   public async listSurveys(query: SurveyPageQuery): Promise<SurveyPageContract> {

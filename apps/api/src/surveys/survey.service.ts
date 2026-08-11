@@ -135,6 +135,21 @@ export class SurveyService {
     }
   }
 
+  public async archiveSurvey(
+    surveyReference: string,
+    body: VersionPreconditionDto,
+    context: SurveyRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.archiveSurvey({
+      archivedAt: new Date(),
+      audit: audit(context, 'SURVEY_ARCHIVED', 'SurveyTemplate', surveyReference),
+      expectedVersion: body.expectedVersion,
+      surveyReference,
+    });
+    await this.auditRejectedConflict(result, context, 'SURVEY_ARCHIVED', surveyReference);
+    throwForSurveyMutation(result);
+  }
+
   public async createDraft(
     surveyReference: string,
     body: CreateDraftDto,

@@ -253,5 +253,7 @@ Phase 3 is project-owner approved for its verified Identity and Authorization im
 | Anonymous response, low-score comment, FollowUpCase | existing public survey, Response API/repository, Case service/UI and Phase 5 tests |
 | First authorized pilot identity | `pilot-staff-provisioning.ts`, CLI test, and `docs/phase-5/PILOT_FIRST_STAFF_PROVISIONING.md` |
 | Human-readable governed QR context selection | `GovernedDistributionContext` schema/migration, protected QR administration read API, localized staff selector, provisioning CLI, component/HTTP/PostgreSQL tests |
+| QR creation step-up and exact published target | existing Entra Authentication Context/`acrs` flow, QR review-and-retry UX, separate published-version binding contract, authorization HTTP tests, and focused web security/component tests |
+| Safe old-pilot survey management | existing `ARCHIVED` template state, step-up/CSRF/optimistic archive API, confirmation UX, inactive filtering, and focused service/HTTP tests; no destructive cascade |
 
 The CLI does not change JIT default deny: it is an offline, one-time operational closure that requires an already JIT-linked immutable Entra identity and refuses operation after any active assignment exists. Publication and QR mutations retain the approved step-up requirement and therefore still depend on external Entra Authentication Context configuration.

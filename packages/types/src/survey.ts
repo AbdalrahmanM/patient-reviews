@@ -206,11 +206,19 @@ export interface PublishSurveyDraftPersistenceInput {
   readonly versionReference: string;
 }
 
+export interface ArchiveSurveyPersistenceInput {
+  readonly archivedAt: Date;
+  readonly audit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly surveyReference: string;
+}
+
 export type SurveyMutationResult =
   'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND';
 
 export interface SurveyRepository {
   appendSurveyAudit(input: SurveyAuditInput): Promise<void>;
+  archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult>;
   createDraftFromPublished(input: CreateSurveyDraftPersistenceInput): Promise<SurveyMutationResult>;
   createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult>;
   findSurvey(reference: string): Promise<SurveyDetailContract | undefined>;

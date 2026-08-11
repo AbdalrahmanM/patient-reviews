@@ -13,6 +13,13 @@ const files = [
 ]
   .map((file) => readFileSync(path.join(root, file), 'utf8'))
   .join('\n');
+const qrStepUpFiles = [
+  path.join(root, 'qr-sources/qr-list.tsx'),
+  path.join(root, 'admin/admin-ui.tsx'),
+  path.resolve(import.meta.dirname, 'api/staff/step-up/route.ts'),
+]
+  .map((file) => readFileSync(file, 'utf8'))
+  .join('\n');
 
 describe('administration browser security boundary', () => {
   it('does not persist tokens, mutation payloads, identity claims, or authorization assertions', () => {
@@ -33,5 +40,13 @@ describe('administration browser security boundary', () => {
   it('never automatically replays an unsafe mutation after step-up', () => {
     expect(files).toContain('?stepUp=complete');
     expect(files).not.toMatch(/stepUp.*(?:mutate|patch)|(?:mutate|patch).*stepUp/iu);
+  });
+
+  it('routes QR mutations through the approved retry-required step-up purpose', () => {
+    expect(qrStepUpFiles).toContain("kind === 'step-up'");
+    expect(qrStepUpFiles).toContain('OTHER_APPROVED_SENSITIVE_ACTION');
+    expect(qrStepUpFiles).toContain('/api/staff/step-up');
+    expect(qrStepUpFiles).toContain('?stepUp=complete');
+    expect(qrStepUpFiles).not.toMatch(/if\s*\(stepUpComplete\)[^{]*\{[^}]*createQr/su);
   });
 });

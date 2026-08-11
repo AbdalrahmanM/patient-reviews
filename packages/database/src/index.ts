@@ -54,6 +54,7 @@ import type {
   SurveyDetailContract,
   SurveyVersionContract,
   SurveyMutationResult,
+  ArchiveSurveyPersistenceInput,
   CreateSurveyPersistenceInput,
   CreateSurveyDraftPersistenceInput,
   SaveSurveyDraftPersistenceInput,
@@ -172,6 +173,10 @@ export class DatabaseClient
 
   public async createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult> {
     return this.#surveyRepository.createSurvey(input);
+  }
+
+  public async archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.archiveSurvey(input);
   }
 
   public async createDraftFromPublished(

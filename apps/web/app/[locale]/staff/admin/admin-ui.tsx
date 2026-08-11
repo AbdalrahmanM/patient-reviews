@@ -55,11 +55,18 @@ export const ErrorPanel = ({
 };
 
 export const StepUpButton = ({
+  actionLabel,
+  errorLabel,
   messages,
   purpose = 'SECURITY_ADMINISTRATION',
+  returnPath,
 }: {
-  readonly messages: AdministrationMessages;
-  readonly purpose?: 'SECURITY_ADMINISTRATION' | 'SESSION_REVOCATION';
+  readonly actionLabel?: string;
+  readonly errorLabel?: string;
+  readonly messages: Pick<AdministrationMessages, 'networkError' | 'stepUpAction'>;
+  readonly purpose?:
+    'SECURITY_ADMINISTRATION' | 'SESSION_REVOCATION' | 'OTHER_APPROVED_SENSITIVE_ACTION';
+  readonly returnPath?: string;
 }): ReactElement => {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -76,7 +83,7 @@ export const StepUpButton = ({
       const values = {
         csrfToken: csrf,
         purpose,
-        returnPath: `${window.location.pathname}?stepUp=complete`,
+        returnPath: returnPath ?? `${window.location.pathname}?stepUp=complete`,
       };
       for (const [name, value] of Object.entries(values)) {
         const input = document.createElement('input');
@@ -95,11 +102,11 @@ export const StepUpButton = ({
   return (
     <div className="mt-3">
       <Button disabled={busy} onClick={() => void start()}>
-        {messages.stepUpAction}
+        {actionLabel ?? messages.stepUpAction}
       </Button>
       {failed ? (
         <p className="mt-2" role="alert">
-          {messages.networkError}
+          {errorLabel ?? messages.networkError}
         </p>
       ) : null}
     </div>

@@ -68,6 +68,22 @@ const policy = {
 };
 
 describe('survey policy service', () => {
+  it('archives without deleting survey history and records an audit mutation', async () => {
+    const archiveSurvey = vi.fn<SurveyRepository['archiveSurvey']>().mockResolvedValue('APPLIED');
+    const repository = { archiveSurvey } as unknown as SurveyRepository;
+
+    await new SurveyService(repository).archiveSurvey(
+      surveyReference,
+      { expectedVersion: 7 },
+      context,
+    );
+
+    const input = archiveSurvey.mock.calls[0]?.[0];
+    expect(input?.audit.action).toBe('SURVEY_ARCHIVED');
+    expect(input?.expectedVersion).toBe(7);
+    expect(input?.surveyReference).toBe(surveyReference);
+  });
+
   it('accepts the reproduced legacy request at the strict HTTP validation boundary', async () => {
     await expect(
       createApiValidationPipe().transform(policy, {

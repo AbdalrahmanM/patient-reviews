@@ -4,6 +4,8 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { StepUpButton } from '../admin/admin-ui';
+import { SurveyApiError } from '../survey-api';
 import { useSurveyContext } from '../survey-shell';
 export const QrList = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
@@ -12,6 +14,12 @@ export const QrList = (): ReactElement => {
   const [machineCode, setMachineCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>();
+  const [stepUpComplete] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('stepUp') === 'complete',
+  );
   const load = useCallback((): void => {
     setLoading(true);
     void api.qrSources(`?limit=25${status === '' ? '' : `&status=${status}`}`).then((page) => {
@@ -25,10 +33,13 @@ export const QrList = (): ReactElement => {
   const create = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setBusy(true);
+    setError(undefined);
     try {
       await api.createQr(machineCode);
       setMachineCode('');
       load();
+    } catch (caught: unknown) {
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -47,6 +58,50 @@ export const QrList = (): ReactElement => {
         </div>
       </div>
       <Surface className="filter-surface">
+        <p>
+          {locale === 'en'
+            ? 'A new source is inactive and opens no survey until you explicitly bind it to a published survey version and governed distribution context.'
+            : locale === 'tr'
+              ? 'Yeni kaynak etkin değildir; yayımlanmış bir anket sürümüne ve yönetilen dağıtım bağlamına açıkça bağlanana kadar hiçbir anketi açmaz.'
+              : 'يكون المصدر الجديد غير نشط ولا يفتح أي استبيان حتى يتم ربطه صراحةً بإصدار استبيان منشور وسياق توزيع مُدار.'}
+        </p>
+        {stepUpComplete ? (
+          <p className="admin-status mt-3" role="status">
+            {locale === 'en'
+              ? 'Additional verification succeeded. Review the machine code and click Create QR source again.'
+              : locale === 'tr'
+                ? 'Ek doğrulama tamamlandı. Makine kodunu gözden geçirip QR kaynağı oluştur düğmesine yeniden tıklayın.'
+                : 'اكتمل التحقق الإضافي. راجع رمز الجهاز ثم انقر على إنشاء مصدر QR مرة أخرى.'}
+          </p>
+        ) : null}
+        {error instanceof SurveyApiError && error.kind === 'step-up' ? (
+          <div className="error-banner mt-3" role="alert">
+            <p>
+              {locale === 'en'
+                ? 'Additional verification is required. No QR source was created.'
+                : locale === 'tr'
+                  ? 'Ek doğrulama gerekli. QR kaynağı oluşturulmadı.'
+                  : 'يلزم تحقق إضافي. لم يتم إنشاء مصدر QR.'}
+            </p>
+            <StepUpButton
+              actionLabel={
+                locale === 'en'
+                  ? 'Continue to verification'
+                  : locale === 'tr'
+                    ? 'Doğrulamaya devam et'
+                    : 'متابعة التحقق'
+              }
+              errorLabel={messages.error}
+              messages={{ networkError: messages.error, stepUpAction: messages.createQr }}
+              purpose="OTHER_APPROVED_SENSITIVE_ACTION"
+              returnPath={`/${locale}/staff/qr-sources?stepUp=complete`}
+            />
+          </div>
+        ) : error === undefined ? null : (
+          <p className="error-banner mt-3" role="alert">
+            {messages.error}
+          </p>
+        )}
         <form className="filter-grid" onSubmit={(event) => void create(event)}>
           <label>
             {messages.machineCode}

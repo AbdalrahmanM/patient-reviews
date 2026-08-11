@@ -509,6 +509,13 @@ export class SurveyAdministrationApi {
       { method: 'POST', body: JSON.stringify({ expectedVersion }) },
     );
   }
+  public archiveSurvey(surveyReference: string, expectedVersion: number): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/surveys/${encodeURIComponent(reference(surveyReference))}/archive`,
+      (value) => value,
+      { method: 'POST', body: JSON.stringify({ expectedVersion }) },
+    );
+  }
   public withdraw(versionReference: string, expectedVersion: number): Promise<unknown> {
     return this.request(
       `/api/v1/admin/survey-versions/${encodeURIComponent(reference(versionReference))}/withdraw`,

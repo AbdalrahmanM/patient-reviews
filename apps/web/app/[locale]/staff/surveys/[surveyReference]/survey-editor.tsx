@@ -138,11 +138,14 @@ export const SurveyEditor = ({
       const detail = await api.survey(surveyReference);
       setSurvey(detail);
       const draftRef = detail.draftVersionReference;
-      if (draftRef !== undefined) {
+      if (draftRef !== undefined && detail.status === 'ACTIVE') {
         const version = await api.version(draftRef);
         setDraft(version);
         setReadiness(await api.readiness(draftRef));
-      } else setDraft(undefined);
+      } else {
+        setDraft(undefined);
+        setReadiness(undefined);
+      }
       setState('ready');
     } catch (caught: unknown) {
       setError(caught);
@@ -187,14 +190,38 @@ export const SurveyEditor = ({
             {survey.version}
           </p>
         </div>
-        {historyReference === undefined ? null : (
-          <a
-            className="secondary-link"
-            href={`/${locale}/staff/surveys/${surveyReference}/versions/${historyReference}`}
-          >
-            {messages.history}
-          </a>
-        )}
+        <div className="button-row">
+          {historyReference === undefined ? null : (
+            <a
+              className="secondary-link"
+              href={`/${locale}/staff/surveys/${surveyReference}/versions/${historyReference}`}
+            >
+              {messages.history}
+            </a>
+          )}
+          {survey.status === 'ACTIVE' ? (
+            <Button
+              className="admin-button-danger"
+              onClick={() => {
+                const confirmed = window.confirm(
+                  locale === 'en'
+                    ? 'Archive this survey? Published versions, responses, QR bindings, and audit history will be preserved. Active patient QR access will stop.'
+                    : locale === 'tr'
+                      ? 'Bu anket arşivlensin mi? Yayımlanmış sürümler, yanıtlar, QR bağları ve denetim geçmişi korunur. Etkin hasta QR erişimi durur.'
+                      : 'هل تريد أرشفة هذا الاستبيان؟ ستُحفظ الإصدارات المنشورة والاستجابات وروابط QR وسجل التدقيق، وسيتوقف وصول المرضى عبر QR.',
+                );
+                if (confirmed)
+                  void mutate(() => api.archiveSurvey(survey.reference, survey.version));
+              }}
+            >
+              {locale === 'en'
+                ? 'Archive survey'
+                : locale === 'tr'
+                  ? 'Anketi arşivle'
+                  : 'أرشفة الاستبيان'}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {notice === '' ? null : (
         <div className="success-banner" role="status">
@@ -215,7 +242,8 @@ export const SurveyEditor = ({
                   ? 'Düzenlenebilir taslak yok. Yayımlanmış sürümler değiştirilemez.'
                   : 'لا توجد مسودة قابلة للتحرير. الإصدارات المنشورة غير قابلة للتغيير.'}
             </p>
-            {survey.latestPublishedVersionReference === undefined ? null : (
+            {survey.latestPublishedVersionReference === undefined ||
+            survey.status !== 'ACTIVE' ? null : (
               <Button
                 className="mt-4"
                 onClick={() =>
@@ -236,7 +264,8 @@ export const SurveyEditor = ({
               </Button>
             )}
           </Surface>
-          {survey.latestPublishedVersionReference === undefined ? null : (
+          {survey.latestPublishedVersionReference === undefined ||
+          survey.status !== 'ACTIVE' ? null : (
             <PublishedDistribution
               machineCode={survey.machineCode}
               versionReference={survey.latestPublishedVersionReference}
@@ -447,12 +476,10 @@ const EditorError = ({
       </p>
       {kind === 'step-up' ? (
         <StepUpButton
-          messages={
-            {
-              stepUpAction: locale === 'en' ? 'Continue to verification' : 'Step-up',
-              networkError: messages.error,
-            } as never
-          }
+          messages={{
+            stepUpAction: locale === 'en' ? 'Continue to verification' : 'Step-up',
+            networkError: messages.error,
+          }}
         />
       ) : null}
     </div>
