@@ -76,24 +76,11 @@ export const StepUpButton = ({
     try {
       const baseUrl = document.documentElement.dataset['apiBaseUrl'];
       if (baseUrl === undefined) throw new Error('API unavailable');
-      const csrf = await new AdministrationApi(baseUrl).csrf();
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = '/api/staff/step-up';
-      const values = {
-        csrfToken: csrf,
+      const authorizationUrl = await new AdministrationApi(baseUrl).startStepUp(
         purpose,
-        returnPath: returnPath ?? `${window.location.pathname}?stepUp=complete`,
-      };
-      for (const [name, value] of Object.entries(values)) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = name;
-        input.value = value;
-        form.append(input);
-      }
-      document.body.append(form);
-      form.submit();
+        returnPath ?? `${window.location.pathname}?stepUp=complete`,
+      );
+      window.location.assign(authorizationUrl);
     } catch (_error: unknown) {
       setFailed(true);
       setBusy(false);

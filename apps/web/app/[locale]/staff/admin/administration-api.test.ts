@@ -55,6 +55,33 @@ describe('administration API boundary', () => {
     );
   });
 
+  it('starts step-up directly at the API with the session-bound CSRF token', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ data: { csrfToken: 'csrf-value' } }))
+      .mockResolvedValueOnce(
+        json({ data: { authorizationUrl: 'https://login.example.test/authorize?state=opaque' } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      new AdministrationApi('https://api.example').startStepUp(
+        'OTHER_APPROVED_SENSITIVE_ACTION',
+        '/en/staff/surveys/example?stepUp=complete',
+      ),
+    ).resolves.toBe('https://login.example.test/authorize?state=opaque');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.example/api/v1/auth/step-up/browser');
+    const init = fetchMock.mock.calls[1]?.[1];
+    expect(init?.credentials).toBe('include');
+    expect(new Headers(init?.headers).get('x-csrf-token')).toBe('csrf-value');
+    expect(init?.body).toBe(
+      JSON.stringify({
+        purpose: 'OTHER_APPROVED_SENSITIVE_ACTION',
+        returnPath: '/en/staff/surveys/example?stepUp=complete',
+      }),
+    );
+  });
+
   it.each([
     [401, 'AUTHENTICATION_REQUIRED', 'authentication'],
     [403, 'FORBIDDEN', 'denied'],

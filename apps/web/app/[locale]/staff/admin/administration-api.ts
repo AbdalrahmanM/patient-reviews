@@ -346,6 +346,13 @@ const parseSessionStatus = (value: unknown): SessionStatus => {
   };
 };
 
+const authorizationUrl = (value: unknown): string => {
+  const parsed = new URL(text(record(value)['authorizationUrl']));
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+    throw new AdministrationApiError('server');
+  return parsed.toString();
+};
+
 const errorKind = (status: number, code: string | undefined): ApiErrorKind => {
   if (status === 401) return 'authentication';
   if (code === 'STEP_UP_AUTHENTICATION_REQUIRED') return 'step-up';
@@ -477,6 +484,12 @@ export class AdministrationApi {
   }
   public csrf(): Promise<string> {
     return this.request('/api/v1/auth/csrf', (value) => text(record(value)['csrfToken']));
+  }
+  public startStepUp(purpose: string, returnPath: string): Promise<string> {
+    return this.request('/api/v1/auth/step-up/browser', authorizationUrl, {
+      body: JSON.stringify({ purpose, returnPath }),
+      method: 'POST',
+    });
   }
 }
 

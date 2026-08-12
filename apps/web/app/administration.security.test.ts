@@ -16,7 +16,7 @@ const files = [
 const qrStepUpFiles = [
   path.join(root, 'qr-sources/qr-list.tsx'),
   path.join(root, 'admin/admin-ui.tsx'),
-  path.resolve(import.meta.dirname, 'api/staff/step-up/route.ts'),
+  path.join(root, 'admin/administration-api.ts'),
 ]
   .map((file) => readFileSync(file, 'utf8'))
   .join('\n');
@@ -49,12 +49,14 @@ describe('administration browser security boundary', () => {
   it('routes QR mutations through the approved retry-required step-up purpose', () => {
     expect(qrStepUpFiles).toContain("kind === 'step-up'");
     expect(qrStepUpFiles).toContain('OTHER_APPROVED_SENSITIVE_ACTION');
-    expect(qrStepUpFiles).toContain('/api/staff/step-up');
+    expect(qrStepUpFiles).toContain('/api/v1/auth/step-up/browser');
     expect(qrStepUpFiles).toContain('?stepUp=complete');
     expect(qrStepUpFiles).not.toMatch(/if\s*\(stepUpComplete\)[^{]*\{[^}]*createQr/su);
   });
 
-  it('allows the same-origin POST handoff to navigate to the Entra authority', () => {
+  it('keeps the browser Step-up handoff API-owned and credentialed', () => {
+    expect(qrStepUpFiles).toContain("credentials: 'include'");
+    expect(qrStepUpFiles).toContain("headers.set('x-csrf-token', csrf)");
     expect(nextConfiguration).toContain(`form-action 'self' https://login.microsoftonline.com`);
   });
 });

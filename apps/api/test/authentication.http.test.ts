@@ -247,6 +247,40 @@ describe('authentication HTTP boundary', () => {
     expect(response.headers['location']).toContain('authorize-step-up');
   });
 
+  it('starts browser step-up only after API session and CSRF validation', async () => {
+    const authentication = createAuthenticationDouble();
+    const application = await createApplication(authentication);
+    const body = { purpose: 'OTHER_APPROVED_SENSITIVE_ACTION', returnPath: '/en/staff' };
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up/browser')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send(body)
+      .expect(403);
+    await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up/browser')
+      .set('Cookie', 'm_s=valid-session')
+      .send(body)
+      .expect(403);
+    expect(authentication.startStepUp).not.toHaveBeenCalled();
+
+    const response = await request(application.getHttpServer())
+      .post('/api/v1/auth/step-up/browser')
+      .set('Cookie', 'm_s=valid-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send(body)
+      .expect(200);
+    expect(response.body).toEqual({
+      data: { authorizationUrl: 'https://login.example.test/authorize-step-up' },
+    });
+    expect(authentication.startStepUp).toHaveBeenCalledOnce();
+    expect(authentication.startStepUp).toHaveBeenCalledWith(
+      body.purpose,
+      body.returnPath,
+      session,
+      expect.objectContaining({ authenticatedSession: session }),
+    );
+  });
+
   it('rotates the callback cookie without placing tokens in the callback URL', async () => {
     const application = await createApplication(createAuthenticationDouble());
     const response = await request(application.getHttpServer())

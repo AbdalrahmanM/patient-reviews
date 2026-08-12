@@ -4,6 +4,8 @@ import {
   Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -94,6 +96,24 @@ export class AuthenticationController {
     );
     response.setHeader('cache-control', 'no-store');
     response.redirect(303, result.authorizationUrl);
+  }
+
+  @Post('step-up/browser')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  public async stepUpBrowser(
+    @Body() body: Readonly<{ purpose?: string; returnPath?: string }>,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<{ readonly authorizationUrl: string }>> {
+    const session = request.authenticatedSession;
+    if (session === undefined) throw new UnauthorizedException();
+    const result = await this.authentication.startStepUp(
+      body.purpose ?? '',
+      body.returnPath,
+      session,
+      request,
+    );
+    return { data: { authorizationUrl: result.authorizationUrl } };
   }
 
   @Get('step-up/callback')
