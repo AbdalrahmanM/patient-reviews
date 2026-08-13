@@ -76,29 +76,40 @@ export const PublicSurvey = ({
   return (
     <main className="public-shell" dir={manifest.direction} lang={manifest.locale}>
       <header className="public-header">
-        <div className="public-brand">
-          <span aria-hidden="true">M</span>
-          <strong>Medar</strong>
+        <div className="public-header-content">
+          <div className="public-brand">
+            <span aria-hidden="true">M</span>
+            <strong>Medar</strong>
+          </div>
+          <nav aria-label="Language">
+            {(['tr', 'ar', 'en'] as const).map((locale) => (
+              <a
+                aria-current={manifest.locale === locale ? 'page' : undefined}
+                href={`?locale=${locale}`}
+                hrefLang={locale}
+                key={locale}
+              >
+                {locale.toUpperCase()}
+              </a>
+            ))}
+          </nav>
         </div>
-        <nav aria-label="Language">
-          {(['tr', 'ar', 'en'] as const).map((locale) => (
-            <a
-              aria-current={manifest.locale === locale ? 'page' : undefined}
-              href={`?locale=${locale}`}
-              hrefLang={locale}
-              key={locale}
-            >
-              {locale.toUpperCase()}
-            </a>
-          ))}
-        </nav>
       </header>
-      <section className="public-intro" aria-labelledby="survey-title">
-        <p className="experience-kicker">{copy[manifest.locale].notice}</p>
-        <h1 id="survey-title">{manifest.title}</h1>
-        {manifest.description === undefined ? null : <p>{manifest.description}</p>}
-        {manifest.introductoryText === undefined ? null : <p>{manifest.introductoryText}</p>}
-      </section>
+      <div className="public-hero">
+        <section className="public-intro" aria-labelledby="survey-title">
+          <div className="public-trust-notice">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 3 5.5 5.8v4.5c0 4.6 2.8 8.8 6.5 10.3 3.7-1.5 6.5-5.7 6.5-10.3V5.8L12 3Zm0 3.1 3.5 1.5v2.7c0 3-1.6 5.9-3.5 7.2-1.9-1.3-3.5-4.2-3.5-7.2V7.6L12 6.1Zm-1 3v2h-2v2h2v2h2v-2h2v-2h-2v-2h-2Z" />
+            </svg>
+            <p>{copy[manifest.locale].notice}</p>
+          </div>
+          <div className="public-intro-copy">
+            <h1 id="survey-title">{manifest.title}</h1>
+            {manifest.description === undefined ? null : <p>{manifest.description}</p>}
+            {manifest.introductoryText === undefined ? null : <p>{manifest.introductoryText}</p>}
+          </div>
+        </section>
+      </div>
       <form
         className="public-form"
         onSubmit={(event) => {
@@ -152,16 +163,27 @@ export const PublicSurvey = ({
           })();
         }}
       >
-        {manifest.questions.map((question) => {
+        {manifest.questions.map((question, questionIndex) => {
           if (question.code === policy?.targetQuestionCode && !showConditional) return null;
           return (
-            <fieldset className="public-question" key={question.code}>
+            <fieldset
+              className={`public-question${question.code === policy?.targetQuestionCode ? ' public-question-conditional' : ''}`}
+              key={question.code}
+            >
               <legend>
-                <span>{question.text}</span>
-                {question.required ||
-                (showConditional && question.code === policy?.targetQuestionCode) ? (
-                  <span aria-label="required"> *</span>
-                ) : null}
+                <span className="question-number" aria-hidden="true">
+                  {String(questionIndex + 1).padStart(2, '0')}
+                </span>
+                <span className="question-title">
+                  {question.text}
+                  {question.required ||
+                  (showConditional && question.code === policy?.targetQuestionCode) ? (
+                    <span className="required-marker" aria-label="required">
+                      {' '}
+                      *
+                    </span>
+                  ) : null}
+                </span>
               </legend>
               {question.helpText === undefined ? null : (
                 <p className="question-help">{question.helpText}</p>
@@ -182,7 +204,10 @@ export const PublicSurvey = ({
                           value={rating.value}
                         />
                         <span className="rating-number">{rating.value}</span>
-                        <span>{rating.label}</span>
+                        <span className="rating-label">{rating.label}</span>
+                        <span aria-hidden="true" className="rating-selected-mark">
+                          ✓
+                        </span>
                       </label>
                     ))}
                 </div>
@@ -200,6 +225,7 @@ export const PublicSurvey = ({
                         type="radio"
                         value={option.code}
                       />
+                      <span aria-hidden="true" className="choice-control" />
                       <span>{option.label}</span>
                     </label>
                   ))}
@@ -229,7 +255,7 @@ export const PublicSurvey = ({
             </fieldset>
           );
         })}
-        <div aria-live="polite" className="demo-submit">
+        <div aria-live="polite" className={`demo-submit demo-submit-${submission}`}>
           {preview ? (
             <p>
               {manifest.locale === 'en'
@@ -251,8 +277,17 @@ export const PublicSurvey = ({
                 ? copy[manifest.locale].retry
                 : copy[manifest.locale].submit}
           </button>
-          {submission === 'error' ? <p role="alert">{copy[manifest.locale].error}</p> : null}
-          {submission === 'success' ? <p>{copy[manifest.locale].success}</p> : null}
+          {submission === 'error' ? (
+            <p className="submission-message submission-message-error" role="alert">
+              {copy[manifest.locale].error}
+            </p>
+          ) : null}
+          {submission === 'success' ? (
+            <p className="submission-message submission-message-success">
+              <span aria-hidden="true">✓</span>
+              {copy[manifest.locale].success}
+            </p>
+          ) : null}
         </div>
       </form>
       <footer>
