@@ -19,6 +19,14 @@ describe('case shell accessibility', () => {
     expect(screen.getByRole('navigation', { name: 'الحالات' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'التقييمات' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'الاستبيانات' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('img', { name: 'Medar Hastanesi' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('medar-logo.png'),
+    );
+    expect(screen.getByRole('button', { name: 'القائمة' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
   it.each([
     ['tr', 'Değerlendirmeler'],

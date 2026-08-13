@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-13 - Pilot staff experience modernization
+
+- Replaced the duplicated prototype staff headers and navigation with one responsive, localized staff application shell using the existing Medar hospital logo, clear active navigation, secure-session status, and a mobile drawer.
+- Reworked the authenticated landing page into a polished dashboard with localized welcome content and direct Evaluations, Surveys, QR Sources, and Identity Management actions; no new metrics or backend queries were introduced.
+- Refined evaluation, survey, QR, and identity-administration presentation through consistent cards, filters, status treatments, empty/error states, spacing, focus behavior, laptop/mobile layouts, and Arabic RTL behavior.
+- Preserved the existing authentication, step-up, CSRF, RBAC, survey publication, QR lifecycle, evaluation, and case workflows. No package, migration, Azure resource, or deployment was added.
+
 ## 2026-08-11 - Canonical Step-up web redirects
 
 - Corrected the shared staff Step-up POST handoff to build browser-visible failure redirects from the configured canonical `STAFF_WEB_ORIGIN`, never the Next.js container listener address.

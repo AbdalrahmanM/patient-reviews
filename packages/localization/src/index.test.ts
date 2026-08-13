@@ -4,6 +4,7 @@ import {
   defaultLocale,
   getFoundationMessage,
   getStaffAuthenticationMessages,
+  getStaffUiMessages,
   getTextDirection,
   isLocale,
   supportedLocales,
@@ -32,6 +33,12 @@ describe('localization foundation', () => {
     expect(getTextDirection('ar')).toBe('rtl');
     expect(getTextDirection('tr')).toBe('ltr');
     expect(getTextDirection('en')).toBe('ltr');
+  });
+
+  it('provides complete localized staff workspace navigation', () => {
+    expect(getStaffUiMessages('en').evaluations).toBe('Evaluations');
+    expect(getStaffUiMessages('tr').secureSession).toContain('Güvenli');
+    expect(getStaffUiMessages('ar').identity).toContain('الهوية');
   });
 
   it('returns localized foundation content', () => {

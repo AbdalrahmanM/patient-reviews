@@ -126,7 +126,9 @@ export const SurveyList = (): ReactElement => {
             {visible.map((survey) => (
               <li key={survey.reference}>
                 <a className="entity-card" href={`/${locale}/staff/surveys/${survey.reference}`}>
-                  <span className="status-pill">{survey.status}</span>
+                  <span className={`status-pill status-${survey.status.toLowerCase()}`}>
+                    {survey.status}
+                  </span>
                   <h2>{survey.machineCode}</h2>
                   <p>
                     {messages.category}: {survey.category}

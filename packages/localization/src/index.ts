@@ -6,6 +6,8 @@ export { getSurveyUiMessages } from './survey-ui';
 export type { SurveyUiMessages } from './survey-ui';
 export { getCaseUiMessages } from './case-ui';
 export type { CaseUiMessages } from './case-ui';
+export { getStaffUiMessages } from './staff-ui';
+export type { StaffUiMessages } from './staff-ui';
 
 export const supportedLocales = ['tr', 'ar', 'en'] as const satisfies readonly Locale[];
 export const defaultLocale: Locale = 'tr';

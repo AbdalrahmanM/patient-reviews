@@ -25,6 +25,7 @@ const copy = {
     survey: 'Survey',
     submitted: 'Submitted',
     classification: 'Classification',
+    summary: 'Review every evaluation with clear priority, status, and follow-up context.',
   },
   tr: {
     title: 'Değerlendirmeler',
@@ -36,6 +37,7 @@ const copy = {
     survey: 'Anket',
     submitted: 'Gönderim',
     classification: 'Sınıflandırma',
+    summary: 'Her değerlendirmeyi öncelik, durum ve takip bağlamıyla inceleyin.',
   },
   ar: {
     title: 'التقييمات',
@@ -47,6 +49,7 @@ const copy = {
     survey: 'الاستبيان',
     submitted: 'وقت الإرسال',
     classification: 'التصنيف',
+    summary: 'راجع كل تقييم مع عرض واضح للأولوية والحالة وسياق المتابعة.',
   },
 } as const;
 
@@ -103,6 +106,7 @@ export const CaseList = (): ReactElement => {
         <div>
           <p className="experience-kicker">Medar / {t.title}</p>
           <h1>{t.title}</h1>
+          <p>{t.summary}</p>
         </div>
       </div>
       <Surface className="filter-surface">

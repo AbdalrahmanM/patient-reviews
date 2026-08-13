@@ -16,13 +16,11 @@ const StaffPage = async ({ params }: StaffPageProps): Promise<ReactElement> => {
   }
   const environment = parseWebPublicEnvironment(process.env);
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 py-12 sm:px-8">
-      <StaffShell
-        apiBaseUrl={environment.NEXT_PUBLIC_API_BASE_URL}
-        locale={locale}
-        messages={getStaffAuthenticationMessages(locale)}
-      />
-    </main>
+    <StaffShell
+      apiBaseUrl={environment.NEXT_PUBLIC_API_BASE_URL}
+      locale={locale}
+      messages={getStaffAuthenticationMessages(locale)}
+    />
   );
 };
 

@@ -6,6 +6,8 @@ import { LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { StaffAppShell } from '../staff-app-shell';
+
 import { AdministrationApi, AdministrationApiError } from './administration-api';
 
 export interface AdminContextValue {
@@ -65,16 +67,8 @@ export const AdminShell = ({
   ] as const;
 
   return (
-    <>
-      <a className="skip-link" href="#admin-main">
-        {messages.skipToContent}
-      </a>
-      <header className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-elevated)]">
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8">
-          <p className="text-xl font-bold">{messages.administration}</p>
-        </div>
-      </header>
-      <div className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] sm:px-8">
+    <StaffAppShell active="admin" locale={locale} navigationLabel={messages.navigation}>
+      <div className="admin-workspace">
         <nav
           aria-label={messages.navigation}
           className="self-start rounded-[var(--radius-control)] border border-[var(--color-border-default)] bg-[var(--color-surface-elevated)] p-3"
@@ -92,7 +86,7 @@ export const AdminShell = ({
             ))}
           </ul>
         </nav>
-        <main id="admin-main" tabIndex={-1}>
+        <div>
           {state === 'loading' ? <LoadingIndicator label={messages.loading} /> : null}
           {state === 'signed-out' ? (
             <ShellState
@@ -108,9 +102,9 @@ export const AdminShell = ({
             <ShellState heading={messages.networkError} href="" link={messages.refresh} />
           ) : null}
           {state === 'ready' ? children : null}
-        </main>
+        </div>
       </div>
-    </>
+    </StaffAppShell>
   );
 };
 
