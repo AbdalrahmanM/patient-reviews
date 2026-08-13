@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-13 - Development CSP compatibility
+
+- Allowed `'unsafe-eval'` in the Next.js web CSP only when the server runs with `NODE_ENV=development`, enabling React development diagnostics while keeping staging and production CSP output unchanged and strict.
+- Added environment-specific CSP regressions covering development, staging, production, and preservation of the existing restrictive directives.
+
 ## 2026-08-13 - Pilot staff experience modernization
 
 - Replaced the duplicated prototype staff headers and navigation with one responsive, localized staff application shell using the existing Medar hospital logo, clear active navigation, secure-session status, and a mobile drawer.
