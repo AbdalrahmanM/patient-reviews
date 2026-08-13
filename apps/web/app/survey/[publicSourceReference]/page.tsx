@@ -1,6 +1,7 @@
 import { parseWebPublicEnvironment } from '@medar/config';
 import type { Locale, PublicSurveyManifest } from '@medar/types';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import type { ReactElement } from 'react';
 
 import { PublicSurvey } from './public-survey';
@@ -52,16 +53,31 @@ export default async function Page({
   if (manifest === undefined)
     return (
       <main className="unavailable-page" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
-        <div className="public-brand">
-          <span aria-hidden="true">M</span>
-          <strong>Medar</strong>
-        </div>
-        <section>
+        <header className="unavailable-brand">
+          <Image
+            alt="Özel Medar Hastanesi"
+            className="public-survey-logo"
+            height={61}
+            priority
+            src="/brand/medar-logo.png"
+            width={220}
+          />
+        </header>
+        <section className="unavailable-card">
+          <span aria-hidden="true" className="unavailable-icon">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3 5.5 5.8v4.5c0 4.6 2.8 8.8 6.5 10.3 3.7-1.5 6.5-5.7 6.5-10.3V5.8L12 3Zm0 3.1 3.5 1.5v2.7c0 3-1.6 5.9-3.5 7.2-1.9-1.3-3.5-4.2-3.5-7.2V7.6L12 6.1Z" />
+            </svg>
+          </span>
           <h1>{unavailable[locale].heading}</h1>
           <p>{unavailable[locale].body}</p>
-          <nav>
+          <nav aria-label="Language">
             {locales.map((item) => (
-              <a href={`?locale=${item}`} key={item}>
+              <a
+                aria-current={locale === item ? 'page' : undefined}
+                href={`?locale=${item}`}
+                key={item}
+              >
                 {item.toUpperCase()}
               </a>
             ))}

@@ -1,5 +1,6 @@
 'use client';
 import type { Locale, PublicSurveyManifest, ResponseAnswerValue } from '@medar/types';
+import Image from 'next/image';
 import type { ReactElement } from 'react';
 import { useMemo, useRef, useState } from 'react';
 
@@ -78,8 +79,14 @@ export const PublicSurvey = ({
       <header className="public-header">
         <div className="public-header-content">
           <div className="public-brand">
-            <span aria-hidden="true">M</span>
-            <strong>Medar</strong>
+            <Image
+              alt="Özel Medar Hastanesi"
+              className="public-survey-logo"
+              height={61}
+              priority
+              src="/brand/medar-logo.png"
+              width={220}
+            />
           </div>
           <nav aria-label="Language">
             {(['tr', 'ar', 'en'] as const).map((locale) => (

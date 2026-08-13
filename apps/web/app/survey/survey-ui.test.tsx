@@ -71,6 +71,10 @@ describe('public survey submission UX', () => {
       expect(
         screen.getByRole('heading', { level: 1, name: 'Synthetic survey' }),
       ).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Özel Medar Hastanesi' })).toHaveAttribute(
+        'src',
+        expect.stringContaining('medar-logo.png'),
+      );
       expect(screen.getAllByRole('link')).toHaveLength(3);
     },
   );
