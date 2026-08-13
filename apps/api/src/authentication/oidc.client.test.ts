@@ -168,6 +168,42 @@ describe('strict OIDC token validation', () => {
         },
       },
     });
+    expect(getAuthCodeUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        codeChallenge: 'synthetic-code-challenge',
+        codeChallengeMethod: 'S256',
+        nonce,
+        prompt: 'login',
+        redirectUri: environment.ENTRA_STEP_UP_REDIRECT_URI,
+        responseMode: 'query',
+        scopes: ['openid'],
+        state: 'synthetic-state',
+      }),
+    );
+  });
+
+  it('requires account selection for normal login while preserving the OIDC request contract', async () => {
+    const client = new MsalOidcClient(environment);
+    const getAuthCodeUrl = vi.fn(() => Promise.resolve('https://login.example.test/authorize'));
+    Object.defineProperty(client, 'client', { value: { getAuthCodeUrl } });
+
+    await client.createAuthorizationUrl({
+      codeChallenge: 'synthetic-code-challenge',
+      nonce,
+      state: 'synthetic-state',
+    });
+
+    expect(getAuthCodeUrl).toHaveBeenCalledOnce();
+    expect(getAuthCodeUrl).toHaveBeenCalledWith({
+      codeChallenge: 'synthetic-code-challenge',
+      codeChallengeMethod: 'S256',
+      nonce,
+      prompt: 'select_account',
+      redirectUri: environment.ENTRA_REDIRECT_URI,
+      responseMode: 'query',
+      scopes: ['openid'],
+      state: 'synthetic-state',
+    });
   });
 
   it('accepts acrs containing the configured authentication context and fresh auth_time', async () => {

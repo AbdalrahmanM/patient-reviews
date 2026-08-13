@@ -61,6 +61,7 @@ export class MsalOidcClient implements OidcClientPort {
       codeChallenge: input.codeChallenge,
       codeChallengeMethod: 'S256',
       nonce: input.nonce,
+      prompt: 'select_account',
       redirectUri: this.environment.ENTRA_REDIRECT_URI,
       responseMode: 'query',
       scopes: ['openid'],
