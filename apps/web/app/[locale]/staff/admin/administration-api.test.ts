@@ -67,7 +67,7 @@ describe('administration API boundary', () => {
     await expect(
       new AdministrationApi('https://api.example').startStepUp(
         'OTHER_APPROVED_SENSITIVE_ACTION',
-        '/en/staff/surveys/example?stepUp=complete',
+        '/en/staff/surveys/example',
       ),
     ).resolves.toBe('https://login.example.test/authorize?state=opaque');
     expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.example/api/v1/auth/step-up/browser');
@@ -77,7 +77,7 @@ describe('administration API boundary', () => {
     expect(init?.body).toBe(
       JSON.stringify({
         purpose: 'OTHER_APPROVED_SENSITIVE_ACTION',
-        returnPath: '/en/staff/surveys/example?stepUp=complete',
+        returnPath: '/en/staff/surveys/example',
       }),
     );
   });

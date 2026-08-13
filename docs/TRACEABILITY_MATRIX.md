@@ -10,7 +10,7 @@ The authoritative SRS inventory is **171 requirements across 23 families**. Both
 
 | Concern | Closure evidence |
 | --- | --- |
-| Anonymous submission, validation, immutability, attribution, and idempotency | Phase 5A implementation, migration, tests, and `PHASE_5A_REVIEW_REPORT.md` |
+| Anonymous submission, conditional validation, immutability, attribution, and idempotency | Phase 5A implementation, dedicated public-response CSRF exemption with active QR/published-version enforcement, migration, tests, and `PHASE_5A_REVIEW_REPORT.md` |
 | Low-rating Case creation, priority, lifecycle, scope/RBAC, audit/outbox, and alert foundation | Phase 5B implementation, migration, tests, and `PHASE_5B_REVIEW_REPORT.md` |
 | Case queue/detail/filters/lifecycle UX, TR/AR/EN, RTL, and safe authorization handling | Phase 5C1 implementation, `PHASE_5C1_TEST_MATRIX.md`, and `PHASE_5C1_ADMIN_CASE_UI.md` |
 | Controlled-pilot implementation closure and deferred scope | `docs/phase-5/PHASE_5_IMPLEMENTATION_CLOSURE.md` |
@@ -246,13 +246,14 @@ Phase 3 is project-owner approved for its verified Identity and Authorization im
 
 | Concern | Evidence |
 | --- | --- |
-| Localized staff dashboard and Surveys/Cases navigation | `apps/web/app/[locale]/staff/staff-shell.tsx`, survey/case shells, focused component tests |
+| Localized staff dashboard and Surveys/Evaluations navigation | `apps/web/app/[locale]/staff/staff-shell.tsx`, survey/evaluation shells, focused component tests |
 | Persisted create/edit/reorder/TR-AR-EN workflow | staff survey API/editor/create routes and existing Survey API/repository tests |
 | Patient-faithful draft preview | shared `PublicSurvey` presentation used in the staff editor; survey UI/component tests |
 | Publish-to-distribution workflow | integrated editor distribution panel, canonical URL parsing, protected QR artifact/bind/activate APIs |
 | Anonymous response, low-score comment, FollowUpCase | existing public survey, Response API/repository, Case service/UI and Phase 5 tests |
+| Scoped unified evaluation review (all responses plus optional FollowUpCase summary/detail) | `apps/api/src/responses/evaluation.*`, `packages/database/src/response.repository.ts`, `apps/web/app/[locale]/staff/cases`, focused API/UI and database tests |
 | First authorized pilot identity | `pilot-staff-provisioning.ts`, CLI test, and `docs/phase-5/PILOT_FIRST_STAFF_PROVISIONING.md` |
-| Human-readable governed QR context selection | `GovernedDistributionContext` schema/migration, protected QR administration read API, localized staff selector, provisioning CLI, component/HTTP/PostgreSQL tests |
+| Human-readable governed QR context selection | `GovernedDistributionContext` schema/migration, protected QR administration read API, localized staff selector, controlled Azure provisioning image/CLI, active-reference enforcement during binding, component/HTTP/PostgreSQL tests |
 | QR creation step-up and exact published target | existing Entra Authentication Context/`acrs` flow, QR review-and-retry UX, separate published-version binding contract, authorization HTTP tests, and focused web security/component tests |
 | Canonical production Step-up redirects | shared CSRF-protected web handoff uses server-only `STAFF_WEB_ORIGIN`; Azure internal-listener regression and CSP form-action coverage |
 | Safe old-pilot survey management | existing `ARCHIVED` template state, step-up/CSRF/optimistic archive API, confirmation UX, inactive filtering, and focused service/HTTP tests; no destructive cascade |

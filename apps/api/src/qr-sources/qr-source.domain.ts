@@ -38,9 +38,15 @@ export const assertDistributionContext = (context: {
   readonly locationReference?: string;
   readonly unitReference?: string;
 }): void => {
-  if (Object.keys(context).length === 0) {
+  const references = [
+    context.departmentReference,
+    context.floorReference,
+    context.locationReference,
+    context.unitReference,
+  ];
+  if (references.filter((reference) => reference !== undefined).length !== 1) {
     throw new UnprocessableEntityException(
-      'At least one governed distribution context is required.',
+      'Exactly one governed distribution context is required.',
     );
   }
 };

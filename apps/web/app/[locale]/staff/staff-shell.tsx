@@ -126,10 +126,12 @@ export const StaffShell = ({ apiBaseUrl, locale, messages }: StaffShellProps): R
           </a>
           <a className="dashboard-card" href={`/${locale}/staff/cases`}>
             <span aria-hidden="true">02</span>
-            <h2>{locale === 'en' ? 'Cases' : locale === 'tr' ? 'Vakalar' : 'الحالات'}</h2>
+            <h2>
+              {locale === 'en' ? 'Evaluations' : locale === 'tr' ? 'Değerlendirmeler' : 'التقييمات'}
+            </h2>
             <p>
               {locale === 'en'
-                ? 'Review and follow up on low-rating patient responses.'
+                ? 'Review all submitted evaluations and follow up where required.'
                 : locale === 'tr'
                   ? 'Düşük puanlı hasta yanıtlarını inceleyin ve takip edin.'
                   : 'راجع ردود المرضى منخفضة التقييم وتابعها.'}

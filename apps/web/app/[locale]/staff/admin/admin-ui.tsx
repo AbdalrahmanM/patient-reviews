@@ -8,6 +8,15 @@ import { useEffect, useRef, useState } from 'react';
 
 import { AdministrationApi, AdministrationApiError } from './administration-api';
 
+const stepUpCompleteStorageKey = 'medar-step-up-complete';
+
+export const consumeStepUpCompleteMarker = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const complete = window.sessionStorage.getItem(stepUpCompleteStorageKey) === 'true';
+  if (complete) window.sessionStorage.removeItem(stepUpCompleteStorageKey);
+  return complete;
+};
+
 export const formatDate = (value: string | undefined, locale: Locale): string =>
   value === undefined
     ? '—'
@@ -78,8 +87,9 @@ export const StepUpButton = ({
       if (baseUrl === undefined) throw new Error('API unavailable');
       const authorizationUrl = await new AdministrationApi(baseUrl).startStepUp(
         purpose,
-        returnPath ?? `${window.location.pathname}?stepUp=complete`,
+        returnPath ?? window.location.pathname,
       );
+      window.sessionStorage.setItem(stepUpCompleteStorageKey, 'true');
       window.location.assign(authorizationUrl);
     } catch (_error: unknown) {
       setFailed(true);
@@ -105,11 +115,7 @@ export const StepUpCompleteNotice = ({
 }: {
   readonly messages: AdministrationMessages;
 }): ReactElement | null => {
-  const [complete] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('stepUp') === 'complete',
-  );
+  const [complete] = useState(consumeStepUpCompleteMarker);
   return complete ? (
     <div className="admin-status" role="status">
       {messages.retryAfterStepUp}

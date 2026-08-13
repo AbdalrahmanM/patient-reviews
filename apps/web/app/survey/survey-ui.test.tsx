@@ -75,6 +75,33 @@ describe('public survey submission UX', () => {
     },
   );
 
+  it('enables submission for complete high-score answers without a conditional comment', () => {
+    render(<PublicSurvey manifest={manifest('en')} />);
+    const submit = screen.getByRole('button', { name: 'Submit answers' });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: /5 of 5/u }));
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
+    expect(screen.queryByRole('group', { name: /Synthetic comment/u })).not.toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it('requires a valid conditional comment only while a low score is selected', () => {
+    render(<PublicSurvey manifest={manifest('en')} />);
+    const submit = screen.getByRole('button', { name: 'Submit answers' });
+    fireEvent.click(screen.getByRole('radio', { name: /3 of 5/u }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
+    expect(screen.getByRole('group', { name: /Synthetic comment/u })).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'The staff explained everything very clearly' },
+    });
+    expect(submit).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: /4 of 5/u }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
   it('submits rating, choice, and conditional comment once and clears sensitive local state', async () => {
     const request = vi
       .spyOn(globalThis, 'fetch')

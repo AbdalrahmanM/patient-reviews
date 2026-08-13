@@ -4,7 +4,7 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { StepUpButton } from '../admin/admin-ui';
+import { consumeStepUpCompleteMarker, StepUpButton } from '../admin/admin-ui';
 import { SurveyApiError } from '../survey-api';
 import { useSurveyContext } from '../survey-shell';
 export const QrList = (): ReactElement => {
@@ -15,11 +15,7 @@ export const QrList = (): ReactElement => {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
-  const [stepUpComplete] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('stepUp') === 'complete',
-  );
+  const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const load = useCallback((): void => {
     setLoading(true);
     void api.qrSources(`?limit=25${status === '' ? '' : `&status=${status}`}`).then((page) => {
@@ -94,7 +90,7 @@ export const QrList = (): ReactElement => {
               errorLabel={messages.error}
               messages={{ networkError: messages.error, stepUpAction: messages.createQr }}
               purpose="OTHER_APPROVED_SENSITIVE_ACTION"
-              returnPath={`/${locale}/staff/qr-sources?stepUp=complete`}
+              returnPath={`/${locale}/staff/qr-sources`}
             />
           </div>
         ) : error === undefined ? null : (

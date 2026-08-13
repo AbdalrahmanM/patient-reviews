@@ -1,5 +1,12 @@
 'use client';
-import { caseStatuses, type CaseDetail, type CasePage, type CaseStatus } from '@medar/types';
+import {
+  caseStatuses,
+  type CaseDetail,
+  type CasePage,
+  type CaseStatus,
+  type EvaluationDetail,
+  type EvaluationPage,
+} from '@medar/types';
 
 export type CaseApiErrorKind =
   'authentication' | 'denied' | 'invalid' | 'network' | 'not-found' | 'server' | 'stale';
@@ -123,6 +130,46 @@ export class CaseAdministrationApi {
       };
     });
   }
+  public evaluations(query: string): Promise<EvaluationPage> {
+    return this.request(`/api/v1/evaluations${query}`, (value) => {
+      const row = object(value);
+      if (!Array.isArray(row['items'])) throw new CaseApiError('server');
+      return {
+        items: row['items'].map(parseEvaluationSummary),
+        ...(row['nextCursor'] == null ? {} : { nextCursor: reference(row['nextCursor']) }),
+      };
+    });
+  }
+  public evaluation(referenceValue: string, locale: string): Promise<EvaluationDetail> {
+    return this.request(
+      `/api/v1/evaluations/${encodeURIComponent(reference(referenceValue))}?locale=${encodeURIComponent(locale)}`,
+      (value) => {
+        const row = object(value);
+        const summary = parseEvaluationSummary(row);
+        if (!Array.isArray(row['answers'])) throw new CaseApiError('server');
+        return {
+          ...summary,
+          submittedLocale: choice(row['submittedLocale'], ['tr', 'ar', 'en']),
+          answers: row['answers'].map((raw) => {
+            const answer = object(raw);
+            return {
+              questionCode: string(answer['questionCode']),
+              questionLabel: string(answer['questionLabel']),
+              type: choice(answer['type'], ['RATING', 'FREE_TEXT', 'SINGLE_CHOICE']),
+              ...(answer['ratingValue'] == null
+                ? {}
+                : { ratingValue: number(answer['ratingValue']) }),
+              ...(answer['textValue'] == null ? {} : { textValue: string(answer['textValue']) }),
+              ...(answer['optionCode'] == null ? {} : { optionCode: string(answer['optionCode']) }),
+              ...(answer['optionLabel'] == null
+                ? {}
+                : { optionLabel: string(answer['optionLabel']) }),
+            };
+          }),
+        };
+      },
+    );
+  }
   public case(referenceValue: string): Promise<CaseDetail> {
     return this.request(
       `/api/v1/cases/${encodeURIComponent(reference(referenceValue))}`,
@@ -169,3 +216,35 @@ export class CaseAdministrationApi {
     );
   }
 }
+
+const parseEvaluationSummary = (value: unknown): EvaluationPage['items'][number] => {
+  const row = object(value);
+  const rawScope = object(row['scope']);
+  const scope = Object.fromEntries(
+    ['departmentId', 'floorId', 'locationId', 'unitId'].flatMap((key) =>
+      rawScope[key] === undefined ? [] : [[key, string(rawScope[key])]],
+    ),
+  );
+  const rawCase = row['followUpCase'] == null ? undefined : object(row['followUpCase']);
+  return {
+    reference: reference(row['reference']),
+    category: choice(row['category'], categories),
+    classification: choice(row['classification'], ['NORMAL', 'LOW_SCORE']),
+    receivedAt: date(row['receivedAt']),
+    scope,
+    surveyMachineCode: string(row['surveyMachineCode']),
+    surveyTitle: string(row['surveyTitle']),
+    surveyVersion: number(row['surveyVersion']),
+    ...(row['lowestRating'] == null ? {} : { lowestRating: number(row['lowestRating']) }),
+    ...(rawCase === undefined
+      ? {}
+      : {
+          followUpCase: {
+            reference: reference(rawCase['reference']),
+            priority: choice(rawCase['priority'], priorities),
+            status: choice(rawCase['status'], caseStatuses),
+            version: number(rawCase['version']),
+          },
+        }),
+  };
+};

@@ -11,6 +11,7 @@ import Image from 'next/image';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { consumeStepUpCompleteMarker, StepUpButton } from '../../admin/admin-ui';
 import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
@@ -106,8 +107,8 @@ export const QrDetail = ({
   const [selectedContextReference, setSelectedContextReference] = useState('');
   const [artifactUrl, setArtifactUrl] = useState<string>();
   const [artifactError, setArtifactError] = useState(false);
-  const [error, setError] = useState(false);
-
+  const [error, setError] = useState<unknown>();
+  const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const load = useCallback(async (): Promise<void> => {
     try {
       const [detail, bindings, surveyPage, governedContexts] = await Promise.all([
@@ -165,9 +166,9 @@ export const QrDetail = ({
                 : item.reference === boundContext?.locationReference,
         )?.reference ?? '',
       );
-      setError(false);
-    } catch {
-      setError(true);
+      setError(undefined);
+    } catch (caught: unknown) {
+      setError(caught);
     }
   }, [api, locale, sourceReference]);
 
@@ -250,11 +251,53 @@ export const QrDetail = ({
           {messages.qrSources}
         </a>
       </div>
-      {error ? (
+      {stepUpComplete ? (
+        <div className="admin-status mt-3" role="status">
+          {locale === 'en'
+            ? 'Additional verification succeeded. Review the selections and click Bind again.'
+            : locale === 'tr'
+              ? 'Ek doğrulama tamamlandı. Seçimleri gözden geçirip bağlama düğmesine yeniden tıklayın.'
+              : 'اكتمل التحقق الإضافي. راجع الاختيارات ثم اضغط زر الربط مرة أخرى.'}
+        </div>
+      ) : null}
+
+      {error instanceof SurveyApiError && error.kind === 'step-up' ? (
+        <div className="error-banner" role="alert">
+          <p>
+            {locale === 'en'
+              ? 'Additional verification is required. No QR binding was applied.'
+              : locale === 'tr'
+                ? 'Ek doğrulama gerekli. QR bağlaması uygulanmadı.'
+                : 'يلزم تحقق إضافي. لم يتم تطبيق ربط QR.'}
+          </p>
+
+          <StepUpButton
+            actionLabel={
+              locale === 'en'
+                ? 'Continue to verification'
+                : locale === 'tr'
+                  ? 'Doğrulamaya devam et'
+                  : 'متابعة التحقق'
+            }
+            errorLabel={messages.error}
+            messages={{
+              networkError: messages.error,
+              stepUpAction:
+                locale === 'en'
+                  ? 'Continue to verification'
+                  : locale === 'tr'
+                    ? 'Doğrulamaya devam et'
+                    : 'متابعة التحقق',
+            }}
+            purpose="OTHER_APPROVED_SENSITIVE_ACTION"
+            returnPath={`/${locale}/staff/qr-sources/${sourceReference}`}
+          />
+        </div>
+      ) : error === undefined ? null : (
         <div className="error-banner" role="alert">
           {messages.error}
         </div>
-      ) : null}
+      )}
       {source.status === 'ACTIVE' && !publiclyResolvable ? (
         <div className="error-banner" role="alert">
           {labels.warning}
@@ -450,7 +493,7 @@ export const QrDetail = ({
                 )
                 .then(load)
                 .catch((caught: unknown) => {
-                  setError(true);
+                  setError(caught);
                   if (caught instanceof SurveyApiError && caught.kind === 'stale') void load();
                 });
           }}

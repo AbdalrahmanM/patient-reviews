@@ -1,30 +1,76 @@
 'use client';
-import { caseStatuses, type CasePage, type CasePriority, type CaseStatus } from '@medar/types';
+import type {
+  CasePriority,
+  CaseStatus,
+  EvaluationClassification,
+  EvaluationPage,
+} from '@medar/types';
+import { caseStatuses } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
-import type { ReactElement, SyntheticEvent } from 'react';
+import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { CaseApiError } from './case-api';
 import { useCaseContext } from './case-shell';
 
-const priorities = ['CRITICAL', 'HIGH', 'MEDIUM'] as const;
+const priorities = ['MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const copy = {
+  en: {
+    title: 'Evaluations',
+    normal: 'Normal / positive',
+    low: 'Low score',
+    follow: 'Follow-up required',
+    none: 'No follow-up required',
+    rating: 'Lowest rating',
+    survey: 'Survey',
+    submitted: 'Submitted',
+    classification: 'Classification',
+  },
+  tr: {
+    title: 'Değerlendirmeler',
+    normal: 'Normal / olumlu',
+    low: 'Düşük puan',
+    follow: 'Takip gerekli',
+    none: 'Takip gerekmiyor',
+    rating: 'En düşük puan',
+    survey: 'Anket',
+    submitted: 'Gönderim',
+    classification: 'Sınıflandırma',
+  },
+  ar: {
+    title: 'التقييمات',
+    normal: 'عادي / إيجابي',
+    low: 'تقييم منخفض',
+    follow: 'تتطلب متابعة',
+    none: 'لا تتطلب متابعة',
+    rating: 'أدنى تقييم',
+    survey: 'الاستبيان',
+    submitted: 'وقت الإرسال',
+    classification: 'التصنيف',
+  },
+} as const;
+
 export const CaseList = (): ReactElement => {
   const { api, locale, messages } = useCaseContext();
-  const [page, setPage] = useState<CasePage>({ items: [] });
-  const [status, setStatus] = useState<CaseStatus | ''>('');
+  const t = copy[locale];
+  const [page, setPage] = useState<EvaluationPage>({ items: [] });
+  const [classification, setClassification] = useState<EvaluationClassification | ''>('');
   const [priority, setPriority] = useState<CasePriority | ''>('');
+  const [status, setStatus] = useState<CaseStatus | ''>('');
   const [state, setState] = useState<'loading' | 'ready' | 'denied' | 'error'>('loading');
   const load = useCallback(
-    (cursor?: string): void => {
+    (cursor?: string) => {
       setState('loading');
       const query = new URLSearchParams({
         limit: '25',
-        ...(status ? { status } : {}),
+        locale,
+        ...(classification ? { classification } : {}),
         ...(priority ? { priority } : {}),
+        ...(status ? { status } : {}),
         ...(cursor ? { cursor } : {}),
       });
       void api
-        .cases(`?${query}`)
+        .evaluations(`?${query}`)
         .then((result) => {
           setPage((current) =>
             cursor
@@ -38,62 +84,76 @@ export const CaseList = (): ReactElement => {
         })
         .catch((error: unknown) => {
           setState(
-            error instanceof CaseApiError &&
-              (error.kind === 'denied' || error.kind === 'authentication')
+            error instanceof CaseApiError && ['denied', 'authentication'].includes(error.kind)
               ? 'denied'
               : 'error',
           );
         });
     },
-    [api, priority, status],
+    [api, classification, locale, priority, status],
   );
   useEffect(() => {
     queueMicrotask(() => {
       load();
     });
   }, [load]);
-  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    load();
-  };
   return (
     <>
       <div className="page-heading">
         <div>
-          <p className="experience-kicker">Medar / {messages.cases}</p>
-          <h1>{messages.lowRatingCases}</h1>
+          <p className="experience-kicker">Medar / {t.title}</p>
+          <h1>{t.title}</h1>
         </div>
       </div>
       <Surface className="filter-surface">
-        <form aria-label={messages.filters} className="filter-grid" onSubmit={submit}>
+        <form
+          className="filter-grid"
+          onSubmit={(event) => {
+            event.preventDefault();
+            load();
+          }}
+        >
           <label>
-            {messages.status}
+            {t.classification}
             <select
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as CaseStatus | '');
+              value={classification}
+              onChange={(e) => {
+                setClassification(e.target.value as EvaluationClassification | '');
               }}
             >
               <option value="">{messages.all}</option>
-              {caseStatuses.map((item) => (
-                <option key={item} value={item}>
-                  {messages.statusLabels[item]}
-                </option>
-              ))}
+              <option value="NORMAL">{t.normal}</option>
+              <option value="LOW_SCORE">{t.low}</option>
             </select>
           </label>
           <label>
             {messages.priority}
             <select
               value={priority}
-              onChange={(event) => {
-                setPriority(event.target.value as CasePriority | '');
+              onChange={(e) => {
+                setPriority(e.target.value as CasePriority | '');
               }}
             >
               <option value="">{messages.all}</option>
-              {priorities.map((item) => (
-                <option key={item} value={item}>
-                  {messages.priorityLabels[item]}
+              {priorities.map((p) => (
+                <option key={p} value={p}>
+                  {messages.priorityLabels[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {messages.status}
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as CaseStatus | '');
+              }}
+            >
+              <option value="">{messages.all}</option>
+              {caseStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {messages.statusLabels[s]}
                 </option>
               ))}
             </select>
@@ -102,27 +162,17 @@ export const CaseList = (): ReactElement => {
         </form>
       </Surface>
       {state === 'loading' ? (
-        <div className="mt-5">
-          <LoadingIndicator label={messages.loading} />
-        </div>
+        <LoadingIndicator label={messages.loading} />
       ) : state === 'denied' ? (
-        <Surface className="mt-5">
+        <Surface>
           <p role="alert">{messages.denied}</p>
         </Surface>
       ) : state === 'error' ? (
-        <Surface className="mt-5">
+        <Surface>
           <p role="alert">{messages.error}</p>
-          <Button
-            className="mt-5"
-            onClick={() => {
-              load();
-            }}
-          >
-            {messages.retry}
-          </Button>
         </Surface>
       ) : page.items.length === 0 ? (
-        <Surface className="mt-5">
+        <Surface>
           <p>{messages.empty}</p>
         </Surface>
       ) : (
@@ -130,43 +180,51 @@ export const CaseList = (): ReactElement => {
           <ul className="entity-grid case-grid mt-5">
             {page.items.map((item) => (
               <li key={item.reference}>
-                <a className="entity-card" href={`/${locale}/staff/cases/${item.reference}`}>
+                <a
+                  className="entity-card"
+                  href={`/${locale}/staff/cases/evaluations/${item.reference}`}
+                >
                   <div className="case-badges">
-                    <span className={`status-pill priority-${item.priority.toLowerCase()}`}>
-                      {messages.priorityLabels[item.priority]}
+                    <span className="status-pill">
+                      {item.classification === 'NORMAL' ? t.normal : t.low}
                     </span>
-                    <span className="status-pill">{messages.statusLabels[item.status]}</span>
+                    {item.followUpCase && (
+                      <>
+                        <span
+                          className={`status-pill priority-${item.followUpCase.priority.toLowerCase()}`}
+                        >
+                          {messages.priorityLabels[item.followUpCase.priority]}
+                        </span>
+                        <span className="status-pill">
+                          {messages.statusLabels[item.followUpCase.status]}
+                        </span>
+                      </>
+                    )}
                   </div>
-                  <h2>{messages.caseSummary}</h2>
-                  <p className="case-reference-compact" dir="ltr">
-                    <span>{messages.caseReference}: </span>
-                    <code>{item.reference}</code>
-                  </p>
+                  <h2>{item.surveyTitle}</h2>
                   <dl>
                     <div>
-                      <dt>{messages.category}</dt>
-                      <dd>{messages.categoryLabels[item.category]}</dd>
+                      <dt>{t.survey}</dt>
+                      <dd>
+                        {item.surveyMachineCode} · v{item.surveyVersion}
+                      </dd>
                     </div>
                     <div>
-                      <dt>{messages.createdAt}</dt>
+                      <dt>{t.submitted}</dt>
                       <dd>
                         {new Intl.DateTimeFormat(locale, {
                           dateStyle: 'medium',
                           timeStyle: 'short',
-                        }).format(item.createdAt)}
+                        }).format(item.receivedAt)}
                       </dd>
                     </div>
                     <div>
-                      <dt>{messages.scope}</dt>
-                      <dd>
-                        {(Object.keys(item.scope) as (keyof typeof messages.scopeLabels)[])
-                          .map((key) => messages.scopeLabels[key])
-                          .join(', ') || messages.noScope}
-                      </dd>
+                      <dt>{t.rating}</dt>
+                      <dd>{item.lowestRating ?? '—'}</dd>
                     </div>
                     <div>
-                      <dt>{messages.version}</dt>
-                      <dd>{item.version}</dd>
+                      <dt>{t.classification}</dt>
+                      <dd>{item.followUpCase ? t.follow : t.none}</dd>
                     </div>
                   </dl>
                 </a>
@@ -175,7 +233,6 @@ export const CaseList = (): ReactElement => {
           </ul>
           {page.nextCursor && (
             <Button
-              className="mt-5"
               onClick={() => {
                 load(page.nextCursor);
               }}

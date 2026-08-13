@@ -17,12 +17,12 @@ describe('case shell accessibility', () => {
     );
     expect(screen.getByText('content').closest('[dir]')).toHaveAttribute('dir', 'rtl');
     expect(screen.getByRole('navigation', { name: 'الحالات' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'الحالات' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'التقييمات' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'الاستبيانات' })).not.toHaveAttribute('aria-current');
   });
   it.each([
-    ['tr', 'Vakalar'],
-    ['en', 'Cases'],
+    ['tr', 'Değerlendirmeler'],
+    ['en', 'Evaluations'],
   ] as const)('marks only Cases active for %s routes', (locale, label) => {
     render(
       <CaseShell

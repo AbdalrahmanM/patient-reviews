@@ -28,7 +28,10 @@ const nextConfiguration = readFileSync(
 describe('administration browser security boundary', () => {
   it('does not persist tokens, mutation payloads, identity claims, or authorization assertions', () => {
     expect(files).not.toMatch(
-      /localStorage|sessionStorage|document\.cookie|x-user-id|x-role|x-authentication-strength/iu,
+      /localStorage|document\.cookie|x-user-id|x-role|x-authentication-strength/iu,
+    );
+    expect(files).not.toMatch(
+      /sessionStorage\.(?:setItem|getItem)\([^)]*(?:token|payload|claim|assertion)/iu,
     );
     expect(files).not.toMatch(/tokenHash|securityStamp|authorizationVersion|objectId|tenantId/iu);
   });
@@ -42,7 +45,7 @@ describe('administration browser security boundary', () => {
   });
 
   it('never automatically replays an unsafe mutation after step-up', () => {
-    expect(files).toContain('?stepUp=complete');
+    expect(files).toContain("sessionStorage.setItem(stepUpCompleteStorageKey, 'true')");
     expect(files).not.toMatch(/stepUp.*(?:mutate|patch)|(?:mutate|patch).*stepUp/iu);
   });
 
@@ -50,7 +53,7 @@ describe('administration browser security boundary', () => {
     expect(qrStepUpFiles).toContain("kind === 'step-up'");
     expect(qrStepUpFiles).toContain('OTHER_APPROVED_SENSITIVE_ACTION');
     expect(qrStepUpFiles).toContain('/api/v1/auth/step-up/browser');
-    expect(qrStepUpFiles).toContain('?stepUp=complete');
+    expect(qrStepUpFiles).toContain('returnPath={`/${locale}/staff/qr-sources`}');
     expect(qrStepUpFiles).not.toMatch(/if\s*\(stepUpComplete\)[^{]*\{[^}]*createQr/su);
   });
 
@@ -58,5 +61,11 @@ describe('administration browser security boundary', () => {
     expect(qrStepUpFiles).toContain("credentials: 'include'");
     expect(qrStepUpFiles).toContain("headers.set('x-csrf-token', csrf)");
     expect(nextConfiguration).toContain(`form-action 'self' https://login.microsoftonline.com`);
+  });
+
+  it('keeps all browser Step-up return paths path-only', () => {
+    expect(files).toContain('returnPath ?? window.location.pathname');
+    expect(files).not.toContain('?stepUp=complete');
+    expect(qrStepUpFiles).not.toContain('?stepUp=complete');
   });
 });

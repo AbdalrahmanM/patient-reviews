@@ -4,19 +4,30 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 import type { AuthorizedRequest } from '../http/request-context';
 
 import { AuthenticationService } from './authentication.service';
+import { SKIP_CSRF_PROTECTION } from './csrf.constants';
 
 const safeMethods = ['GET', 'HEAD', 'OPTIONS'] as const;
 
 @Injectable()
 export class CsrfGuard implements CanActivate {
-  public constructor(private readonly authentication: AuthenticationService) {}
+  public constructor(
+    private readonly authentication: AuthenticationService,
+    private readonly reflector: Reflector,
+  ) {}
 
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthorizedRequest>();
+    const skipProtection =
+      this.reflector.getAllAndOverride<boolean | undefined>(SKIP_CSRF_PROTECTION, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? false;
+    if (skipProtection) return true;
     if (safeMethods.some((method) => method === request.method)) {
       return true;
     }

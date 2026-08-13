@@ -11,6 +11,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 
+import { SkipCsrfProtection } from '../authentication/csrf.decorators';
 import type { CorrelatedRequest } from '../http/request-context';
 import { isPublicSourceReference } from '../qr-sources/qr-source.domain';
 
@@ -22,6 +23,7 @@ export class ResponseController {
   public constructor(private readonly responses: ResponseService) {}
 
   @Post(':publicSourceReference/responses')
+  @SkipCsrfProtection()
   public async submit(
     @Param('publicSourceReference') publicSourceReference: string,
     @Headers('idempotency-key') idempotencyKey: string | undefined,

@@ -58,8 +58,7 @@ export const PublicSurvey = ({
   const complete = useMemo(
     () =>
       manifest.questions.every((question) => {
-        if (question.code === policy?.targetQuestionCode && !showConditional && !question.required)
-          return true;
+        if (question.code === policy?.targetQuestionCode && !showConditional) return true;
         if (!question.required && question.code !== policy?.targetQuestionCode) return true;
         if (question.type === 'RATING') return ratings[question.code] !== undefined;
         if (question.type === 'SINGLE_CHOICE') return choices[question.code] !== undefined;
@@ -111,6 +110,7 @@ export const PublicSurvey = ({
             idempotencyKey.current ??= crypto.randomUUID();
             const answers: ResponseAnswerValue[] = [];
             for (const question of manifest.questions) {
+              if (question.code === policy?.targetQuestionCode && !showConditional) continue;
               const ratingValue = ratings[question.code];
               const optionCode = choices[question.code];
               const textValue = comments[question.code]?.trim();

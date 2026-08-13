@@ -1,9 +1,12 @@
 import type { ResponseRepository, ResponseSubmissionContext } from '@medar/types';
+import { Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AuthenticationService } from '../src/authentication/authentication.service';
+import { CsrfGuard } from '../src/authentication/csrf.guard';
 import { configureApiApplication } from '../src/bootstrap';
 import { RESPONSE_REPOSITORY } from '../src/database/database.constants';
 import { ResponseController } from '../src/responses/response.controller';
@@ -48,12 +51,23 @@ describe('public response HTTP API', () => {
           receivedAt: new Date('2026-08-07T08:00:00Z'),
         }),
       ),
+      findEvaluation: vi.fn(() => Promise.resolve(undefined)),
+      listEvaluations: vi.fn(() => Promise.resolve({ items: [] })),
     };
     const module = await Test.createTestingModule({
       controllers: [ResponseController],
       providers: [ResponseService, { provide: RESPONSE_REPOSITORY, useValue: repository }],
     }).compile();
     application = module.createNestApplication<NestExpressApplication>();
+    application.useGlobalGuards(
+      new CsrfGuard(
+        {
+          auditCsrfRejected: vi.fn(() => Promise.resolve()),
+          validateCsrfToken: vi.fn(() => false),
+        } as unknown as AuthenticationService,
+        module.get(Reflector),
+      ),
+    );
     configureApiApplication(application, apiTestEnvironment);
     await application.init();
   });

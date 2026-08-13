@@ -1,4 +1,5 @@
 type Locale = 'tr' | 'ar' | 'en';
+import type { CaseCategory, CasePriority, CaseScope, CaseStatus } from './case';
 
 export type ResponseAnswerValue =
   | { readonly questionCode: string; readonly type: 'RATING'; readonly ratingValue: number }
@@ -55,6 +56,58 @@ export interface ResponseRepository {
     publicSourceReference: string,
   ): Promise<ResponseSubmissionContext | undefined>;
   persistResponse(input: PersistResponseInput): Promise<PersistResponseResult>;
+  findEvaluation(reference: string, locale: Locale): Promise<EvaluationDetail | undefined>;
+  listEvaluations(
+    query: EvaluationListQuery,
+    allowedScopes: readonly CaseScope[],
+    global: boolean,
+    doctorData: boolean,
+    locale: Locale,
+  ): Promise<EvaluationPage>;
+}
+
+export type EvaluationClassification = 'NORMAL' | 'LOW_SCORE';
+export interface EvaluationCaseSummary {
+  readonly reference: string;
+  readonly priority: CasePriority;
+  readonly status: CaseStatus;
+  readonly version: number;
+}
+export interface EvaluationSummary {
+  readonly reference: string;
+  readonly category: CaseCategory;
+  readonly classification: EvaluationClassification;
+  readonly receivedAt: Date;
+  readonly scope: CaseScope;
+  readonly surveyMachineCode: string;
+  readonly surveyTitle: string;
+  readonly surveyVersion: number;
+  readonly lowestRating?: number;
+  readonly followUpCase?: EvaluationCaseSummary;
+}
+export interface EvaluationAnswer {
+  readonly questionCode: string;
+  readonly questionLabel: string;
+  readonly type: 'RATING' | 'FREE_TEXT' | 'SINGLE_CHOICE';
+  readonly ratingValue?: number;
+  readonly textValue?: string;
+  readonly optionCode?: string;
+  readonly optionLabel?: string;
+}
+export interface EvaluationDetail extends EvaluationSummary {
+  readonly submittedLocale: Locale;
+  readonly answers: readonly EvaluationAnswer[];
+}
+export interface EvaluationPage {
+  readonly items: readonly EvaluationSummary[];
+  readonly nextCursor?: string;
+}
+export interface EvaluationListQuery {
+  readonly cursor?: string;
+  readonly limit: number;
+  readonly classification?: EvaluationClassification;
+  readonly priority?: CasePriority;
+  readonly status?: CaseStatus;
 }
 
 export interface ResponseAcknowledgement {

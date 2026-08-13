@@ -72,6 +72,21 @@ const createPublishedVersion = async (): Promise<string> => {
   return versionReference;
 };
 
+const createGovernedContext = async (type: 'DEPARTMENT' | 'LOCATION'): Promise<string> => {
+  const reference = randomUUID();
+  await client.governedDistributionContext.create({
+    data: {
+      administrationReference: reference,
+      machineCode: `context_${randomUUID().replaceAll('-', '')}`,
+      nameAr: 'سياق اختباري',
+      nameEn: 'Test context',
+      nameTr: 'Test bağlamı',
+      type,
+    },
+  });
+  return reference;
+};
+
 describe('PostgreSQL Phase 4B QR distribution persistence', () => {
   beforeAll(async () => {
     await client.$connect();
@@ -93,6 +108,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const sourceReference = randomUUID();
     const oldPublicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'a')}`;
     const versionReference = await createPublishedVersion();
+    const departmentReference = await createGovernedContext('DEPARTMENT');
     const created = await repository.createSource({
       administrationReference: sourceReference,
       audit: audit('QR_SOURCE_CREATED', sourceReference),
@@ -119,7 +135,21 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     await expect(
       repository.bindSource({
         audit: audit('QR_SOURCE_BOUND', sourceReference),
-        context: { departmentReference: randomUUID(), floorReference: randomUUID() },
+        context: { departmentReference: randomUUID() },
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        expectedVersion: 1,
+        reason: 'INITIAL_ASSIGNMENT',
+        sourceReference,
+        surveyVersionReference: versionReference,
+      }),
+    ).resolves.toBe('CONTEXT_UNAVAILABLE');
+    expect((await repository.findSource(sourceReference))?.version).toBe(1);
+
+    await expect(
+      repository.bindSource({
+        audit: audit('QR_SOURCE_BOUND', sourceReference),
+        context: { departmentReference },
         createdById: actorId,
         effectiveFrom: new Date(),
         expectedVersion: 1,
@@ -210,6 +240,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const publicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'c')}`;
     const firstVersion = await createPublishedVersion();
     const secondVersion = await createPublishedVersion();
+    const locationReference = await createGovernedContext('LOCATION');
     await repository.createSource({
       administrationReference: sourceReference,
       audit: audit('QR_SOURCE_CREATED', sourceReference),
@@ -220,7 +251,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     });
     await repository.bindSource({
       audit: audit('QR_SOURCE_BOUND', sourceReference),
-      context: { locationReference: randomUUID() },
+      context: { locationReference },
       createdById: actorId,
       effectiveFrom: new Date(),
       expectedVersion: 1,
@@ -231,7 +262,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const concurrent = await Promise.all([
       repository.bindSource({
         audit: audit('QR_SOURCE_REBOUND', sourceReference),
-        context: { locationReference: randomUUID() },
+        context: { locationReference },
         createdById: actorId,
         effectiveFrom: new Date(),
         expectedVersion: 2,
@@ -241,7 +272,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
       }),
       repository.bindSource({
         audit: audit('QR_SOURCE_REBOUND', sourceReference),
-        context: { locationReference: randomUUID() },
+        context: { locationReference },
         createdById: actorId,
         effectiveFrom: new Date(),
         expectedVersion: 2,

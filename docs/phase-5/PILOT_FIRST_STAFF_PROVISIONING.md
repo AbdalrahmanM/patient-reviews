@@ -23,3 +23,7 @@ pnpm pilot:provision-context -- --type DEPARTMENT --machine-code cardiology --na
 ```
 
 The command is idempotent by machine code, validates all three localized names, and writes the context plus audit/outbox evidence in one transaction. `UNIT`, `FLOOR`, and `LOCATION` are also accepted. A child context may use `--department-reference '<governed department reference>'`; this operator-only reference is not exposed as a normal staff form field.
+
+The Azure pilot uses the controlled database provisioning image (`packages/database/Dockerfile.provision`). Build the image from the repository root and run this command from that trusted operator container; the image contains both pilot provisioners. Do not use SQL or edit Azure PostgreSQL manually. After the command reports `PROVISIONED` or `ALREADY_PROVISIONED`, `GET /api/v1/admin/distribution-contexts?locale=en` will return the active localized context to a globally scoped staff member with `qr_source.manage`.
+
+The staff verification sequence is: refresh the survey editor or QR detail page, select the published survey version, select the provisioned context, bind with the displayed current version, refresh, activate with the new current version, then scan the canonical QR. The public survey remains unavailable until both the governed binding and active lifecycle state exist.

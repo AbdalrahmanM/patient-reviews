@@ -115,6 +115,37 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     >`SELECT migration_name FROM "_prisma_migrations" WHERE migration_name = '20260807120000_phase_5a_response_domain' AND finished_at IS NOT NULL`;
     expect(rows).toHaveLength(1);
   });
+  it('resolves submission context only through an active source and published active survey', async () => {
+    await expect(
+      repository.findSubmissionContext(`qrs_${'z'.repeat(43)}`),
+    ).resolves.toBeUndefined();
+    const source = await client.qrSource.findUniqueOrThrow({
+      where: { publicReference: sourcePublicReference },
+    });
+    for (const status of ['INACTIVE', 'SUSPENDED', 'RETIRED'] as const) {
+      await client.qrSource.update({ data: { status }, where: { id: source.id } });
+      await expect(
+        repository.findSubmissionContext(sourcePublicReference),
+      ).resolves.toBeUndefined();
+    }
+    await client.qrSource.update({ data: { status: 'ACTIVE' }, where: { id: source.id } });
+    const version = await client.surveyVersion.findUniqueOrThrow({
+      where: { publicReference: versionPublicReference },
+    });
+    await client.surveyVersion.update({ data: { status: 'WITHDRAWN' }, where: { id: version.id } });
+    await expect(repository.findSubmissionContext(sourcePublicReference)).resolves.toBeUndefined();
+    await client.surveyVersion.update({ data: { status: 'PUBLISHED' }, where: { id: version.id } });
+    await client.surveyTemplate.update({
+      data: { status: 'ARCHIVED' },
+      where: { id: version.surveyTemplateId },
+    });
+    await expect(repository.findSubmissionContext(sourcePublicReference)).resolves.toBeUndefined();
+    await client.surveyTemplate.update({
+      data: { status: 'ACTIVE' },
+      where: { id: version.surveyTemplateId },
+    });
+    await expect(repository.findSubmissionContext(sourcePublicReference)).resolves.toBeDefined();
+  });
   it('atomically persists typed answers with exact attribution and replays safely', async () => {
     const context = await repository.findSubmissionContext(sourcePublicReference);
     expect(context).toBeDefined();

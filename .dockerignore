@@ -18,6 +18,7 @@ scripts
 !scripts/
 scripts/*
 !scripts/provision-first-pilot-staff.ts
+!scripts/provision-pilot-context.ts
 test
 **/test
 **/*.test.ts

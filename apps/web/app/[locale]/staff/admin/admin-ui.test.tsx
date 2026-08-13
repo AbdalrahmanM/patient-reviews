@@ -4,10 +4,14 @@ import { getAdministrationMessages } from '@medar/localization';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConfirmDialog, ErrorPanel } from './admin-ui';
-import { AdministrationApiError } from './administration-api';
+import { ConfirmDialog, ErrorPanel, StepUpButton } from './admin-ui';
+import { AdministrationApi, AdministrationApiError } from './administration-api';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.sessionStorage.clear();
+  vi.restoreAllMocks();
+});
 
 describe('administration interaction primitives', () => {
   const messages = getAdministrationMessages('en');
@@ -45,5 +49,26 @@ describe('administration interaction primitives', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent(messages.lastSuperAdmin);
     expect(screen.queryByRole('button', { name: /bypass/iu })).not.toBeInTheDocument();
+  });
+
+  it('sends the current path without a query or fragment when starting step-up', async () => {
+    window.history.replaceState({}, '', '/en/staff/surveys/synthetic?existing=query#fragment');
+    document.documentElement.dataset['apiBaseUrl'] = 'https://api.example';
+    const startStepUp = vi
+      .spyOn(AdministrationApi.prototype, 'startStepUp')
+      .mockReturnValue(new Promise<string>(() => undefined));
+
+    render(<StepUpButton messages={messages} />);
+    fireEvent.click(screen.getByRole('button', { name: messages.stepUpAction }));
+
+    await waitFor(() => {
+      expect(startStepUp).toHaveBeenCalledWith(
+        'SECURITY_ADMINISTRATION',
+        '/en/staff/surveys/synthetic',
+      );
+    });
+    const returnPath = startStepUp.mock.calls[0]?.[1];
+    expect(returnPath).not.toContain('?');
+    expect(returnPath).not.toContain('#');
   });
 });

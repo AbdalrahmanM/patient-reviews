@@ -30,6 +30,7 @@ COPY --chown=node:node packages/database packages/database
 COPY --chown=node:node packages/security packages/security
 COPY --chown=node:node packages/types packages/types
 COPY --chown=node:node scripts/provision-first-pilot-staff.ts scripts/provision-first-pilot-staff.ts
+COPY --chown=node:node scripts/provision-pilot-context.ts scripts/provision-pilot-context.ts
 
 RUN chown -R node:node packages prisma scripts
 

@@ -119,7 +119,13 @@ export interface PublicSurveyManifest {
 }
 
 export type QrSourceMutationResult =
-  'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND' | 'VERSION_UNAVAILABLE';
+  | 'APPLIED'
+  | 'CONFLICT'
+  | 'CONTEXT_UNAVAILABLE'
+  | 'DUPLICATE'
+  | 'INVALID_STATE'
+  | 'NOT_FOUND'
+  | 'VERSION_UNAVAILABLE';
 
 export interface CreateQrSourcePersistenceInput {
   readonly administrationReference: string;

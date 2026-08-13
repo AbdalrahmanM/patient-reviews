@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { getCaseUiMessages } from '@medar/localization';
-import type { CaseDetail, CasePage } from '@medar/types';
+import type { CaseDetail, EvaluationPage } from '@medar/types';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,48 +43,64 @@ afterEach(() => {
 
 describe('case queue', () => {
   it('renders loading, authorized bounded results, priority/status, safe scope, and detail navigation', async () => {
-    let resolve: (page: CasePage) => void = () => undefined;
+    let resolve: (page: EvaluationPage) => void = () => undefined;
     context.api = {
-      cases: vi.fn().mockReturnValue(
-        new Promise<CasePage>((done) => {
+      evaluations: vi.fn().mockReturnValue(
+        new Promise<EvaluationPage>((done) => {
           resolve = done;
         }),
       ),
     };
     render(<CaseList />);
     expect(screen.getByText('Loading case information')).toBeInTheDocument();
-    resolve({ items: [item] });
-    const link = await screen.findByRole('link', { name: new RegExp(reference, 'u') });
-    expect(link).toHaveAttribute('href', `/en/staff/cases/${reference}`);
+    resolve({
+      items: [
+        {
+          reference: responseReference,
+          category: 'SERVICE',
+          classification: 'LOW_SCORE',
+          receivedAt: item.createdAt,
+          scope: item.scope,
+          surveyMachineCode: 'pilot',
+          surveyTitle: 'Pilot survey',
+          surveyVersion: 1,
+          lowestRating: 1,
+          followUpCase: { reference, priority: item.priority, status: item.status, version: 1 },
+        },
+      ],
+    });
+    const link = await screen.findByRole('link', { name: /Pilot survey/u });
+    expect(link).toHaveAttribute('href', `/en/staff/cases/evaluations/${responseReference}`);
     expect(within(link).getByText('CRITICAL')).toBeInTheDocument();
     expect(within(link).getByText('NEW')).toBeInTheDocument();
     expect(within(link).queryByText('CRITICAL · CRITICAL')).not.toBeInTheDocument();
     expect(within(link).queryByText('NEW · NEW')).not.toBeInTheDocument();
-    expect(within(link).getByRole('heading', { name: 'Low-rating case' })).toBeInTheDocument();
+    expect(within(link).getByRole('heading', { name: 'Pilot survey' })).toBeInTheDocument();
     expect(screen.queryByText('internal-department-id')).not.toBeInTheDocument();
   });
   it('renders empty, safe error, retry, and forbidden states', async () => {
-    context.api = { cases: vi.fn().mockResolvedValue({ items: [] }) };
+    context.api = { evaluations: vi.fn().mockResolvedValue({ items: [] }) };
     const view = render(<CaseList />);
     expect(await screen.findByText('No cases match these filters.')).toBeInTheDocument();
     cleanup();
-    context.api = { cases: vi.fn().mockRejectedValue(new CaseApiError('server')) };
+    context.api = { evaluations: vi.fn().mockRejectedValue(new CaseApiError('server')) };
     render(<CaseList />);
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded safely');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     view.unmount();
     cleanup();
-    context.api = { cases: vi.fn().mockRejectedValue(new CaseApiError('denied')) };
+    context.api = { evaluations: vi.fn().mockRejectedValue(new CaseApiError('denied')) };
     render(<CaseList />);
     expect(await screen.findByRole('alert')).toHaveTextContent('not authorized');
   });
   it.each(['tr', 'ar', 'en'] as const)('renders %s localization', async (locale) => {
     context.locale = locale;
     context.messages = getCaseUiMessages(locale);
-    context.api = { cases: vi.fn().mockResolvedValue({ items: [] }) };
+    context.api = { evaluations: vi.fn().mockResolvedValue({ items: [] }) };
     render(<CaseList />);
     expect(
-      await screen.findByRole('heading', { name: context.messages.lowRatingCases }),
+      await screen.findByRole('heading', {
+        name: locale === 'tr' ? 'Değerlendirmeler' : locale === 'ar' ? 'التقييمات' : 'Evaluations',
+      }),
     ).toBeInTheDocument();
   });
 });

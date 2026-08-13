@@ -3,6 +3,12 @@ import type {
   PersistResponseResult,
   ResponseRepository,
   ResponseSubmissionContext,
+  EvaluationDetail,
+  EvaluationListQuery,
+  EvaluationPage,
+  EvaluationSummary,
+  CaseScope,
+  Locale,
 } from '@medar/types';
 
 import type { Prisma, PrismaClient } from './generated/prisma/client';
@@ -30,14 +36,17 @@ export class PrismaResponseRepository implements ResponseRepository {
         id: true,
         bindings: {
           select: { id: true, surveyVersion: { include: contextInclude } },
-          where: { endedAt: null },
+          where: {
+            endedAt: null,
+            surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+          },
         },
       },
       where: { publicReference: publicSourceReference, status: 'ACTIVE' },
     });
     if (source?.bindings.length !== 1) return undefined;
     const binding = source.bindings[0];
-    if (binding?.surveyVersion.status !== 'PUBLISHED') return undefined;
+    if (binding === undefined) return undefined;
     const version = binding.surveyVersion;
     return {
       bindingId: binding.id,
@@ -66,6 +75,182 @@ export class PrismaResponseRepository implements ResponseRepository {
     };
   }
 
+  public async findEvaluation(
+    reference: string,
+    locale: Locale,
+  ): Promise<EvaluationDetail | undefined> {
+    const item = await this.client.surveyResponse.findUnique({
+      include: {
+        answers: {
+          include: {
+            question: { include: { translations: true } },
+            selectedOption: { include: { translations: true } },
+          },
+          orderBy: { question: { displayOrder: 'asc' } },
+        },
+        followUpCase: true,
+        qrSourceBinding: true,
+        surveyVersion: { include: { surveyTemplate: true, translations: true } },
+      },
+      where: { publicReference: reference },
+    });
+    if (item === null) return undefined;
+    const summary = this.evaluationSummary(item, locale);
+    return {
+      ...summary,
+      submittedLocale: item.locale,
+      answers: item.answers.map((answer) => {
+        const question =
+          answer.question.translations.find((entry) => entry.locale === locale) ??
+          answer.question.translations.find((entry) => entry.locale === 'tr');
+        const option =
+          answer.selectedOption?.translations.find((entry) => entry.locale === locale) ??
+          answer.selectedOption?.translations.find((entry) => entry.locale === 'tr');
+        return {
+          questionCode: answer.question.code,
+          questionLabel: question?.text ?? answer.question.code,
+          type: answer.answerType,
+          ...(answer.ratingValue === null ? {} : { ratingValue: answer.ratingValue }),
+          ...(answer.textValue === null ? {} : { textValue: answer.textValue }),
+          ...(answer.selectedOption === null ? {} : { optionCode: answer.selectedOption.code }),
+          ...(option?.label == null ? {} : { optionLabel: option.label }),
+        };
+      }),
+    };
+  }
+
+  public async listEvaluations(
+    query: EvaluationListQuery,
+    scopes: readonly CaseScope[],
+    global: boolean,
+    doctorData: boolean,
+    locale: Locale,
+  ): Promise<EvaluationPage> {
+    const scopeFilters: Prisma.QrSourceBindingWhereInput[] = scopes.flatMap((scope) => [
+      ...(scope.departmentId === undefined ? [] : [{ departmentReference: scope.departmentId }]),
+      ...(scope.unitId === undefined ? [] : [{ unitReference: scope.unitId }]),
+      ...(scope.floorId === undefined ? [] : [{ floorReference: scope.floorId }]),
+      ...(scope.locationId === undefined ? [] : [{ locationReference: scope.locationId }]),
+    ]);
+    const where: Prisma.SurveyResponseWhereInput = {
+      ...(doctorData
+        ? {}
+        : { surveyVersion: { surveyTemplate: { category: { not: 'DOCTORS' } } } }),
+      ...(query.classification === 'NORMAL' ? { followUpCase: null } : {}),
+      ...(query.classification === 'LOW_SCORE' ? { followUpCase: { isNot: null } } : {}),
+      ...(query.priority === undefined ? {} : { followUpCase: { priority: query.priority } }),
+      ...(query.status === undefined ? {} : { followUpCase: { status: query.status } }),
+      ...(global
+        ? {}
+        : {
+            qrSourceBinding: {
+              OR:
+                scopeFilters.length === 0
+                  ? [{ id: { equals: '00000000-0000-0000-0000-000000000000' } }]
+                  : scopeFilters,
+            },
+          }),
+    };
+    const rows = await this.client.surveyResponse.findMany({
+      include: {
+        answers: { select: { ratingValue: true }, where: { answerType: 'RATING' } },
+        followUpCase: true,
+        qrSourceBinding: true,
+        surveyVersion: { include: { surveyTemplate: true, translations: true } },
+      },
+      orderBy: [{ receivedAt: 'desc' }, { publicReference: 'desc' }],
+      take: query.limit + 1,
+      where,
+      ...(query.cursor === undefined ? {} : { cursor: { publicReference: query.cursor }, skip: 1 }),
+    });
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((item) => this.evaluationSummary(item, locale)),
+      ...(rows.length <= query.limit || last === undefined
+        ? {}
+        : { nextCursor: last.publicReference }),
+    };
+  }
+
+  private evaluationSummary(
+    item: {
+      publicReference: string;
+      receivedAt: Date;
+      locale: Locale;
+      answers: readonly { ratingValue: number | null }[];
+      followUpCase: {
+        administrationReference: string;
+        priority: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+        status:
+          | 'NEW'
+          | 'IN_REVIEW'
+          | 'CONTACT_PENDING'
+          | 'CONTACTED'
+          | 'RESOLVED'
+          | 'CLOSED'
+          | 'REOPENED';
+        version: number;
+      } | null;
+      qrSourceBinding: {
+        departmentReference: string | null;
+        unitReference: string | null;
+        floorReference: string | null;
+        locationReference: string | null;
+      };
+      surveyVersion: {
+        versionNumber: number;
+        translations: readonly { locale: Locale; title: string }[];
+        surveyTemplate: {
+          machineCode: string;
+          category: 'DOCTORS' | 'NURSING' | 'DEPARTMENT' | 'SERVICE';
+        };
+      };
+    },
+    locale: Locale,
+  ): EvaluationSummary {
+    const translation =
+      item.surveyVersion.translations.find((entry) => entry.locale === locale) ??
+      item.surveyVersion.translations.find((entry) => entry.locale === 'tr');
+    const ratings = item.answers.flatMap((answer) =>
+      answer.ratingValue === null ? [] : [answer.ratingValue],
+    );
+    return {
+      reference: item.publicReference,
+      category: item.surveyVersion.surveyTemplate.category,
+      classification: item.followUpCase === null ? ('NORMAL' as const) : ('LOW_SCORE' as const),
+      receivedAt: item.receivedAt,
+      scope: {
+        ...(item.qrSourceBinding.departmentReference === null
+          ? {}
+          : { departmentId: item.qrSourceBinding.departmentReference }),
+        ...(item.qrSourceBinding.unitReference === null
+          ? {}
+          : { unitId: item.qrSourceBinding.unitReference }),
+        ...(item.qrSourceBinding.floorReference === null
+          ? {}
+          : { floorId: item.qrSourceBinding.floorReference }),
+        ...(item.qrSourceBinding.locationReference === null
+          ? {}
+          : { locationId: item.qrSourceBinding.locationReference }),
+      },
+      surveyMachineCode: item.surveyVersion.surveyTemplate.machineCode,
+      surveyTitle: translation?.title ?? item.surveyVersion.surveyTemplate.machineCode,
+      surveyVersion: item.surveyVersion.versionNumber,
+      ...(ratings.length === 0 ? {} : { lowestRating: Math.min(...ratings) }),
+      ...(item.followUpCase === null
+        ? {}
+        : {
+            followUpCase: {
+              reference: item.followUpCase.administrationReference,
+              priority: item.followUpCase.priority,
+              status: item.followUpCase.status,
+              version: item.followUpCase.version,
+            },
+          }),
+    };
+  }
+
   public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {
     try {
       return await this.client.$transaction(
@@ -86,7 +271,10 @@ export class PrismaResponseRepository implements ResponseRepository {
               id: true,
               bindings: {
                 select: { id: true, surveyVersion: { include: contextInclude } },
-                where: { endedAt: null },
+                where: {
+                  endedAt: null,
+                  surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+                },
               },
             },
             where: { publicReference: input.publicSourceReference, status: 'ACTIVE' },
@@ -98,7 +286,10 @@ export class PrismaResponseRepository implements ResponseRepository {
               id: true,
               bindings: {
                 select: { id: true, surveyVersion: { include: contextInclude } },
-                where: { endedAt: null },
+                where: {
+                  endedAt: null,
+                  surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+                },
               },
             },
             where: {
@@ -109,8 +300,7 @@ export class PrismaResponseRepository implements ResponseRepository {
           });
           if (current?.bindings.length !== 1) return { outcome: 'UNAVAILABLE' as const };
           const binding = current.bindings[0];
-          if (binding?.surveyVersion.status !== 'PUBLISHED')
-            return { outcome: 'UNAVAILABLE' as const };
+          if (binding === undefined) return { outcome: 'UNAVAILABLE' as const };
           if (binding.surveyVersion.publicReference !== input.surveyVersionReference)
             return { outcome: 'STALE_VERSION' as const };
           const questions = new Map(

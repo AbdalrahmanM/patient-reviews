@@ -84,6 +84,9 @@ import type {
   CaseScope,
   TransitionCaseInput,
   CaseMutationResult,
+  EvaluationDetail,
+  EvaluationListQuery,
+  EvaluationPage,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
@@ -262,6 +265,23 @@ export class DatabaseClient
 
   public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {
     return this.#responseRepository.persistResponse(input);
+  }
+
+  public async findEvaluation(
+    reference: string,
+    locale: Locale,
+  ): Promise<EvaluationDetail | undefined> {
+    return this.#responseRepository.findEvaluation(reference, locale);
+  }
+
+  public async listEvaluations(
+    query: EvaluationListQuery,
+    scopes: readonly CaseScope[],
+    global: boolean,
+    doctorData: boolean,
+    locale: Locale,
+  ): Promise<EvaluationPage> {
+    return this.#responseRepository.listEvaluations(query, scopes, global, doctorData, locale);
   }
 
   public async findCase(reference: string): Promise<CaseDetail | undefined> {

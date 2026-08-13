@@ -80,16 +80,17 @@ export const validateAnswers = (
     if (normalized.length > 1000) throw new ResponseValidationError('FREE_TEXT_TOO_LONG');
     return { ...answer, textValue: normalized };
   });
+  const policy = context.policy;
+  const conditionalCommentRequired =
+    policy !== undefined &&
+    answers.some((answer) => answer.type === 'RATING' && answer.ratingValue <= policy.threshold);
   for (const question of context.questions) {
-    if (question.required && !seen.has(question.code)) {
+    const conditionalTarget = policy?.targetQuestionCode === question.code;
+    if (question.required && !conditionalTarget && !seen.has(question.code)) {
       throw new ResponseValidationError('REQUIRED_ANSWER_MISSING', `answers.${question.code}`);
     }
   }
-  const policy = context.policy;
-  if (
-    policy !== undefined &&
-    answers.some((answer) => answer.type === 'RATING' && answer.ratingValue <= policy.threshold)
-  ) {
+  if (policy !== undefined && conditionalCommentRequired) {
     const comment = answers.find(
       (answer): answer is Extract<ResponseAnswerValue, { readonly type: 'FREE_TEXT' }> =>
         answer.questionCode === policy.targetQuestionCode && answer.type === 'FREE_TEXT',

@@ -76,6 +76,9 @@ const throwForMutation = (result: QrSourceMutationResult): void => {
   if (result === 'VERSION_UNAVAILABLE') {
     throw new ConflictException('The requested published survey version is unavailable.');
   }
+  if (result === 'CONTEXT_UNAVAILABLE') {
+    throw new ConflictException('The requested governed distribution context is unavailable.');
+  }
   if (result === 'DUPLICATE') throw new ConflictException('QR source already exists.');
   throw new ConflictException('QR source state changed; refresh and try again.');
 };

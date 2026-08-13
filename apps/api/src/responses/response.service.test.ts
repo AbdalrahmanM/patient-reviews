@@ -41,7 +41,12 @@ describe('ResponseService', () => {
         receivedAt: new Date('2026-08-07T08:00:00Z'),
       }),
     );
-    repository = { findSubmissionContext, persistResponse };
+    repository = {
+      findSubmissionContext,
+      persistResponse,
+      findEvaluation: vi.fn(() => Promise.resolve(undefined)),
+      listEvaluations: vi.fn(() => Promise.resolve({ items: [] })),
+    };
     service = new ResponseService(repository);
   });
   it('returns only a safe acknowledgement for an anonymous accepted submission', async () => {

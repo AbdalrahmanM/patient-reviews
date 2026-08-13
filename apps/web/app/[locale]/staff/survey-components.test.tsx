@@ -523,13 +523,14 @@ describe('QR administration components', () => {
     expect(createQr).toHaveBeenCalledTimes(1);
   });
   it('returns from step-up with an explicit review-and-retry notice', async () => {
-    window.history.replaceState({}, '', '/en/staff/qr-sources?stepUp=complete');
+    window.sessionStorage.setItem('medar-step-up-complete', 'true');
     context.api = { qrSources: vi.fn().mockResolvedValue({ items: [] }) };
     render(<QrList />);
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Review the machine code and click Create QR source again.',
     );
     expect(context.api.createQr).toBeUndefined();
+    expect(window.sessionStorage.getItem('medar-step-up-complete')).toBeNull();
   });
   it('separates lifecycle from withdrawn-binding availability and loads only published choices', async () => {
     const rotate = vi.fn().mockResolvedValue({ publicReference: 'qrs_rotated' });

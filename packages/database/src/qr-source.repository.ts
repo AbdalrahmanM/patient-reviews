@@ -302,6 +302,25 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           ) {
             return 'VERSION_UNAVAILABLE';
           }
+          const requestedContext =
+            input.context.departmentReference === undefined
+              ? input.context.unitReference === undefined
+                ? input.context.floorReference === undefined
+                  ? input.context.locationReference === undefined
+                    ? undefined
+                    : { reference: input.context.locationReference, type: 'LOCATION' as const }
+                  : { reference: input.context.floorReference, type: 'FLOOR' as const }
+                : { reference: input.context.unitReference, type: 'UNIT' as const }
+              : { reference: input.context.departmentReference, type: 'DEPARTMENT' as const };
+          if (requestedContext === undefined) return 'CONTEXT_UNAVAILABLE';
+          const governedContext = await transaction.governedDistributionContext.findFirst({
+            where: {
+              active: true,
+              administrationReference: requestedContext.reference,
+              type: requestedContext.type,
+            },
+          });
+          if (governedContext === null) return 'CONTEXT_UNAVAILABLE';
           await transaction.qrSourceBinding.updateMany({
             data: { endedAt: input.effectiveFrom },
             where: { endedAt: null, qrSourceId: current.id },
@@ -309,22 +328,24 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           await transaction.qrSourceBinding.create({
             data: {
               createdById: input.createdById,
-              ...(input.context.departmentReference === undefined
-                ? {}
-                : { departmentReference: input.context.departmentReference }),
+              ...(requestedContext.type === 'DEPARTMENT'
+                ? { departmentReference: governedContext.administrationReference }
+                : governedContext.departmentReference === null
+                  ? {}
+                  : { departmentReference: governedContext.departmentReference }),
               effectiveFrom: input.effectiveFrom,
-              ...(input.context.floorReference === undefined
-                ? {}
-                : { floorReference: input.context.floorReference }),
-              ...(input.context.locationReference === undefined
-                ? {}
-                : { locationReference: input.context.locationReference }),
+              ...(requestedContext.type === 'FLOOR'
+                ? { floorReference: governedContext.administrationReference }
+                : {}),
+              ...(requestedContext.type === 'LOCATION'
+                ? { locationReference: governedContext.administrationReference }
+                : {}),
               qrSourceId: current.id,
               reason: input.reason,
               surveyVersionId: surveyVersion.id,
-              ...(input.context.unitReference === undefined
-                ? {}
-                : { unitReference: input.context.unitReference }),
+              ...(requestedContext.type === 'UNIT'
+                ? { unitReference: governedContext.administrationReference }
+                : {}),
             },
           });
           await transaction.qrSource.update({

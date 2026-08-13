@@ -44,7 +44,13 @@ export const CaseShell = ({
             </span>
             <div>
               <p className="experience-kicker">Medar</p>
-              <p className="experience-title">{messages.lowRatingCases}</p>
+              <p className="experience-title">
+                {locale === 'tr'
+                  ? 'Değerlendirmeler'
+                  : locale === 'ar'
+                    ? 'التقييمات'
+                    : 'Evaluations'}
+              </p>
             </div>
           </div>
           <nav aria-label={messages.language}>
@@ -67,7 +73,11 @@ export const CaseShell = ({
                 {locale === 'en' ? 'Dashboard' : locale === 'tr' ? 'Ana sayfa' : 'لوحة المعلومات'}
               </a>
               <a aria-current="page" href={`/${locale}/staff/cases`}>
-                {messages.cases}
+                {locale === 'tr'
+                  ? 'Değerlendirmeler'
+                  : locale === 'ar'
+                    ? 'التقييمات'
+                    : 'Evaluations'}
               </a>
               <a href={`/${locale}/staff/surveys`}>
                 {locale === 'tr' ? 'Anketler' : locale === 'ar' ? 'الاستبيانات' : 'Surveys'}

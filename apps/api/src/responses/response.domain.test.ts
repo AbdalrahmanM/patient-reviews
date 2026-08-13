@@ -27,7 +27,7 @@ const context: ResponseSubmissionContext = {
       id: crypto.randomUUID(),
       options: [],
       ratingValues: [],
-      required: false,
+      required: true,
       type: 'FREE_TEXT',
     },
     {
