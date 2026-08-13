@@ -184,10 +184,14 @@ describe('strict OIDC token validation', () => {
 
   it('requires account selection for normal login while preserving the OIDC request contract', async () => {
     const client = new MsalOidcClient(environment);
-    const getAuthCodeUrl = vi.fn(() => Promise.resolve('https://login.example.test/authorize'));
+    const getAuthCodeUrl = vi.fn(() =>
+      Promise.resolve(
+        'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?client_id=test-client&state=synthetic-state',
+      ),
+    );
     Object.defineProperty(client, 'client', { value: { getAuthCodeUrl } });
 
-    await client.createAuthorizationUrl({
+    const result = await client.createAuthorizationUrl({
       codeChallenge: 'synthetic-code-challenge',
       nonce,
       state: 'synthetic-state',
@@ -198,12 +202,12 @@ describe('strict OIDC token validation', () => {
       codeChallenge: 'synthetic-code-challenge',
       codeChallengeMethod: 'S256',
       nonce,
-      prompt: 'select_account',
       redirectUri: environment.ENTRA_REDIRECT_URI,
       responseMode: 'query',
       scopes: ['openid'],
       state: 'synthetic-state',
     });
+    expect(new URL(result).searchParams.get('prompt')).toBe('select_account');
   });
 
   it('accepts acrs containing the configured authentication context and fresh auth_time', async () => {

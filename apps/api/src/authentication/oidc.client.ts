@@ -57,16 +57,19 @@ export class MsalOidcClient implements OidcClientPort {
 
   public async createAuthorizationUrl(input: OidcAuthorizationRequest): Promise<string> {
     const client = await this.getClient();
-    return client.getAuthCodeUrl({
-      codeChallenge: input.codeChallenge,
-      codeChallengeMethod: 'S256',
-      nonce: input.nonce,
-      prompt: 'select_account',
-      redirectUri: this.environment.ENTRA_REDIRECT_URI,
-      responseMode: 'query',
-      scopes: ['openid'],
-      state: input.state,
-    });
+    const authorizationUrl = new URL(
+      await client.getAuthCodeUrl({
+        codeChallenge: input.codeChallenge,
+        codeChallengeMethod: 'S256',
+        nonce: input.nonce,
+        redirectUri: this.environment.ENTRA_REDIRECT_URI,
+        responseMode: 'query',
+        scopes: ['openid'],
+        state: input.state,
+      }),
+    );
+    authorizationUrl.searchParams.set('prompt', 'select_account');
+    return authorizationUrl.toString();
   }
 
   public async createStepUpAuthorizationUrl(
