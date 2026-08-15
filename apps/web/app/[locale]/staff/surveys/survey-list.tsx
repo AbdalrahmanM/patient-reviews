@@ -16,12 +16,10 @@ export const SurveyList = (): ReactElement => {
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'denied'>('loading');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<SurveyCategory | ''>('');
-  const [status, setStatus] = useState<'' | 'ACTIVE' | 'ARCHIVED'>('');
   const load = useCallback((): void => {
     setState('loading');
     const query = new URLSearchParams({ limit: '25' });
     if (category !== '') query.set('category', category);
-    if (status !== '') query.set('status', status);
     void api
       .surveys(`?${query.toString()}`)
       .then((page) => {
@@ -31,7 +29,7 @@ export const SurveyList = (): ReactElement => {
       .catch((error: unknown) => {
         setState(error instanceof SurveyApiError && error.kind === 'denied' ? 'denied' : 'error');
       });
-  }, [api, category, status]);
+  }, [api, category]);
   useEffect(() => {
     queueMicrotask(load);
   }, [load]);
@@ -41,6 +39,50 @@ export const SurveyList = (): ReactElement => {
         item.machineCode.toLocaleLowerCase(locale).includes(search.toLocaleLowerCase(locale)),
       ),
     [items, locale, search],
+  );
+  const active = visible.filter((item) => item.status === 'ACTIVE');
+  const archived = visible.filter((item) => item.status === 'ARCHIVED');
+  const surveyCards = (
+    surveys: readonly SurveySummaryContract[],
+    archivedArea: boolean,
+  ): ReactElement => (
+    <ul className={`entity-grid${archivedArea ? ' archived-survey-grid' : ''}`}>
+      {surveys.map((survey) => (
+        <li key={survey.reference}>
+          <a className="entity-card" href={`/${locale}/staff/surveys/${survey.reference}`}>
+            <span className={`status-pill status-${survey.status.toLowerCase()}`}>
+              {survey.status}
+            </span>
+            <h3>{survey.machineCode}</h3>
+            <p>
+              {messages.category}: {survey.category}
+            </p>
+            <dl>
+              <div>
+                <dt>{messages.draft}</dt>
+                <dd>{survey.draftVersionReference?.slice(0, 8) ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>{messages.published}</dt>
+                <dd>{survey.latestPublishedVersionReference?.slice(0, 8) ?? '—'}</dd>
+              </div>
+            </dl>
+          </a>
+          {archivedArea ? (
+            <div className="archived-survey-actions">
+              <Button
+                className="admin-button-danger"
+                disabled
+                title={messages.deleteRequiresApproval}
+              >
+                {messages.deletePermanently}
+              </Button>
+              <p>{messages.deleteRequiresApproval}</p>
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
   return (
     <div>
@@ -92,19 +134,6 @@ export const SurveyList = (): ReactElement => {
               ))}
             </select>
           </label>
-          <label>
-            {messages.status}
-            <select
-              onChange={(event) => {
-                setStatus(event.target.value as '' | 'ACTIVE' | 'ARCHIVED');
-              }}
-              value={status}
-            >
-              <option value="">—</option>
-              <option>ACTIVE</option>
-              <option>ARCHIVED</option>
-            </select>
-          </label>
         </form>
       </Surface>
       <div aria-live="polite" className="mt-5">
@@ -114,47 +143,32 @@ export const SurveyList = (): ReactElement => {
           <Surface>
             <p role="alert">{messages.error}</p>
             <Button className="mt-3" onClick={load}>
-              {locale === 'tr' ? 'Yeniden dene' : locale === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+              {messages.retry}
             </Button>
           </Surface>
-        ) : visible.length === 0 ? (
-          <Surface>
-            <p>{messages.emptySurveys}</p>
-          </Surface>
         ) : (
-          <ul className="entity-grid">
-            {visible.map((survey) => (
-              <li key={survey.reference}>
-                <a className="entity-card" href={`/${locale}/staff/surveys/${survey.reference}`}>
-                  <span className={`status-pill status-${survey.status.toLowerCase()}`}>
-                    {survey.status}
-                  </span>
-                  <h2>{survey.machineCode}</h2>
-                  <p>
-                    {messages.category}: {survey.category}
-                  </p>
-                  <dl>
-                    <div>
-                      <dt>{locale === 'en' ? 'Draft' : 'DRAFT'}</dt>
-                      <dd>
-                        {survey.draftVersionReference === undefined
-                          ? '—'
-                          : survey.draftVersionReference.slice(0, 8)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{locale === 'en' ? 'Published' : 'PUBLISHED'}</dt>
-                      <dd>
-                        {survey.latestPublishedVersionReference === undefined
-                          ? '—'
-                          : survey.latestPublishedVersionReference.slice(0, 8)}
-                      </dd>
-                    </div>
-                  </dl>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="survey-status-sections">
+            <section aria-labelledby="active-surveys-heading">
+              <h2 id="active-surveys-heading">{messages.activeSurveys}</h2>
+              {active.length === 0 ? (
+                <Surface>
+                  <p>{messages.noActiveSurveys}</p>
+                </Surface>
+              ) : (
+                surveyCards(active, false)
+              )}
+            </section>
+            <section aria-labelledby="archived-surveys-heading" className="archived-survey-section">
+              <h2 id="archived-surveys-heading">{messages.archivedSurveys}</h2>
+              {archived.length === 0 ? (
+                <Surface>
+                  <p>{messages.noArchivedSurveys}</p>
+                </Surface>
+              ) : (
+                surveyCards(archived, true)
+              )}
+            </section>
+          </div>
         )}
       </div>
     </div>

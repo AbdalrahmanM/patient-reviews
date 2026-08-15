@@ -292,9 +292,7 @@ export const SurveyEditor = ({
           </Surface>
           <Surface className="mt-5" id="translations">
             <h2>{messages.translations}</h2>
-            <p className="section-summary">
-              TR / AR / EN patient-facing content. Missing required content blocks publication.
-            </p>
+            <p className="section-summary">TR / AR / EN · {messages.questionTranslations}</p>
             <div className="translation-grid">
               {localeValues.map((item) => (
                 <TranslationForm
@@ -379,22 +377,21 @@ export const SurveyEditor = ({
                 <p className={readiness?.ready === true ? 'ready-text' : 'issue-text'}>
                   {readiness?.ready === true
                     ? messages.publicationReady
-                    : `${String(readiness?.issues.length ?? 0)} issue(s)`}
+                    : messages.validationIssueCount.replace(
+                        '{count}',
+                        String(readiness?.issues.length ?? 0),
+                      )}
                 </p>
               </div>
               <Button className="admin-button-secondary" onClick={() => void load()}>
-                {locale === 'en'
-                  ? 'Validate again'
-                  : locale === 'tr'
-                    ? 'Yeniden doğrula'
-                    : 'إعادة التحقق'}
+                {messages.validateAgain}
               </Button>
             </div>
             {readiness?.issues.length === 0 ? null : (
               <ul className="issue-list">
                 {readiness?.issues.map((issue, index) => (
                   <li key={`${issue.code}-${String(index)}`}>
-                    {issue.code.replaceAll('_', ' ')}
+                    {messages.readinessIssues[issue.code] ?? issue.code.replaceAll('_', ' ')}
                     {issue.locale === undefined ? '' : ` — ${issue.locale.toUpperCase()}`}
                     {issue.questionCode === undefined ? '' : ` — ${issue.questionCode}`}
                   </li>
@@ -406,7 +403,7 @@ export const SurveyEditor = ({
                 description={messages.publishConfirm}
                 messages={
                   {
-                    cancel: locale === 'en' ? 'Cancel' : locale === 'tr' ? 'İptal' : 'إلغاء',
+                    cancel: messages.cancel,
                     confirm: messages.publish,
                   } as never
                 }
@@ -495,6 +492,7 @@ const TranslationForm = ({
   readonly locale: Locale;
   readonly onSave: (translation: TranslationEditorState) => Promise<void>;
 }): ReactElement => {
+  const { messages } = useSurveyContext();
   const initial = translationEditorState(draft.translations.find((item) => item.locale === locale));
   const [value, setValue] = useState(initial);
   const field = (
@@ -506,7 +504,15 @@ const TranslationForm = ({
       | 'lowRatingValidationMessage',
   ): ReactElement => (
     <label>
-      {key.replace(/([A-Z])/g, ' $1')}
+      {
+        {
+          title: messages.title,
+          description: messages.description,
+          introductoryText: messages.introductoryText,
+          thankYouMessage: messages.thankYouMessage,
+          lowRatingValidationMessage: messages.lowRatingValidationMessage,
+        }[key]
+      }
       <textarea
         dir={locale === 'ar' ? 'rtl' : 'ltr'}
         onChange={(event) => {
@@ -540,7 +546,9 @@ const TranslationForm = ({
       {field('introductoryText')}
       {field('thankYouMessage')}
       {field('lowRatingValidationMessage')}
-      <Button type="submit">Save {locale.toUpperCase()}</Button>
+      <Button type="submit">
+        {messages.saveLocale} {locale.toUpperCase()}
+      </Button>
     </form>
   );
 };
@@ -639,7 +647,7 @@ const AddQuestion = ({
   readonly draft: SurveyVersionContract;
   readonly onAdd: (body: Parameters<SurveyAdministrationAdd>[0]) => Promise<void>;
 }): ReactElement => {
-  const { locale: interfaceLocale, messages } = useSurveyContext();
+  const { messages } = useSurveyContext();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<SurveyQuestionType>('RATING');
   const [code, setCode] = useState('');
@@ -649,18 +657,6 @@ const AddQuestion = ({
     blankChoiceOption('option_one'),
     blankChoiceOption('other', true),
   ]);
-  const firstOption = options[0]?.translations ?? { ar: '', en: '', tr: '' };
-  const otherOption = options[1]?.translations ?? { ar: '', en: '', tr: '' };
-  const setFirstOption = (translations: Readonly<Record<Locale, string>>): void => {
-    setOptions(
-      options.map((option, index) => (index === 0 ? { ...option, translations } : option)),
-    );
-  };
-  const setOtherOption = (translations: Readonly<Record<Locale, string>>): void => {
-    setOptions(
-      options.map((option, index) => (index === 1 ? { ...option, translations } : option)),
-    );
-  };
   const submit = (): void => {
     const translations = localeValues.map((locale) => ({
       locale,
@@ -701,32 +697,45 @@ const AddQuestion = ({
         submit();
       }}
     >
-      <label>
-        Code
-        <input
-          pattern="[a-z][a-z0-9_]{2,79}"
-          required
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value);
-          }}
-        />
-      </label>
-      <label>
-        Type
-        <select
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as SurveyQuestionType);
-          }}
-        >
-          {(['RATING', 'FREE_TEXT', 'SINGLE_CHOICE'] as const).map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
-      <fieldset className="nested-translation-fields">
-        <legend>{messages.translations}</legend>
+      <fieldset className="question-form-section">
+        <legend>{messages.basicInformation}</legend>
+        <label>
+          {messages.code}
+          <input
+            pattern="[a-z][a-z0-9_]{2,79}"
+            required
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value);
+            }}
+          />
+        </label>
+        <label>
+          {messages.type}
+          <select
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value as SurveyQuestionType);
+            }}
+          >
+            {(['RATING', 'FREE_TEXT', 'SINGLE_CHOICE'] as const).map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </label>
+        <label className="checkbox-field">
+          <input
+            checked={required}
+            onChange={(event) => {
+              setRequired(event.target.checked);
+            }}
+            type="checkbox"
+          />
+          {messages.required}
+        </label>
+      </fieldset>
+      <fieldset className="question-form-section question-translation-section">
+        <legend>{messages.questionTranslations}</legend>
         {localeValues.map((locale) => (
           <label key={locale}>
             {locale.toUpperCase()}
@@ -742,89 +751,69 @@ const AddQuestion = ({
         ))}
       </fieldset>
       {type === 'SINGLE_CHOICE' ? (
-        <fieldset className="nested-translation-fields">
-          <legend>{interfaceLocale === 'en' ? 'Choice labels' : messages.translations}</legend>
-          {localeValues.map((locale) => (
-            <div key={locale}>
-              <label>
-                {locale.toUpperCase()} · option
-                <input
-                  required
-                  value={firstOption[locale]}
-                  onChange={(event) => {
-                    setFirstOption({ ...firstOption, [locale]: event.target.value });
-                  }}
-                />
-              </label>
-              <label>
-                {locale.toUpperCase()} · other
-                <input
-                  required
-                  value={otherOption[locale]}
-                  onChange={(event) => {
-                    setOtherOption({ ...otherOption, [locale]: event.target.value });
-                  }}
-                />
-              </label>
-            </div>
-          ))}
-          {options.length <= 2 ? null : (
-            <div className="choice-option-list">
-              {options.slice(2).map((option) => (
-                <article className="choice-option-row" key={option.key}>
-                  <label>
-                    Option code
-                    <input
-                      pattern="[a-z][a-z0-9_]{2,79}"
-                      required
-                      value={option.code}
-                      onChange={(event) => {
-                        setOptions(
-                          options.map((item) =>
-                            item.key === option.key ? { ...item, code: event.target.value } : item,
-                          ),
-                        );
-                      }}
-                    />
-                  </label>
-                  {localeValues.map((locale) => (
-                    <label key={`${option.key}-${locale}`}>
-                      {locale.toUpperCase()}
-                      <input
-                        dir={locale === 'ar' ? 'rtl' : 'ltr'}
-                        required
-                        value={option.translations[locale]}
-                        onChange={(event) => {
-                          setOptions(
-                            options.map((item) =>
-                              item.key === option.key
-                                ? {
-                                    ...item,
-                                    translations: {
-                                      ...item.translations,
-                                      [locale]: event.target.value,
-                                    },
-                                  }
-                                : item,
-                            ),
-                          );
-                        }}
-                      />
-                    </label>
-                  ))}
+        <fieldset className="question-form-section choice-option-editor">
+          <legend>{messages.choiceOptions}</legend>
+          <div className="choice-option-list">
+            {options.map((option, index) => (
+              <article className="choice-option-card" key={option.key}>
+                <div className="choice-option-card-heading">
+                  <strong>
+                    {messages.choiceOptions} {index + 1}
+                  </strong>
                   <Button
                     className="admin-button-danger"
+                    disabled={options.length <= 2}
                     onClick={() => {
                       setOptions(options.filter((item) => item.key !== option.key));
                     }}
                     type="button"
                   >
-                    Remove
+                    {messages.remove}
                   </Button>
-                </article>
-              ))}
-            </div>
-          )}
+                </div>
+                <label>
+                  {messages.optionCode}
+                  <input
+                    pattern="[a-z][a-z0-9_]{2,79}"
+                    required
+                    value={option.code}
+                    onChange={(event) => {
+                      setOptions(
+                        options.map((item) =>
+                          item.key === option.key ? { ...item, code: event.target.value } : item,
+                        ),
+                      );
+                    }}
+                  />
+                </label>
+                {localeValues.map((locale) => (
+                  <label key={`${option.key}-${locale}`}>
+                    {locale.toUpperCase()}
+                    <input
+                      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                      required
+                      value={option.translations[locale]}
+                      onChange={(event) => {
+                        setOptions(
+                          options.map((item) =>
+                            item.key === option.key
+                              ? {
+                                  ...item,
+                                  translations: {
+                                    ...item.translations,
+                                    [locale]: event.target.value,
+                                  },
+                                }
+                              : item,
+                          ),
+                        );
+                      }}
+                    />
+                  </label>
+                ))}
+              </article>
+            ))}
+          </div>
           <Button
             className="admin-button-secondary"
             onClick={() => {
@@ -832,31 +821,23 @@ const AddQuestion = ({
             }}
             type="button"
           >
-            Add option
+            {messages.addOption}
           </Button>
         </fieldset>
       ) : null}
-      <label className="checkbox-field">
-        <input
-          checked={required}
-          onChange={(event) => {
-            setRequired(event.target.checked);
+      <div className="question-form-actions">
+        <Button disabled={code.length < 3} type="submit">
+          {messages.add}
+        </Button>
+        <Button
+          className="admin-button-secondary"
+          onClick={() => {
+            setOpen(false);
           }}
-          type="checkbox"
-        />
-        {interfaceLocale === 'en' ? 'Required' : interfaceLocale === 'tr' ? 'Zorunlu' : 'مطلوب'}
-      </label>
-      <Button disabled={code.length < 3} type="submit">
-        Add
-      </Button>
-      <Button
-        className="admin-button-secondary"
-        onClick={() => {
-          setOpen(false);
-        }}
-      >
-        Cancel
-      </Button>
+        >
+          {messages.cancel}
+        </Button>
+      </div>
     </form>
   ) : (
     <Button
@@ -1227,7 +1208,7 @@ const QuestionEditor = ({
           ))}
           {value.ratingConfiguration === undefined ? null : (
             <fieldset className="nested-translation-fields">
-              <legend>Rating labels</legend>
+              <legend>{messages.ratingLabels}</legend>
               {localeValues.flatMap(
                 (locale) =>
                   value.ratingConfiguration?.labels
@@ -1250,12 +1231,12 @@ const QuestionEditor = ({
           )}
           {value.options.length === 0 ? null : (
             <fieldset className="choice-option-editor">
-              <legend>Choice options</legend>
+              <legend>{messages.choiceOptions}</legend>
               <div className="choice-option-list">
                 {value.options.map((option, optionIndex) => (
                   <article className="choice-option-row" key={option.reference}>
                     <label>
-                      Option code
+                      {messages.optionCode}
                       <input
                         pattern="[a-z][a-z0-9_]{2,79}"
                         required
@@ -1289,7 +1270,7 @@ const QuestionEditor = ({
                         }}
                         type="checkbox"
                       />
-                      Other
+                      {messages.otherOption}
                     </label>
                     <div className="button-row">
                       <Button
@@ -1316,7 +1297,7 @@ const QuestionEditor = ({
                       </Button>
                       <Button
                         className="admin-button-danger"
-                        disabled={value.options.length <= 1}
+                        disabled={value.options.length <= 2}
                         onClick={() => {
                           replaceOptions(
                             value.options.filter((item) => item.reference !== option.reference),
@@ -1324,7 +1305,7 @@ const QuestionEditor = ({
                         }}
                         type="button"
                       >
-                        Remove
+                        {messages.remove}
                       </Button>
                     </div>
                     <div className="choice-option-translations">
@@ -1365,7 +1346,7 @@ const QuestionEditor = ({
                 }}
                 type="button"
               >
-                Add option
+                {messages.addOption}
               </Button>
             </fieldset>
           )}

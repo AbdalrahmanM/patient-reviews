@@ -67,8 +67,18 @@ const completeDraft = (): SurveyVersionContract => {
         displayOrder: 7,
         options: [
           {
-            code: 'other',
+            code: 'reason_one',
             displayOrder: 1,
+            isOther: false,
+            reference: randomUUID(),
+            translations: ['tr', 'ar', 'en'].map((locale) => ({
+              label: `reason-${locale}`,
+              locale: locale as 'tr' | 'ar' | 'en',
+            })),
+          },
+          {
+            code: 'other',
+            displayOrder: 2,
             isOther: true,
             reference: randomUUID(),
             translations: ['tr', 'ar', 'en'].map((locale) => ({
@@ -121,19 +131,18 @@ describe('survey domain', () => {
     expect(validateSurveyDraft(completeDraft())).toEqual({ issues: [], ready: true });
   });
 
-  it('requires exactly six ratings, one structured choice, and one comment question', () => {
+  it('allows a structurally complete one-question survey without a fixed-count violation', () => {
     const draft = completeDraft();
-    const comment = draft.questions.find((question) => question.type === 'FREE_TEXT');
-    if (comment === undefined) throw new Error('Comment fixture is missing.');
-    const extraComment = {
-      ...comment,
-      code: 'extra_comment',
-      displayOrder: draft.questions.length + 1,
-      reference: randomUUID(),
-    };
+    const rating = draft.questions.find((question) => question.type === 'RATING');
+    if (rating === undefined) throw new Error('Rating fixture is missing.');
+    const draftWithoutPolicy = { ...draft };
+    delete draftWithoutPolicy.conditionalPolicy;
     expect(
-      validateSurveyDraft({ ...draft, questions: [...draft.questions, extraComment] }).issues,
-    ).toContainEqual({ code: 'QUESTION_COUNT_VIOLATION' });
+      validateSurveyDraft({
+        ...draftWithoutPolicy,
+        questions: [{ ...rating, displayOrder: 1 }],
+      }),
+    ).toEqual({ issues: [], ready: true });
   });
 
   it('reports missing locales, invalid order, rating labels, and policy target safely', () => {
@@ -178,6 +187,24 @@ describe('survey domain', () => {
     expect(codes).toContain('MISSING_RATING_LABEL');
     expect(codes).toContain('INVALID_QUESTION_ORDER');
     expect(codes).toContain('MISSING_DESIGNATED_COMMENT_QUESTION');
+  });
+
+  it('requires at least two options for selectable questions', () => {
+    const draft = completeDraft();
+    const choice = draft.questions.find((question) => question.type === 'SINGLE_CHOICE');
+    if (choice === undefined) throw new Error('Choice fixture is missing.');
+    const invalid = {
+      ...draft,
+      questions: draft.questions.map((question) =>
+        question.reference === choice.reference
+          ? { ...question, options: question.options.slice(0, 1) }
+          : question,
+      ),
+    };
+    expect(validateSurveyDraft(invalid).issues).toContainEqual({
+      code: 'MINIMUM_CHOICE_OPTIONS',
+      questionCode: choice.code,
+    });
   });
 
   it('keeps published versions immutable', () => {

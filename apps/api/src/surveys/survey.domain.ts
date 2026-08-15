@@ -12,7 +12,6 @@ export const requiredSurveyLocales = ['tr', 'ar', 'en'] as const satisfies reado
 export const governedRatingMinimum = 1;
 export const governedRatingMaximum = 5;
 export const governedLowRatingThreshold = 3;
-export const governedRatingQuestionCount = 6;
 const governedRatingValues: readonly number[] = [1, 2, 3, 4, 5];
 
 const machineCodePattern = /^[a-z][a-z0-9_]{2,79}$/;
@@ -96,6 +95,9 @@ const addChoiceIssues = (
   issues: SurveyReadinessIssue[],
   question: SurveyQuestionContract,
 ): void => {
+  if (question.options.length < 2) {
+    issues.push({ code: 'MINIMUM_CHOICE_OPTIONS', questionCode: question.code });
+  }
   for (const option of question.options) {
     for (const locale of requiredSurveyLocales) {
       if (!option.translations.some((translation) => translation.locale === locale)) {
@@ -137,29 +139,16 @@ export const validateSurveyDraft = (draft: SurveyVersionContract): SurveyReadine
     else if (question.type === 'SINGLE_CHOICE') addChoiceIssues(issues, question);
   });
 
-  const ratingCount = draft.questions.filter((question) => question.type === 'RATING').length;
-  const singleChoiceCount = draft.questions.filter(
-    (question) => question.type === 'SINGLE_CHOICE',
-  ).length;
-  const freeTextCount = draft.questions.filter((question) => question.type === 'FREE_TEXT').length;
-  if (ratingCount !== governedRatingQuestionCount || singleChoiceCount !== 1 || freeTextCount !== 1)
-    issues.push({ code: 'QUESTION_COUNT_VIOLATION' });
-
-  const structuredReason = draft.questions.find(
-    (question) => question.reference === draft.conditionalPolicy?.structuredReasonQuestionReference,
-  );
-  if (structuredReason?.type !== 'SINGLE_CHOICE') {
-    issues.push({ code: 'MISSING_STRUCTURED_REASON_QUESTION' });
-  } else {
-    if (!structuredReason.options.some((option) => option.isOther)) {
+  const policy = draft.conditionalPolicy;
+  if (policy !== undefined) {
+    const structuredReason = draft.questions.find(
+      (question) => question.reference === policy.structuredReasonQuestionReference,
+    );
+    if (structuredReason?.type !== 'SINGLE_CHOICE') {
+      issues.push({ code: 'MISSING_STRUCTURED_REASON_QUESTION' });
+    } else if (!structuredReason.options.some((option) => option.isOther)) {
       issues.push({ code: 'MISSING_OTHER_OPTION', questionCode: structuredReason.code });
     }
-  }
-
-  const policy = draft.conditionalPolicy;
-  if (policy === undefined) {
-    issues.push({ code: 'MISSING_DESIGNATED_COMMENT_QUESTION' });
-  } else {
     if (policy.threshold !== governedLowRatingThreshold) {
       issues.push({ code: 'INVALID_CONDITIONAL_THRESHOLD' });
     }

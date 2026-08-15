@@ -5,6 +5,7 @@ import {
   getFoundationMessage,
   getStaffAuthenticationMessages,
   getStaffUiMessages,
+  getSurveyUiMessages,
   getTextDirection,
   isLocale,
   supportedLocales,
@@ -45,5 +46,14 @@ describe('localization foundation', () => {
     expect(getFoundationMessage('tr', 'foundationHeading')).toContain('Medar');
     expect(getFoundationMessage('ar', 'foundationStatus')).toContain('غير إنتاجية');
     expect(getFoundationMessage('en', 'loading')).toBe('Loading');
+  });
+
+  it('localizes survey administration and editor chrome in all supported locales', () => {
+    expect(getSurveyUiMessages('en').basicInformation).toBe('Basic information');
+    expect(getSurveyUiMessages('tr').choiceOptions).toBe('Seçim seçenekleri');
+    expect(getSurveyUiMessages('ar').deletePermanently).toBe('حذف نهائي');
+    expect(getSurveyUiMessages('tr').readinessIssues['NO_QUESTIONS']).toContain('soru');
+    expect(getSurveyUiMessages('ar').readinessIssues['MINIMUM_CHOICE_OPTIONS']).toContain('خيار');
+    expect(getSurveyUiMessages('tr').title).not.toBe(getSurveyUiMessages('en').title);
   });
 });

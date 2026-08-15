@@ -1,5 +1,8 @@
 # Changelog
 
+- Corrected survey administration UX with separate active/archive sections, archived-only policy-gated permanent-delete affordance, fully localized editor/readiness chrome, responsive grouped question creation, and repeatable TR/AR/EN choice-option cards with a two-option minimum.
+- Removed the fixed pilot-template question-count publication blocker; readiness now permits any fully translated, structurally valid survey with at least one question and validates conditional policy only when configured.
+
 ## 2026-08-13 - Development CSP compatibility
 
 - Allowed `'unsafe-eval'` in the Next.js web CSP only when the server runs with `NODE_ENV=development`, enabling React development diagnostics while keeping staging and production CSP output unchanged and strict.

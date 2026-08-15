@@ -494,8 +494,10 @@ export class SurveyService {
         labelKeys.add(key);
       }
     }
-    if (body.type === 'SINGLE_CHOICE' && body.options.length === 0) {
-      throw new UnprocessableEntityException('Single-choice options are required.');
+    if (body.type === 'SINGLE_CHOICE' && body.options.length < 2) {
+      throw new UnprocessableEntityException(
+        'Single-choice questions require at least two options.',
+      );
     }
     if (body.type !== 'SINGLE_CHOICE' && body.options.length > 0) {
       throw new UnprocessableEntityException(

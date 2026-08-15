@@ -133,14 +133,26 @@ afterEach(() => {
 
 describe('survey administration components', () => {
   it('renders bounded survey results, filters locally, and exposes create', async () => {
+    const archived = {
+      ...survey,
+      draftVersionReference: undefined,
+      machineCode: 'archived_survey',
+      reference: '99999999-9999-4999-8999-999999999999',
+      status: 'ARCHIVED' as const,
+    };
     context.api = {
-      surveys: vi.fn().mockResolvedValue({ items: [survey], nextCursor: undefined }),
+      surveys: vi.fn().mockResolvedValue({ items: [survey, archived], nextCursor: undefined }),
     };
     render(<SurveyList />);
     expect(await screen.findByRole('heading', { name: 'synthetic_survey' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Active surveys' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Archived surveys' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Delete permanently' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Create survey' })).toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'absent' } });
-    expect(screen.getByText('No surveys match these filters.')).toBeInTheDocument();
+    expect(screen.getByText('No active surveys match these filters.')).toBeInTheDocument();
+    expect(screen.getByText('No archived surveys match these filters.')).toBeInTheDocument();
   });
 
   it('renders translation editors, readiness, confirmation, and keyboard reorder controls', async () => {
@@ -176,6 +188,40 @@ describe('survey administration components', () => {
     });
   });
 
+  it('adds localized choice options beyond two and preserves the two-option minimum', async () => {
+    const addQuestion = vi.fn().mockResolvedValue({ status: 'UPDATED' });
+    context.api = {
+      addQuestion,
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue(survey),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add question' }));
+    const form = screen.getByRole('group', { name: 'Basic information' }).closest('form');
+    if (form === null) throw new Error('Question creation form is missing.');
+    fireEvent.change(within(form).getByLabelText('Code'), { target: { value: 'choice_test' } });
+    fireEvent.change(within(form).getByLabelText('Type'), { target: { value: 'SINGLE_CHOICE' } });
+    const optionGroup = within(form).getByRole('group', { name: 'Choice options' });
+    expect(within(optionGroup).getAllByLabelText('Option code')).toHaveLength(2);
+    expect(
+      within(optionGroup)
+        .getAllByRole('button', { name: 'Remove' })
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
+    fireEvent.click(within(optionGroup).getByRole('button', { name: 'Add option' }));
+    expect(within(optionGroup).getAllByLabelText('Option code')).toHaveLength(3);
+    const optionCards = within(optionGroup).getAllByRole('article');
+    const third = optionCards[2];
+    if (third === undefined) throw new Error('Third option card is missing.');
+    fireEvent.change(within(third).getByLabelText('TR'), { target: { value: 'Üçüncü' } });
+    fireEvent.change(within(third).getByLabelText('AR'), { target: { value: 'الثالث' } });
+    fireEvent.change(within(third).getByLabelText('EN'), { target: { value: 'Third' } });
+    expect(within(third).getByLabelText('TR')).toHaveValue('Üçüncü');
+    fireEvent.click(within(third).getByRole('button', { name: 'Remove' }));
+    expect(within(optionGroup).getAllByLabelText('Option code')).toHaveLength(2);
+  });
+
   it('persists each locale from its editor state and refreshes optimistic versions sequentially', async () => {
     const versions = [1, 2, 3, 4].map((version) => ({ ...draft, version }));
     const updateTranslation = vi
@@ -200,11 +246,11 @@ describe('survey administration components', () => {
       en: ['EN title', 'EN description', 'EN intro', 'EN thanks', 'EN validation'],
     } as const;
     const fieldNames = [
-      'title',
-      'description',
-      'introductory Text',
-      'thank You Message',
-      'low Rating Validation Message',
+      'Title',
+      'Description',
+      'Introductory text',
+      'Thank-you message',
+      'Low-rating validation message',
     ] as const;
 
     for (const [index, editorLocale] of (['tr', 'ar', 'en'] as const).entries()) {
@@ -373,7 +419,9 @@ describe('survey administration components', () => {
     };
     render(<SurveyEditor surveyReference={surveyReference} />);
 
-    expect(await screen.findByText('MISSING STRUCTURED REASON QUESTION')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Select a structured low-rating reason question.'),
+    ).toBeInTheDocument();
     const reasonCard = screen.getByRole('heading', { name: 'test6' }).closest('article');
     if (reasonCard === null) throw new Error('Structured reason editor is missing.');
     expect(within(reasonCard).getAllByLabelText('Option code')).toHaveLength(2);
@@ -431,6 +479,7 @@ describe('survey administration components', () => {
       survey: vi.fn().mockResolvedValue({
         ...survey,
         draftVersionReference: undefined,
+        machineCode: 'archived_survey',
         latestPublishedVersionReference: publishedReference,
       }),
     };
