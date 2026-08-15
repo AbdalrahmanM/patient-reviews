@@ -314,6 +314,8 @@ export class SurveyAdministrationApi {
       (value) => {
         const row = object(value);
         return {
+          active: row['active'] === true,
+          code: string(row['code']),
           ...parseSurveySummary(row),
           versions: array(row['versions'], (entry) => {
             const version = object(entry);
@@ -516,6 +518,13 @@ export class SurveyAdministrationApi {
       { method: 'POST', body: JSON.stringify({ expectedVersion }) },
     );
   }
+  public removeSurvey(surveyReference: string, expectedVersion: number): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/surveys/${encodeURIComponent(reference(surveyReference))}`,
+      (value) => value,
+      { body: JSON.stringify({ expectedVersion }), method: 'DELETE' },
+    );
+  }
   public withdraw(versionReference: string, expectedVersion: number): Promise<unknown> {
     return this.request(
       `/api/v1/admin/survey-versions/${encodeURIComponent(reference(versionReference))}/withdraw`,
@@ -542,14 +551,81 @@ export class SurveyAdministrationApi {
       array(value, (entry) => {
         const row = object(entry);
         return {
+          active: row['active'] === true,
+          code: string(row['code']),
           ...(optionalString(row['departmentReference']) === undefined
             ? {}
             : { departmentReference: reference(row['departmentReference']) }),
           label: string(row['label']),
+          nameAr: string(row['nameAr']),
+          nameEn: string(row['nameEn']),
+          nameTr: string(row['nameTr']),
+          path: string(row['path']),
+          ...(optionalString(row['parentReference']) === undefined
+            ? {}
+            : { parentReference: reference(row['parentReference']) }),
           reference: reference(row['reference']),
-          type: choice(row['type'], ['DEPARTMENT', 'UNIT', 'FLOOR', 'LOCATION']),
+          type: choice(row['type'], [
+            'HOSPITAL',
+            'DEPARTMENT',
+            'CLINIC',
+            'FLOOR',
+            'ROOM',
+            'SERVICE_POINT',
+            'UNIT',
+            'LOCATION',
+          ]),
+          version: number(row['version']),
         };
       }),
+    );
+  }
+  public organizationContexts(
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.request(`/api/v1/admin/organization-contexts?locale=${locale}`, (value) =>
+      array(value, (entry) => {
+        const row = object(entry);
+        return {
+          active: row['active'] === true,
+          code: string(row['code']),
+          ...(optionalString(row['departmentReference']) === undefined
+            ? {}
+            : { departmentReference: reference(row['departmentReference']) }),
+          label: string(row['label']),
+          nameAr: string(row['nameAr']),
+          nameEn: string(row['nameEn']),
+          nameTr: string(row['nameTr']),
+          path: string(row['path']),
+          ...(optionalString(row['parentReference']) === undefined
+            ? {}
+            : { parentReference: reference(row['parentReference']) }),
+          reference: reference(row['reference']),
+          type: choice(row['type'], [
+            'HOSPITAL',
+            'DEPARTMENT',
+            'CLINIC',
+            'FLOOR',
+            'ROOM',
+            'SERVICE_POINT',
+            'UNIT',
+            'LOCATION',
+          ]),
+          version: number(row['version']),
+        };
+      }),
+    );
+  }
+  public saveOrganizationContext(
+    body: Record<string, unknown>,
+    contextReference?: string,
+  ): Promise<unknown> {
+    return this.request(
+      contextReference === undefined
+        ? '/api/v1/admin/organization-contexts'
+        : `/api/v1/admin/organization-contexts/${encodeURIComponent(reference(contextReference))}`,
+      (value) => value,
+      { body: JSON.stringify(body), method: contextReference === undefined ? 'POST' : 'PUT' },
     );
   }
   public qrSource(sourceReference: string): Promise<CanonicalQrSourceDetail> {
@@ -650,6 +726,9 @@ const parseBinding = (value: unknown): QrSourceBindingContract => {
   const context = object(row['context']);
   return {
     context: {
+      ...(optionalString(context['contextReference']) === undefined
+        ? {}
+        : { contextReference: reference(context['contextReference']) }),
       ...(optionalString(context['departmentReference']) === undefined
         ? {}
         : { departmentReference: reference(context['departmentReference']) }),

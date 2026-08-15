@@ -12,6 +12,7 @@ export interface PilotContextProvisioningInput {
   readonly nameAr: string;
   readonly nameEn: string;
   readonly nameTr: string;
+  readonly parentReference?: string;
   readonly type: GovernedContextType;
 }
 
@@ -27,6 +28,9 @@ export const provisionPilotContext = async (
   }
   if (input.departmentReference !== undefined && !uuidPattern.test(input.departmentReference)) {
     throw new Error('Department reference must be a UUID.');
+  }
+  if (input.parentReference !== undefined && !uuidPattern.test(input.parentReference)) {
+    throw new Error('Parent reference must be a UUID.');
   }
   const client = createPrismaClient(input.databaseUrl);
   try {
@@ -47,6 +51,14 @@ export const provisionPilotContext = async (
         return { created: false, reference: existing.administrationReference };
       }
       const reference = randomUUID();
+      const parent =
+        input.parentReference === undefined
+          ? null
+          : await transaction.governedDistributionContext.findUnique({
+              where: { administrationReference: input.parentReference },
+            });
+      if (input.parentReference !== undefined && parent === null)
+        throw new Error('Parent context was not found.');
       const created = await transaction.governedDistributionContext.create({
         data: {
           administrationReference: reference,
@@ -57,6 +69,7 @@ export const provisionPilotContext = async (
           nameAr: input.nameAr,
           nameEn: input.nameEn,
           nameTr: input.nameTr,
+          ...(parent === null ? {} : { parentId: parent.id }),
           type: input.type,
         },
       });

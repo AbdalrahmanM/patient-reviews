@@ -56,13 +56,18 @@ export interface ResponseRepository {
     publicSourceReference: string,
   ): Promise<ResponseSubmissionContext | undefined>;
   persistResponse(input: PersistResponseInput): Promise<PersistResponseResult>;
-  findEvaluation(reference: string, locale: Locale): Promise<EvaluationDetail | undefined>;
+  findEvaluation(
+    reference: string,
+    locale: Locale,
+    historical?: boolean,
+  ): Promise<EvaluationDetail | undefined>;
   listEvaluations(
     query: EvaluationListQuery,
     allowedScopes: readonly CaseScope[],
     global: boolean,
     doctorData: boolean,
     locale: Locale,
+    historical?: boolean,
   ): Promise<EvaluationPage>;
 }
 

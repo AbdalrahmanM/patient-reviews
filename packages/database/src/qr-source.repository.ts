@@ -4,6 +4,7 @@ import type {
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
   Locale,
+  ManageDistributionContextPersistenceInput,
   PublicSurveyManifest,
   QrSourceBindingContract,
   QrSourceDetailContract,
@@ -53,11 +54,15 @@ const lockSource = async (
 };
 
 const bindingContext = (binding: {
+  readonly governedContext?: { readonly administrationReference: string } | null;
   readonly departmentReference: string | null;
   readonly floorReference: string | null;
   readonly locationReference: string | null;
   readonly unitReference: string | null;
 }): QrSourceBindingContract['context'] => ({
+  ...(binding.governedContext == null
+    ? {}
+    : { contextReference: binding.governedContext.administrationReference }),
   ...(binding.departmentReference === null
     ? {}
     : { departmentReference: binding.departmentReference }),
@@ -67,6 +72,7 @@ const bindingContext = (binding: {
 });
 
 const toBinding = (binding: {
+  readonly governedContext?: { readonly administrationReference: string } | null;
   readonly departmentReference: string | null;
   readonly effectiveFrom: Date;
   readonly endedAt: Date | null;
@@ -85,7 +91,10 @@ const toBinding = (binding: {
 
 const sourceInclude = {
   bindings: {
-    include: { surveyVersion: { select: { administrationReference: true } } },
+    include: {
+      governedContext: { select: { administrationReference: true } },
+      surveyVersion: { select: { administrationReference: true } },
+    },
     orderBy: { effectiveFrom: 'desc' as const },
     where: { endedAt: null },
   },
@@ -195,16 +204,132 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
   public async listGovernedContexts(
     locale: Locale,
   ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.contexts(locale, true);
+  }
+
+  public async listAllGovernedContexts(
+    locale: Locale,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.contexts(locale, false);
+  }
+
+  private async contexts(
+    locale: Locale,
+    activeOnly: boolean,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
     const rows = await this.client.governedDistributionContext.findMany({
       orderBy: [{ type: 'asc' }, { machineCode: 'asc' }],
-      where: { active: true },
+      include: { parent: true },
     });
-    return rows.map((row) => ({
-      ...(row.departmentReference === null ? {} : { departmentReference: row.departmentReference }),
-      label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
-      reference: row.administrationReference,
-      type: row.type,
-    }));
+    const labels = new Map(
+      rows.map((row) => [
+        row.id,
+        locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
+      ]),
+    );
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const pathFor = (id: string, visited = new Set<string>()): string => {
+      const row = byId.get(id);
+      if (row === undefined || visited.has(id)) return '';
+      visited.add(id);
+      const label = labels.get(id) ?? row.machineCode;
+      if (row.parentId === null) return label;
+      const parent = pathFor(row.parentId, visited);
+      return parent === '' ? label : `${parent} / ${label}`;
+    };
+    return rows
+      .filter((row) => !activeOnly || row.active)
+      .map((row) => ({
+        active: row.active,
+        code: row.machineCode,
+        ...(row.departmentReference === null
+          ? {}
+          : { departmentReference: row.departmentReference }),
+        label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
+        nameAr: row.nameAr,
+        nameEn: row.nameEn,
+        nameTr: row.nameTr,
+        path: pathFor(row.id),
+        ...(row.parent === null ? {} : { parentReference: row.parent.administrationReference }),
+        reference: row.administrationReference,
+        type: row.type,
+        version: row.version,
+      }));
+  }
+
+  public async createGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(async (transaction) => {
+        const parent =
+          input.parentReference === undefined
+            ? null
+            : await transaction.governedDistributionContext.findFirst({
+                where: { active: true, administrationReference: input.parentReference },
+              });
+        if (input.parentReference !== undefined && parent === null) return 'CONTEXT_UNAVAILABLE';
+        await transaction.governedDistributionContext.create({
+          data: {
+            active: input.active,
+            administrationReference: input.reference,
+            machineCode: input.code,
+            nameAr: input.nameAr,
+            nameEn: input.nameEn,
+            nameTr: input.nameTr,
+            ...(parent === null ? {} : { parentId: parent.id }),
+            type: input.type,
+          },
+        });
+        await appendRequiredAudit(transaction, input.audit);
+        return 'APPLIED';
+      });
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002')) return 'DUPLICATE';
+      throw error;
+    }
+  }
+
+  public async updateGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.client.$transaction(async (transaction) => {
+      const current = await transaction.governedDistributionContext.findUnique({
+        where: { administrationReference: input.reference },
+      });
+      if (current === null) return 'NOT_FOUND';
+      if (input.expectedVersion === undefined || current.version !== input.expectedVersion)
+        return 'CONFLICT';
+      const parent =
+        input.parentReference === undefined
+          ? null
+          : await transaction.governedDistributionContext.findFirst({
+              where: { active: true, administrationReference: input.parentReference },
+            });
+      if (input.parentReference !== undefined && (parent === null || parent.id === current.id))
+        return 'CONTEXT_UNAVAILABLE';
+      if (!input.active) {
+        const activeBinding = await transaction.qrSourceBinding.count({
+          where: { contextId: current.id, endedAt: null, qrSource: { status: 'ACTIVE' } },
+        });
+        if (activeBinding > 0) return 'INVALID_STATE';
+      }
+      await transaction.governedDistributionContext.update({
+        data: {
+          active: input.active,
+          machineCode: input.code,
+          nameAr: input.nameAr,
+          nameEn: input.nameEn,
+          nameTr: input.nameTr,
+          parentId: parent?.id ?? null,
+          type: input.type,
+          version: { increment: 1 },
+        },
+        where: { id: current.id },
+      });
+      await appendRequiredAudit(transaction, input.audit);
+      return 'APPLIED';
+    });
   }
 
   public async appendQrSourceAudit(input: SurveyAuditInput): Promise<void> {
@@ -303,21 +428,23 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             return 'VERSION_UNAVAILABLE';
           }
           const requestedContext =
-            input.context.departmentReference === undefined
-              ? input.context.unitReference === undefined
-                ? input.context.floorReference === undefined
-                  ? input.context.locationReference === undefined
-                    ? undefined
-                    : { reference: input.context.locationReference, type: 'LOCATION' as const }
-                  : { reference: input.context.floorReference, type: 'FLOOR' as const }
-                : { reference: input.context.unitReference, type: 'UNIT' as const }
-              : { reference: input.context.departmentReference, type: 'DEPARTMENT' as const };
+            input.context.contextReference === undefined
+              ? input.context.departmentReference === undefined
+                ? input.context.unitReference === undefined
+                  ? input.context.floorReference === undefined
+                    ? input.context.locationReference === undefined
+                      ? undefined
+                      : { reference: input.context.locationReference, type: 'LOCATION' as const }
+                    : { reference: input.context.floorReference, type: 'FLOOR' as const }
+                  : { reference: input.context.unitReference, type: 'UNIT' as const }
+                : { reference: input.context.departmentReference, type: 'DEPARTMENT' as const }
+              : { reference: input.context.contextReference };
           if (requestedContext === undefined) return 'CONTEXT_UNAVAILABLE';
           const governedContext = await transaction.governedDistributionContext.findFirst({
             where: {
               active: true,
               administrationReference: requestedContext.reference,
-              type: requestedContext.type,
+              ...('type' in requestedContext ? { type: requestedContext.type } : {}),
             },
           });
           if (governedContext === null) return 'CONTEXT_UNAVAILABLE';
@@ -328,22 +455,23 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           await transaction.qrSourceBinding.create({
             data: {
               createdById: input.createdById,
-              ...(requestedContext.type === 'DEPARTMENT'
+              contextId: governedContext.id,
+              ...(governedContext.type === 'DEPARTMENT'
                 ? { departmentReference: governedContext.administrationReference }
                 : governedContext.departmentReference === null
                   ? {}
                   : { departmentReference: governedContext.departmentReference }),
               effectiveFrom: input.effectiveFrom,
-              ...(requestedContext.type === 'FLOOR'
+              ...(governedContext.type === 'FLOOR'
                 ? { floorReference: governedContext.administrationReference }
                 : {}),
-              ...(requestedContext.type === 'LOCATION'
+              ...(governedContext.type === 'LOCATION'
                 ? { locationReference: governedContext.administrationReference }
                 : {}),
               qrSourceId: current.id,
               reason: input.reason,
               surveyVersionId: surveyVersion.id,
-              ...(requestedContext.type === 'UNIT'
+              ...(governedContext.type === 'UNIT'
                 ? { unitReference: governedContext.administrationReference }
                 : {}),
             },

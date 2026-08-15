@@ -260,3 +260,14 @@ Phase 3 is project-owner approved for its verified Identity and Authorization im
 | Responsive pilot staff experience | shared localized staff application shell and real Medar logo, dashboard quick actions, consistent evaluations/surveys/QR/identity presentation, focused component/localization tests, and manual 1366px/mobile/Arabic RTL browser review |
 
 The CLI does not change JIT default deny: it is an offline, one-time operational closure that requires an already JIT-linked immutable Entra identity and refuses operation after any active assignment exists. Publication and QR mutations retain the approved step-up requirement and therefore still depend on external Entra Authentication Context configuration.
+
+## Governed survey removal and organization hierarchy (2026-08-15)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Archived-only governed permanent removal | `SurveyService.removeSurvey`, transactional `SurveyRepository.removeSurvey`, DELETE administration endpoint, localized confirmed UI |
+| Immediate QR invalidation without unrelated impact | active bindings to all removed-survey versions are ended and only their sources are retired; repository and public-resolution boundaries preserve unrelated sources |
+| Preserve immutable history and open cases | logical `removedAt`; no response/answer/case/activity deletion; case detail exposes removed-source status |
+| Separate current and historical evaluations | repository removal filter, `/historical-evaluations` controller, `historical_response.read` canonical permission and negative RBAC coverage |
+| Hierarchical governed hospital contexts | parent-linked localized model, protected CRUD API/UI, generic stable QR binding reference, active-context validation |
+| Additive deployable persistence | `20260815190000_governed_survey_removal_context_hierarchy` and `GOVERNED_SURVEY_REMOVAL_AND_CONTEXT_HIERARCHY.md` |

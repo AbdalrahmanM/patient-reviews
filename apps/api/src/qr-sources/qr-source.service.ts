@@ -34,6 +34,7 @@ import type {
   BindQrSourceDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
+  ManageDistributionContextDto,
   QrArtifactQueryDto,
   QrSourceListDto,
   VersionPreconditionDto,
@@ -114,6 +115,67 @@ export class QrSourceService {
       audit(context, 'QR_DISTRIBUTION_CONTEXT_LIST_ACCESSED', 'GovernedDistributionContext'),
     );
     return result;
+  }
+
+  public async allGovernedContexts(
+    locale: 'tr' | 'ar' | 'en',
+    context: QrSourceRequestContext,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    const result = await this.repository.listAllGovernedContexts(locale);
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'ORGANIZATION_CONTEXT_LIST_ACCESSED', 'GovernedDistributionContext'),
+    );
+    return result;
+  }
+
+  public async createGovernedContext(
+    body: ManageDistributionContextDto,
+    context: QrSourceRequestContext,
+  ): Promise<{ readonly reference: string }> {
+    const reference = randomUUID();
+    const result = await this.repository.createGovernedContext({
+      active: body.active,
+      audit: audit(
+        context,
+        'ORGANIZATION_CONTEXT_CREATED',
+        'GovernedDistributionContext',
+        reference,
+      ),
+      code: body.code,
+      nameAr: body.nameAr,
+      nameEn: body.nameEn,
+      nameTr: body.nameTr,
+      ...(body.parentReference === undefined ? {} : { parentReference: body.parentReference }),
+      reference,
+      type: body.type,
+    });
+    throwForMutation(result);
+    return { reference };
+  }
+
+  public async updateGovernedContext(
+    reference: string,
+    body: ManageDistributionContextDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.updateGovernedContext({
+      active: body.active,
+      audit: audit(
+        context,
+        body.active ? 'ORGANIZATION_CONTEXT_UPDATED' : 'ORGANIZATION_CONTEXT_DEACTIVATED',
+        'GovernedDistributionContext',
+        reference,
+      ),
+      code: body.code,
+      ...(body.expectedVersion === undefined ? {} : { expectedVersion: body.expectedVersion }),
+      nameAr: body.nameAr,
+      nameEn: body.nameEn,
+      nameTr: body.nameTr,
+      ...(body.parentReference === undefined ? {} : { parentReference: body.parentReference }),
+      reference,
+      type: body.type,
+    });
+    throwForMutation(result);
   }
 
   public async detail(

@@ -86,6 +86,18 @@ export class SurveyController {
     return response({ status: 'ARCHIVED' });
   }
 
+  @Delete('surveys/:surveyReference')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('survey.publish')
+  public async removeSurvey(
+    @Param('surveyReference', new ParseUUIDPipe({ version: '4' })) surveyReference: string,
+    @Body() body: VersionPreconditionDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.surveys.removeSurvey(surveyReference, body, this.context(request));
+    return response({ status: 'REMOVED' });
+  }
+
   @Get('surveys/:surveyReference/versions')
   @RequirePermission('survey.read')
   public async versions(

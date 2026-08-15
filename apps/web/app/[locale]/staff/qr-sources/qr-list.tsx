@@ -52,6 +52,13 @@ export const QrList = (): ReactElement => {
               : messages.lifecycle}
           </p>
         </div>
+        <a className="secondary-link" href={`/${locale}/staff/qr-sources/organization`}>
+          {locale === 'tr'
+            ? 'Organizasyon / Bölümler'
+            : locale === 'ar'
+              ? 'الهيكل التنظيمي / الأقسام'
+              : 'Organization / Locations'}
+        </a>
       </div>
       <Surface className="filter-surface">
         <p>

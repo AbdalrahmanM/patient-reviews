@@ -6,6 +6,7 @@ import type {
   CreateSurveyPersistenceInput,
   ArchiveSurveyPersistenceInput,
   PublishSurveyDraftPersistenceInput,
+  RemoveSurveyPersistenceInput,
   SaveSurveyDraftPersistenceInput,
   SurveyAuditInput,
   SurveyDetailContract,
@@ -409,6 +410,65 @@ export class PrismaSurveyRepository implements SurveyRepository {
     }
   }
 
+  public async removeSurvey(input: RemoveSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const survey = await transaction.surveyTemplate.findUnique({
+            where: { administrationReference: input.surveyReference },
+          });
+          if (survey === null) return 'NOT_FOUND';
+          await lockSurvey(transaction, survey.id);
+          const current = await transaction.surveyTemplate.findUniqueOrThrow({
+            where: { id: survey.id },
+          });
+          if (current.status !== 'ARCHIVED' || current.removedAt !== null) return 'INVALID_STATE';
+          if (current.version !== input.expectedVersion) return 'CONFLICT';
+          const sources = await transaction.qrSource.findMany({
+            select: { id: true },
+            where: { bindings: { some: { surveyVersion: { surveyTemplateId: current.id } } } },
+          });
+          const sourceIds = sources.map((source) => source.id);
+          if (sourceIds.length > 0) {
+            await transaction.qrSourceBinding.updateMany({
+              data: { endedAt: input.removedAt },
+              where: { endedAt: null, qrSourceId: { in: sourceIds } },
+            });
+            await transaction.qrSource.updateMany({
+              data: {
+                lifecycleReason: 'SURVEY_UNAVAILABLE',
+                lastModifiedById: input.removedById,
+                retiredAt: input.removedAt,
+                status: 'RETIRED',
+                updatedAt: input.removedAt,
+                version: { increment: 1 },
+              },
+              where: { id: { in: sourceIds }, status: { not: 'RETIRED' } },
+            });
+          }
+          await transaction.surveyTemplate.update({
+            data: {
+              removedAt: input.removedAt,
+              updatedAt: input.removedAt,
+              version: { increment: 1 },
+            },
+            where: { id: current.id },
+          });
+          await appendRequiredSurveyAudit(transaction, {
+            ...input.qrAudit,
+            safeMetadata: { affectedQrSourceCount: sourceIds.length, state: 'RETIRED' },
+          });
+          await appendRequiredSurveyAudit(transaction, input.audit);
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
+  }
+
   public async listSurveys(query: SurveyPageQuery): Promise<SurveyPageContract> {
     const rows = await this.client.surveyTemplate.findMany({
       include: {
@@ -420,6 +480,7 @@ export class PrismaSurveyRepository implements SurveyRepository {
       orderBy: { administrationReference: 'asc' },
       take: query.limit + 1,
       where: {
+        removedAt: null,
         ...(query.category === undefined ? {} : { category: query.category }),
         ...(query.cursor === undefined ? {} : { administrationReference: { gt: query.cursor } }),
         ...(query.status === undefined ? {} : { status: query.status }),
@@ -437,7 +498,7 @@ export class PrismaSurveyRepository implements SurveyRepository {
   public async findSurvey(reference: string): Promise<SurveyDetailContract | undefined> {
     const row = await this.client.surveyTemplate.findUnique({
       include: { versions: { orderBy: { versionNumber: 'desc' } } },
-      where: { administrationReference: reference },
+      where: { administrationReference: reference, removedAt: null },
     });
     if (row === null) return undefined;
     return {

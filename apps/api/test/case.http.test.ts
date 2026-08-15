@@ -57,6 +57,7 @@ const detail = (input: {
   readonly status?: CaseDetail['status'];
   readonly version?: number;
 }): CaseDetail => ({
+  sourceSurveyRemoved: false,
   category: input.category ?? 'DEPARTMENT',
   createdAt: new Date('2026-08-09T08:00:00.000Z'),
   openedAt: new Date('2026-08-09T08:00:00.000Z'),

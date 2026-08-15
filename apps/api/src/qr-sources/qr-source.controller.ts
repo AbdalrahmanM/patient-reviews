@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -28,6 +29,7 @@ import {
   BindQrSourceDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
+  ManageDistributionContextDto,
   PublicManifestQueryDto,
   QrArtifactQueryDto,
   QrSourceListDto,
@@ -51,6 +53,35 @@ export class QrSourceAdminController {
     @Req() request: AuthorizedRequest,
   ): Promise<ApiSuccess<unknown>> {
     return success(await this.sources.governedContexts(query.locale, this.context(request)));
+  }
+
+  @Get('organization-contexts')
+  @RequirePermission('department.manage')
+  public async organizationContexts(
+    @Query() query: PublicManifestQueryDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.allGovernedContexts(query.locale, this.context(request)));
+  }
+
+  @Post('organization-contexts')
+  @RequirePermission('department.manage')
+  public async createOrganizationContext(
+    @Body() body: ManageDistributionContextDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.createGovernedContext(body, this.context(request)));
+  }
+
+  @Put('organization-contexts/:contextReference')
+  @RequirePermission('department.manage')
+  public async updateOrganizationContext(
+    @Param('contextReference', new ParseUUIDPipe({ version: '4' })) contextReference: string,
+    @Body() body: ManageDistributionContextDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.sources.updateGovernedContext(contextReference, body, this.context(request));
+    return success({ status: 'UPDATED' });
   }
 
   @Get('qr-sources')

@@ -53,7 +53,11 @@ const copy = {
   },
 } as const;
 
-export const CaseList = (): ReactElement => {
+export const CaseList = ({
+  historical = false,
+}: {
+  readonly historical?: boolean;
+}): ReactElement => {
   const { api, locale, messages } = useCaseContext();
   const t = copy[locale];
   const [page, setPage] = useState<EvaluationPage>({ items: [] });
@@ -72,8 +76,7 @@ export const CaseList = (): ReactElement => {
         ...(status ? { status } : {}),
         ...(cursor ? { cursor } : {}),
       });
-      void api
-        .evaluations(`?${query}`)
+      void (historical ? api.historicalEvaluations(`?${query}`) : api.evaluations(`?${query}`))
         .then((result) => {
           setPage((current) =>
             cursor
@@ -93,7 +96,7 @@ export const CaseList = (): ReactElement => {
           );
         });
     },
-    [api, classification, locale, priority, status],
+    [api, classification, historical, locale, priority, status],
   );
   useEffect(() => {
     queueMicrotask(() => {
@@ -105,9 +108,37 @@ export const CaseList = (): ReactElement => {
       <div className="page-heading">
         <div>
           <p className="experience-kicker">Medar / {t.title}</p>
-          <h1>{t.title}</h1>
-          <p>{t.summary}</p>
+          <h1>
+            {historical
+              ? locale === 'tr'
+                ? 'Geçmiş değerlendirmeler'
+                : locale === 'ar'
+                  ? 'التقييمات التاريخية'
+                  : 'Historical Evaluations'
+              : t.title}
+          </h1>
+          <p>
+            {historical
+              ? locale === 'tr'
+                ? 'Kalıcı olarak kaldırılmış anketlerin salt okunur yanıtları.'
+                : locale === 'ar'
+                  ? 'ردود للقراءة فقط للاستبيانات التي تمت إزالتها نهائياً.'
+                  : 'Read-only responses from permanently removed surveys.'
+              : t.summary}
+          </p>
         </div>
+        <a
+          className="secondary-link"
+          href={`/${locale}/staff/cases/${historical ? '' : 'historical'}`}
+        >
+          {historical
+            ? t.title
+            : locale === 'tr'
+              ? 'Geçmiş değerlendirmeler'
+              : locale === 'ar'
+                ? 'التقييمات التاريخية'
+                : 'Historical Evaluations'}
+        </a>
       </div>
       <Surface className="filter-surface">
         <form
@@ -186,7 +217,7 @@ export const CaseList = (): ReactElement => {
               <li key={item.reference}>
                 <a
                   className="entity-card"
-                  href={`/${locale}/staff/cases/evaluations/${item.reference}`}
+                  href={`/${locale}/staff/cases/${historical ? 'historical/' : ''}evaluations/${item.reference}`}
                 >
                   <div className="case-badges">
                     <span className="status-pill">

@@ -216,11 +216,15 @@ const createApplication = async (input?: {
     findVersion: vi.fn<SurveyRepository['findVersion']>(() => Promise.resolve(undefined)),
     listSurveys: vi.fn<SurveyRepository['listSurveys']>(() => Promise.resolve({ items: [] })),
     publishDraft: vi.fn<SurveyRepository['publishDraft']>(() => Promise.resolve('APPLIED')),
+    removeSurvey: vi.fn<SurveyRepository['removeSurvey']>(() => Promise.resolve('APPLIED')),
     saveDraft: vi.fn<SurveyRepository['saveDraft']>(() => Promise.resolve('APPLIED')),
   } satisfies SurveyRepository;
   const qrSourceRepository = {
     appendQrSourceAudit: vi.fn<QrSourceRepository['appendQrSourceAudit']>(() => Promise.resolve()),
     bindSource: vi.fn<QrSourceRepository['bindSource']>(() => Promise.resolve('APPLIED')),
+    createGovernedContext: vi.fn<QrSourceRepository['createGovernedContext']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
     findBindingHistory: vi.fn<QrSourceRepository['findBindingHistory']>(() => Promise.resolve([])),
     findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>((publicReference, locale) =>
@@ -251,11 +255,17 @@ const createApplication = async (input?: {
     listGovernedContexts: vi.fn<QrSourceRepository['listGovernedContexts']>(() =>
       Promise.resolve([]),
     ),
+    listAllGovernedContexts: vi.fn<QrSourceRepository['listAllGovernedContexts']>(() =>
+      Promise.resolve([]),
+    ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),
     ),
     transitionSource: vi.fn<QrSourceRepository['transitionSource']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
+    updateGovernedContext: vi.fn<QrSourceRepository['updateGovernedContext']>(() =>
       Promise.resolve('APPLIED'),
     ),
     withdrawSurveyVersion: vi.fn<QrSourceRepository['withdrawSurveyVersion']>(() =>

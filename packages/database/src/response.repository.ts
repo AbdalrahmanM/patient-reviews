@@ -78,8 +78,9 @@ export class PrismaResponseRepository implements ResponseRepository {
   public async findEvaluation(
     reference: string,
     locale: Locale,
+    historical = false,
   ): Promise<EvaluationDetail | undefined> {
-    const item = await this.client.surveyResponse.findUnique({
+    const item = await this.client.surveyResponse.findFirst({
       include: {
         answers: {
           include: {
@@ -92,7 +93,10 @@ export class PrismaResponseRepository implements ResponseRepository {
         qrSourceBinding: true,
         surveyVersion: { include: { surveyTemplate: true, translations: true } },
       },
-      where: { publicReference: reference },
+      where: {
+        publicReference: reference,
+        surveyVersion: { surveyTemplate: { removedAt: historical ? { not: null } : null } },
+      },
     });
     if (item === null) return undefined;
     const summary = this.evaluationSummary(item, locale);
@@ -125,6 +129,7 @@ export class PrismaResponseRepository implements ResponseRepository {
     global: boolean,
     doctorData: boolean,
     locale: Locale,
+    historical = false,
   ): Promise<EvaluationPage> {
     const scopeFilters: Prisma.QrSourceBindingWhereInput[] = scopes.flatMap((scope) => [
       ...(scope.departmentId === undefined ? [] : [{ departmentReference: scope.departmentId }]),
@@ -133,9 +138,19 @@ export class PrismaResponseRepository implements ResponseRepository {
       ...(scope.locationId === undefined ? [] : [{ locationReference: scope.locationId }]),
     ]);
     const where: Prisma.SurveyResponseWhereInput = {
+      surveyVersion: {
+        surveyTemplate: { removedAt: historical ? { not: null } : null },
+      },
       ...(doctorData
         ? {}
-        : { surveyVersion: { surveyTemplate: { category: { not: 'DOCTORS' } } } }),
+        : {
+            surveyVersion: {
+              surveyTemplate: {
+                category: { not: 'DOCTORS' },
+                removedAt: historical ? { not: null } : null,
+              },
+            },
+          }),
       ...(query.classification === 'NORMAL' ? { followUpCase: null } : {}),
       ...(query.classification === 'LOW_SCORE' ? { followUpCase: { isNot: null } } : {}),
       ...(query.priority === undefined ? {} : { followUpCase: { priority: query.priority } }),

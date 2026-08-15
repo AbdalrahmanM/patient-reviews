@@ -11,6 +11,7 @@ import { CaseList } from './case-list';
 const reference = '11111111-1111-4111-8111-111111111111';
 const responseReference = '22222222-2222-4222-8222-222222222222';
 const item: CaseDetail = {
+  sourceSurveyRemoved: false,
   reference,
   responseReference,
   category: 'SERVICE',

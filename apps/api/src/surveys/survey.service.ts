@@ -150,6 +150,41 @@ export class SurveyService {
     throwForSurveyMutation(result);
   }
 
+  public async removeSurvey(
+    surveyReference: string,
+    body: VersionPreconditionDto,
+    context: SurveyRequestContext,
+  ): Promise<void> {
+    const removedAt = new Date();
+    const result = await this.repository.removeSurvey({
+      audit: audit(
+        context,
+        'SURVEY_PERMANENT_REMOVAL_COMPLETED',
+        'SurveyTemplate',
+        surveyReference,
+        'REMOVED',
+      ),
+      expectedVersion: body.expectedVersion,
+      qrAudit: audit(
+        context,
+        'QR_SOURCES_RETIRED_BY_SURVEY_REMOVAL',
+        'QrSource',
+        surveyReference,
+        'RETIRED',
+      ),
+      removedAt,
+      removedById: context.principal.internalUserId,
+      surveyReference,
+    });
+    await this.auditRejectedConflict(
+      result,
+      context,
+      'SURVEY_PERMANENT_REMOVAL_FAILED',
+      surveyReference,
+    );
+    throwForSurveyMutation(result);
+  }
+
   public async createDraft(
     surveyReference: string,
     body: CreateDraftDto,

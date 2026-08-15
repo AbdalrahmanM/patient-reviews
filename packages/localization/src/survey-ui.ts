@@ -20,6 +20,8 @@ export interface SurveyUiMessages {
   readonly createSurvey: string;
   readonly deletePermanently: string;
   readonly deleteRequiresApproval: string;
+  readonly removalConfirm: string;
+  readonly removalSuccess: string;
   readonly demoNotice: string;
   readonly description: string;
   readonly downloadPng: string;
@@ -100,6 +102,9 @@ const en: SurveyUiMessages = {
   deletePermanently: 'Delete permanently',
   deleteRequiresApproval:
     'Permanent deletion requires an approved retention and legal-hold policy.',
+  removalConfirm:
+    'Remove this archived survey from administration? Linked QR sources will be retired, responses will move to Historical Evaluations, and unresolved follow-up cases will remain operational.',
+  removalSuccess: 'The archived survey was removed and its linked QR sources were retired.',
   demoNotice: 'Interactive read-only demonstration',
   description: 'Description',
   downloadPng: 'Download PNG',
@@ -195,6 +200,9 @@ const tr: SurveyUiMessages = {
   createSurvey: 'Anket oluştur',
   deletePermanently: 'Kalıcı olarak sil',
   deleteRequiresApproval: 'Kalıcı silme için onaylı saklama ve hukuki koruma politikası gerekir.',
+  removalConfirm:
+    'Bu arşivlenmiş anket yönetimden kaldırılsın mı? Bağlı QR kaynakları emekliye ayrılacak, yanıtlar Geçmiş Değerlendirmeler alanına taşınacak ve çözülmemiş takip vakaları çalışmaya devam edecektir.',
+  removalSuccess: 'Arşivlenmiş anket kaldırıldı ve bağlı QR kaynakları emekliye ayrıldı.',
   demoNotice: 'Etkileşimli salt okunur gösterim',
   description: 'Açıklama',
   downloadPng: 'PNG indir',
@@ -287,6 +295,9 @@ const ar: SurveyUiMessages = {
   createSurvey: 'إنشاء استبيان',
   deletePermanently: 'حذف نهائي',
   deleteRequiresApproval: 'يتطلب الحذف النهائي سياسة معتمدة للاحتفاظ والحجز القانوني.',
+  removalConfirm:
+    'هل تريد إزالة هذا الاستبيان المؤرشف من الإدارة؟ سيتم إنهاء مصادر QR المرتبطة ونقل الردود إلى التقييمات التاريخية مع إبقاء حالات المتابعة غير المحلولة قيد التشغيل.',
+  removalSuccess: 'تمت إزالة الاستبيان المؤرشف وإنهاء مصادر QR المرتبطة به.',
   demoNotice: 'عرض تفاعلي للقراءة فقط',
   description: 'الوصف',
   downloadPng: 'تنزيل PNG',

@@ -94,7 +94,13 @@ export class PrismaCaseRepository implements CaseRepository {
   public async findCase(reference: string): Promise<CaseDetail | undefined> {
     const item = await this.client.followUpCase.findUnique({
       include: {
-        response: { select: { locale: true, publicReference: true } },
+        response: {
+          select: {
+            locale: true,
+            publicReference: true,
+            surveyVersion: { select: { surveyTemplate: { select: { removedAt: true } } } },
+          },
+        },
         triggers: { include: { answer: { include: { question: { select: { code: true } } } } } },
       },
       where: { administrationReference: reference },
@@ -110,6 +116,7 @@ export class PrismaCaseRepository implements CaseRepository {
       reference: item.administrationReference,
       ...(item.resolvedAt === null ? {} : { resolvedAt: item.resolvedAt }),
       responseReference: item.response.publicReference,
+      sourceSurveyRemoved: item.response.surveyVersion.surveyTemplate.removedAt !== null,
       scope: scopeContract(item),
       status: item.status,
       submittedLocale: item.response.locale,

@@ -214,12 +214,22 @@ export interface ArchiveSurveyPersistenceInput {
   readonly surveyReference: string;
 }
 
+export interface RemoveSurveyPersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly qrAudit: SurveyAuditInput;
+  readonly removedAt: Date;
+  readonly removedById: string;
+  readonly surveyReference: string;
+}
+
 export type SurveyMutationResult =
   'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND';
 
 export interface SurveyRepository {
   appendSurveyAudit(input: SurveyAuditInput): Promise<void>;
   archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult>;
+  removeSurvey(input: RemoveSurveyPersistenceInput): Promise<SurveyMutationResult>;
   createDraftFromPublished(input: CreateSurveyDraftPersistenceInput): Promise<SurveyMutationResult>;
   createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult>;
   findSurvey(reference: string): Promise<SurveyDetailContract | undefined>;

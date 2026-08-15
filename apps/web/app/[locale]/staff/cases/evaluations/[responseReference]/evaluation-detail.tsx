@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 
 import { useCaseContext } from '../../case-shell';
 export const EvaluationDetailView = ({
+  historical = false,
   responseReference,
 }: {
+  readonly historical?: boolean;
   readonly responseReference: string;
 }): ReactElement => {
   const { api, locale, messages } = useCaseContext();
@@ -15,12 +17,12 @@ export const EvaluationDetailView = ({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     void api
-      .evaluation(responseReference, locale)
+      .evaluation(responseReference, locale, historical)
       .then(setItem)
       .catch(() => {
         setFailed(true);
       });
-  }, [api, locale, responseReference]);
+  }, [api, historical, locale, responseReference]);
   if (failed)
     return (
       <Surface>

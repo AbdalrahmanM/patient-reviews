@@ -140,16 +140,27 @@ describe('survey administration components', () => {
       reference: '99999999-9999-4999-8999-999999999999',
       status: 'ARCHIVED' as const,
     };
+    const removeSurvey = vi.fn().mockResolvedValue({ status: 'REMOVED' });
     context.api = {
-      surveys: vi.fn().mockResolvedValue({ items: [survey, archived], nextCursor: undefined }),
+      removeSurvey,
+      surveys: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [survey, archived], nextCursor: undefined })
+        .mockResolvedValue({ items: [survey], nextCursor: undefined }),
     };
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<SurveyList />);
     expect(await screen.findByRole('heading', { name: 'synthetic_survey' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Active surveys' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Archived surveys' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
     expect(screen.getAllByRole('button', { name: 'Delete permanently' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Create survey' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => {
+      expect(removeSurvey).toHaveBeenCalledWith(archived.reference, archived.version);
+      expect(screen.queryByRole('heading', { name: 'archived_survey' })).not.toBeInTheDocument();
+    });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'absent' } });
     expect(screen.getByText('No active surveys match these filters.')).toBeInTheDocument();
     expect(screen.getByText('No archived surveys match these filters.')).toBeInTheDocument();
@@ -486,7 +497,9 @@ describe('survey administration components', () => {
 
     render(<SurveyEditor surveyReference={surveyReference} />);
 
-    expect(await screen.findByRole('option', { name: 'Cardiology' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('option', { name: 'Cardiology — DEPARTMENT' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(contextReference)).not.toBeInTheDocument();
     expect(context.api.governedContexts).toHaveBeenCalledWith('en');
   });
@@ -546,7 +559,7 @@ describe('QR administration components', () => {
       expect(bind).toHaveBeenCalledWith(
         inactive.reference,
         publishedReference,
-        { departmentReference: '77777777-7777-4777-8777-777777777777' },
+        { contextReference: '77777777-7777-4777-8777-777777777777' },
         'INITIAL_ASSIGNMENT',
         2,
       );
@@ -679,7 +692,7 @@ describe('QR administration components', () => {
       expect(bind).toHaveBeenCalledWith(
         boundQr.reference,
         publishedReference,
-        boundQr.currentBinding?.context,
+        { contextReference: '44444444-4444-4444-8444-444444444444' },
         'SURVEY_VERSION_CHANGE',
         2,
       );

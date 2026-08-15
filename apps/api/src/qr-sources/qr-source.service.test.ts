@@ -38,6 +38,9 @@ const repository = (): TestRepository => {
   const database: QrSourceRepository = {
     appendQrSourceAudit,
     bindSource,
+    createGovernedContext: vi.fn<QrSourceRepository['createGovernedContext']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
     findBindingHistory: vi.fn<QrSourceRepository['findBindingHistory']>(() => Promise.resolve([])),
     findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>(() =>
@@ -57,11 +60,17 @@ const repository = (): TestRepository => {
     listGovernedContexts: vi.fn<QrSourceRepository['listGovernedContexts']>(() =>
       Promise.resolve([]),
     ),
+    listAllGovernedContexts: vi.fn<QrSourceRepository['listAllGovernedContexts']>(() =>
+      Promise.resolve([]),
+    ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),
     ),
     transitionSource,
+    updateGovernedContext: vi.fn<QrSourceRepository['updateGovernedContext']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     withdrawSurveyVersion: vi.fn<QrSourceRepository['withdrawSurveyVersion']>(() =>
       Promise.resolve('APPLIED'),
     ),

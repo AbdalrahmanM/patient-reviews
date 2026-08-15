@@ -55,9 +55,9 @@ describe('PostgreSQL identity, authorization, seed, and audit persistence', () =
     const first = await seedCanonicalAuthorization(integrationDatabaseUrl);
     const second = await seedCanonicalAuthorization(integrationDatabaseUrl);
     expect(second).toEqual(first);
-    expect(second).toEqual({ permissionCount: 32, roleCount: 5, rolePermissionCount: 52 });
+    expect(second).toEqual({ permissionCount: 33, roleCount: 5, rolePermissionCount: 54 });
     expect(await client.role.count({ where: { isSystem: true } })).toBe(5);
-    expect(await client.permission.count({ where: { isSystem: true } })).toBe(32);
+    expect(await client.permission.count({ where: { isSystem: true } })).toBe(33);
     expect(await client.internalUser.count()).toBe(usersBefore);
   });
 

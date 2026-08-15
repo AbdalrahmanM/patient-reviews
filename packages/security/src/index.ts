@@ -171,6 +171,11 @@ export const canonicalPermissionCatalog = [
   ['department.read', 'Read department and approved child structure', 'CONFIDENTIAL'],
   ['department.manage', 'Manage departments, units, floors, and locations', 'RESTRICTED_SENSITIVE'],
   ['response.read', 'Read authorized survey responses', 'RESTRICTED_SENSITIVE'],
+  [
+    'historical_response.read',
+    'Read historical responses for removed surveys',
+    'RESTRICTED_SENSITIVE',
+  ],
   ['response.export', 'Export or print authorized response records', 'RESTRICTED_SENSITIVE'],
   ['doctor_response.read', 'Read authorized doctor-evaluation details', 'RESTRICTED_SENSITIVE'],
   ['case.read', 'Read authorized follow-up cases', 'RESTRICTED_SENSITIVE'],
@@ -220,6 +225,7 @@ export const canonicalRolePermissions = {
     'department.read',
     'department.manage',
     'response.read',
+    'historical_response.read',
     'response.export',
     'doctor_response.read',
     'case.read',
@@ -272,6 +278,7 @@ export const canonicalRolePermissions = {
     'notification.read',
   ],
   QUALITY_PATIENT_EXPERIENCE: [
+    'historical_response.read',
     'case.read',
     'case.update_status',
     'case.add_internal_note',

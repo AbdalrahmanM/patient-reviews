@@ -73,10 +73,12 @@ describe('pilot operational provisioning', () => {
       }),
     ).resolves.toEqual({ created: false, reference: first.reference });
     const repository = new PrismaQrSourceRepository(client);
-    expect(await repository.listGovernedContexts('ar')).toContainEqual({
-      label: 'أمراض القلب',
-      reference: first.reference,
-      type: 'DEPARTMENT',
-    });
+    expect(await repository.listGovernedContexts('ar')).toContainEqual(
+      expect.objectContaining({
+        label: 'أمراض القلب',
+        reference: first.reference,
+        type: 'DEPARTMENT',
+      }),
+    );
   });
 });

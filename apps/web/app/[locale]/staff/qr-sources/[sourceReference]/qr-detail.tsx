@@ -85,9 +85,15 @@ const copy = {
 } as const;
 
 const contextType = (context: QrDistributionContext): keyof QrDistributionContext | undefined =>
-  (['locationReference', 'departmentReference', 'unitReference', 'floorReference'] as const).find(
-    (key) => context[key] !== undefined,
-  );
+  (
+    [
+      'contextReference',
+      'locationReference',
+      'departmentReference',
+      'unitReference',
+      'floorReference',
+    ] as const
+  ).find((key) => context[key] !== undefined);
 
 export const QrDetail = ({
   sourceReference,
@@ -157,13 +163,15 @@ export const QrDetail = ({
       const boundContext = detail.currentBinding?.context;
       setSelectedContextReference(
         governedContexts.find((item) =>
-          item.type === 'DEPARTMENT'
-            ? item.reference === boundContext?.departmentReference
-            : item.type === 'UNIT'
-              ? item.reference === boundContext?.unitReference
-              : item.type === 'FLOOR'
-                ? item.reference === boundContext?.floorReference
-                : item.reference === boundContext?.locationReference,
+          boundContext?.contextReference !== undefined
+            ? item.reference === boundContext.contextReference
+            : item.type === 'DEPARTMENT'
+              ? item.reference === boundContext?.departmentReference
+              : item.type === 'UNIT'
+                ? item.reference === boundContext?.unitReference
+                : item.type === 'FLOOR'
+                  ? item.reference === boundContext?.floorReference
+                  : item.reference === boundContext?.locationReference,
         )?.reference ?? '',
       );
       setError(undefined);
@@ -477,15 +485,7 @@ export const QrDetail = ({
                 .bind(
                   source.reference,
                   selectedReference,
-                  {
-                    [selectedContext.type === 'DEPARTMENT'
-                      ? 'departmentReference'
-                      : selectedContext.type === 'UNIT'
-                        ? 'unitReference'
-                        : selectedContext.type === 'FLOOR'
-                          ? 'floorReference'
-                          : 'locationReference']: selectedContext.reference,
-                  },
+                  { contextReference: selectedContext.reference },
                   source.currentBinding === undefined
                     ? 'INITIAL_ASSIGNMENT'
                     : 'SURVEY_VERSION_CHANGE',
@@ -531,7 +531,7 @@ export const QrDetail = ({
               <option value="">{labels.selectContext}</option>
               {contexts.map((item) => (
                 <option key={item.reference} value={item.reference}>
-                  {item.label} — {item.type}
+                  {item.path || item.label} — {item.type}
                 </option>
               ))}
             </select>

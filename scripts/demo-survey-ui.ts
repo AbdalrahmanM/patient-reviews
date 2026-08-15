@@ -360,10 +360,21 @@ const createSyntheticContent = async (
   });
   const qrReference = String(qr['reference']);
   let qrDetail = await api(`/api/v1/admin/qr-sources/${qrReference}`, token);
+  const demoContext = await api('/api/v1/admin/organization-contexts', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      active: true,
+      code: 'synthetic_demo_location',
+      nameAr: 'موقع العرض',
+      nameEn: 'Demo location',
+      nameTr: 'Demo konumu',
+      type: 'SERVICE_POINT',
+    }),
+  });
   await api(`/api/v1/admin/qr-sources/${qrReference}/bindings`, token, {
     method: 'POST',
     body: JSON.stringify({
-      context: { locationReference: '44444444-4444-4444-8444-444444444444' },
+      context: { contextReference: String(demoContext['reference']) },
       expectedVersion: qrDetail['version'],
       reason: 'INITIAL_ASSIGNMENT',
       surveyVersionReference: draftReference,

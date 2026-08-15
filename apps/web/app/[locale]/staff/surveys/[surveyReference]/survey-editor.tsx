@@ -4,7 +4,6 @@ import type {
   GovernedDistributionContextContract,
   Locale,
   PublicSurveyManifest,
-  QrDistributionContext,
   SurveyDetailContract,
   SurveyQuestionContract,
   SurveyQuestionType,
@@ -926,18 +925,10 @@ const PublishedDistribution = ({
       if (detail.currentBinding?.surveyVersionReference !== versionReference) {
         const selectedContext = contexts.find((item) => item.reference === contextReference);
         if (selectedContext === undefined) throw new Error('Distribution context unavailable');
-        const contextKey: keyof QrDistributionContext =
-          selectedContext.type === 'DEPARTMENT'
-            ? 'departmentReference'
-            : selectedContext.type === 'UNIT'
-              ? 'unitReference'
-              : selectedContext.type === 'FLOOR'
-                ? 'floorReference'
-                : 'locationReference';
         await api.bind(
           detail.reference,
           versionReference,
-          { [contextKey]: contextReference },
+          { contextReference },
           detail.currentBinding === undefined ? 'INITIAL_ASSIGNMENT' : 'SURVEY_VERSION_CHANGE',
           detail.version,
         );
@@ -1066,7 +1057,7 @@ const PublishedDistribution = ({
               </option>
               {contexts.map((item) => (
                 <option key={item.reference} value={item.reference}>
-                  {item.label}
+                  {item.path || item.label} — {item.type}
                 </option>
               ))}
             </select>

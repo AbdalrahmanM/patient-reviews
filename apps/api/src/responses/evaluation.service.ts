@@ -1,3 +1,4 @@
+import type { CanonicalPermissionCode } from '@medar/security';
 import type {
   AuthorizationRepository,
   CaseScope,
@@ -42,6 +43,21 @@ export class EvaluationService {
     );
   }
 
+  public async listHistorical(
+    query: EvaluationListDto,
+    context: EvaluationRequestContext,
+  ): Promise<EvaluationPage> {
+    const access = await this.access(context, 'historical_response.read');
+    return this.responses.listEvaluations(
+      query,
+      access.scopes,
+      access.global,
+      access.doctorData,
+      query.locale,
+      true,
+    );
+  }
+
   public async detail(
     reference: string,
     locale: 'tr' | 'ar' | 'en',
@@ -61,7 +77,32 @@ export class EvaluationService {
     return item;
   }
 
-  private async access(context: EvaluationRequestContext): Promise<{
+  public async detailHistorical(
+    reference: string,
+    locale: 'tr' | 'ar' | 'en',
+    context: EvaluationRequestContext,
+  ): Promise<EvaluationDetail> {
+    const item = await this.responses.findEvaluation(reference, locale, true);
+    if (item === undefined) throw new NotFoundException('EVALUATION_NOT_FOUND');
+    const decision = await this.authorization.evaluate({
+      correlationId: context.correlationId,
+      ...(context.principal === undefined ? {} : { principal: context.principal }),
+      requestId: context.requestId,
+      requirement: {
+        doctorData: item.category === 'DOCTORS',
+        permission: 'historical_response.read',
+      },
+      resourceScope: { ...item.scope, objectId: item.reference },
+      sourceChannel: 'API',
+    });
+    if (decision.outcome !== 'ALLOW') throw new ForbiddenException('EVALUATION_ACCESS_DENIED');
+    return item;
+  }
+
+  private async access(
+    context: EvaluationRequestContext,
+    permission: CanonicalPermissionCode = 'response.read',
+  ): Promise<{
     readonly scopes: readonly CaseScope[];
     readonly global: boolean;
     readonly doctorData: boolean;
@@ -78,13 +119,13 @@ export class EvaluationService {
         assignment.effectiveFrom <= now &&
         assignment.revokedAt === undefined &&
         (assignment.expiresAt === undefined || now < assignment.expiresAt) &&
-        (assignment.rolePermissionCodes.includes('response.read') ||
-          assignment.directPermissionCodes.includes('response.read')),
+        (assignment.rolePermissionCodes.includes(permission) ||
+          assignment.directPermissionCodes.includes(permission)),
     );
     if (assignments.length === 0) throw new ForbiddenException('EVALUATION_ACCESS_DENIED');
     const denied = snapshot.explicitDenies.some(
       (deny) =>
-        deny.permissionCode === 'response.read' &&
+        deny.permissionCode === permission &&
         deny.scope.type === 'GLOBAL' &&
         deny.revokedAt === undefined &&
         deny.effectiveFrom <= now &&

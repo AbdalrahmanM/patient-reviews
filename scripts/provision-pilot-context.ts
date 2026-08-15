@@ -13,7 +13,18 @@ const databaseUrl = process.env['DATABASE_URL'];
 if (databaseUrl === undefined || databaseUrl.length === 0)
   throw new Error('DATABASE_URL is required.');
 const rawType = value('--type');
-if (!['DEPARTMENT', 'UNIT', 'FLOOR', 'LOCATION'].includes(rawType ?? ''))
+if (
+  ![
+    'HOSPITAL',
+    'DEPARTMENT',
+    'CLINIC',
+    'FLOOR',
+    'ROOM',
+    'SERVICE_POINT',
+    'UNIT',
+    'LOCATION',
+  ].includes(rawType ?? '')
+)
   throw new Error('--type is invalid.');
 const result = await provisionPilotContext({
   databaseUrl,
@@ -24,6 +35,9 @@ const result = await provisionPilotContext({
   nameAr: value('--name-ar') ?? '',
   nameEn: value('--name-en') ?? '',
   nameTr: value('--name-tr') ?? '',
+  ...(value('--parent-reference', false) === undefined
+    ? {}
+    : { parentReference: value('--parent-reference', false) }),
   type: rawType as GovernedContextType,
 });
 process.stdout.write(

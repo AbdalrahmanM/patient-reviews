@@ -155,9 +155,13 @@ enum QrSourceStatus {
 }
 
 enum GovernedContextType {
+  HOSPITAL
   DEPARTMENT
-  UNIT
+  CLINIC
   FLOOR
+  ROOM
+  SERVICE_POINT
+  UNIT
   LOCATION
 }
 
@@ -266,6 +270,7 @@ model SurveyTemplate {
   createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   archivedAt              DateTime?            @map("archived_at") @db.Timestamptz(6)
+  removedAt               DateTime?            @map("removed_at") @db.Timestamptz(6)
   version                 Int                  @default(1)
   createdBy               InternalUser         @relation("SurveyCreator", fields: [createdById], references: [id], onDelete: Restrict)
   versions                SurveyVersion[]
@@ -344,12 +349,18 @@ model GovernedDistributionContext {
   nameAr                  String              @map("name_ar") @db.VarChar(200)
   nameEn                  String              @map("name_en") @db.VarChar(200)
   departmentReference     String?             @map("department_reference") @db.Uuid
+  parentId                String?             @map("parent_id") @db.Uuid
   active                  Boolean             @default(true)
+  version                 Int                 @default(1)
   createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent                  GovernedDistributionContext? @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children                GovernedDistributionContext[] @relation("ContextHierarchy")
+  qrBindings              QrSourceBinding[]
 
   @@index([active, type, administrationReference])
   @@index([departmentReference, active])
+  @@index([parentId, active])
   @@map("governed_distribution_context")
 }
 
@@ -361,6 +372,7 @@ model QrSourceBinding {
   unitReference       String?          @map("unit_reference") @db.Uuid
   floorReference      String?          @map("floor_reference") @db.Uuid
   locationReference   String?          @map("location_reference") @db.Uuid
+  contextId           String?          @map("context_id") @db.Uuid
   reason              QrBindingReason
   effectiveFrom       DateTime         @map("effective_from") @db.Timestamptz(6)
   endedAt             DateTime?        @map("ended_at") @db.Timestamptz(6)
@@ -368,11 +380,13 @@ model QrSourceBinding {
   createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   qrSource            QrSource         @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
   surveyVersion       SurveyVersion    @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  governedContext     GovernedDistributionContext? @relation(fields: [contextId], references: [id], onDelete: Restrict)
   createdBy           InternalUser     @relation("QrBindingCreator", fields: [createdById], references: [id], onDelete: Restrict)
   responses           SurveyResponse[]
 
   @@index([qrSourceId, effectiveFrom])
   @@index([surveyVersionId, endedAt])
+  @@index([contextId, endedAt])
   @@index([departmentReference, unitReference, floorReference, locationReference])
   @@map("qr_source_binding")
 }

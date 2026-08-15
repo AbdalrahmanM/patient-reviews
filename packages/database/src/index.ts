@@ -55,6 +55,7 @@ import type {
   SurveyVersionContract,
   SurveyMutationResult,
   ArchiveSurveyPersistenceInput,
+  RemoveSurveyPersistenceInput,
   CreateSurveyPersistenceInput,
   CreateSurveyDraftPersistenceInput,
   SaveSurveyDraftPersistenceInput,
@@ -68,6 +69,7 @@ import type {
   Locale,
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
+  ManageDistributionContextPersistenceInput,
   BindQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
   RotateQrSourceReferencePersistenceInput,
@@ -182,6 +184,10 @@ export class DatabaseClient
     return this.#surveyRepository.archiveSurvey(input);
   }
 
+  public async removeSurvey(input: RemoveSurveyPersistenceInput): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.removeSurvey(input);
+  }
+
   public async createDraftFromPublished(
     input: CreateSurveyDraftPersistenceInput,
   ): Promise<SurveyMutationResult> {
@@ -210,6 +216,24 @@ export class DatabaseClient
     locale: Locale,
   ): Promise<readonly GovernedDistributionContextContract[]> {
     return this.#qrSourceRepository.listGovernedContexts(locale);
+  }
+
+  public async listAllGovernedContexts(
+    locale: Locale,
+  ): Promise<readonly GovernedDistributionContextContract[]> {
+    return this.#qrSourceRepository.listAllGovernedContexts(locale);
+  }
+
+  public async createGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.createGovernedContext(input);
+  }
+
+  public async updateGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.updateGovernedContext(input);
   }
 
   public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {
@@ -270,8 +294,9 @@ export class DatabaseClient
   public async findEvaluation(
     reference: string,
     locale: Locale,
+    historical?: boolean,
   ): Promise<EvaluationDetail | undefined> {
-    return this.#responseRepository.findEvaluation(reference, locale);
+    return this.#responseRepository.findEvaluation(reference, locale, historical);
   }
 
   public async listEvaluations(
@@ -280,8 +305,16 @@ export class DatabaseClient
     global: boolean,
     doctorData: boolean,
     locale: Locale,
+    historical?: boolean,
   ): Promise<EvaluationPage> {
-    return this.#responseRepository.listEvaluations(query, scopes, global, doctorData, locale);
+    return this.#responseRepository.listEvaluations(
+      query,
+      scopes,
+      global,
+      doctorData,
+      locale,
+      historical,
+    );
   }
 
   public async findCase(reference: string): Promise<CaseDetail | undefined> {

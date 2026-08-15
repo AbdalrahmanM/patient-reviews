@@ -16,6 +16,7 @@ export const SurveyList = (): ReactElement => {
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'denied'>('loading');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<SurveyCategory | ''>('');
+  const [notice, setNotice] = useState('');
   const load = useCallback((): void => {
     setState('loading');
     const query = new URLSearchParams({ limit: '25' });
@@ -72,12 +73,20 @@ export const SurveyList = (): ReactElement => {
             <div className="archived-survey-actions">
               <Button
                 className="admin-button-danger"
-                disabled
-                title={messages.deleteRequiresApproval}
+                onClick={() => {
+                  if (!window.confirm(messages.removalConfirm)) return;
+                  void api
+                    .removeSurvey(survey.reference, survey.version)
+                    .then(() => {
+                      setNotice(messages.removalSuccess);
+                      load();
+                    })
+                    .catch(() => { setState('error'); });
+                }}
               >
                 {messages.deletePermanently}
               </Button>
-              <p>{messages.deleteRequiresApproval}</p>
+              <p>{messages.removalConfirm}</p>
             </div>
           ) : null}
         </li>
@@ -137,6 +146,11 @@ export const SurveyList = (): ReactElement => {
         </form>
       </Surface>
       <div aria-live="polite" className="mt-5">
+        {notice === '' ? null : (
+          <p className="success-banner" role="status">
+            {notice}
+          </p>
+        )}
         {state === 'loading' ? (
           <LoadingIndicator label={messages.loading} />
         ) : state === 'error' || state === 'denied' ? (

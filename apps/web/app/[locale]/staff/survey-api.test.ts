@@ -103,13 +103,39 @@ describe('typed survey administration API client', () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       response(200, {
-        data: [{ label: 'Cardiology', reference: contextReference, type: 'DEPARTMENT' }],
+        data: [
+          {
+            active: true,
+            code: 'cardiology',
+            label: 'Cardiology',
+            nameAr: 'طب القلب',
+            nameEn: 'Cardiology',
+            nameTr: 'Kardiyoloji',
+            path: 'Hospital / Cardiology',
+            reference: contextReference,
+            type: 'DEPARTMENT',
+            version: 1,
+          },
+        ],
       }),
     );
 
     await expect(
       new SurveyAdministrationApi('https://api.example').governedContexts('en'),
-    ).resolves.toEqual([{ label: 'Cardiology', reference: contextReference, type: 'DEPARTMENT' }]);
+    ).resolves.toEqual([
+      {
+        active: true,
+        code: 'cardiology',
+        label: 'Cardiology',
+        nameAr: 'طب القلب',
+        nameEn: 'Cardiology',
+        nameTr: 'Kardiyoloji',
+        path: 'Hospital / Cardiology',
+        reference: contextReference,
+        type: 'DEPARTMENT',
+        version: 1,
+      },
+    ]);
     expect(request).toHaveBeenCalledWith(
       'https://api.example/api/v1/admin/distribution-contexts?locale=en',
       expect.objectContaining({ credentials: 'include' }),

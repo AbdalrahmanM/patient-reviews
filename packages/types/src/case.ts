@@ -28,6 +28,7 @@ export interface CaseSummary {
   readonly version: number;
 }
 export interface CaseDetail extends CaseSummary {
+  readonly sourceSurveyRemoved: boolean;
   readonly responseReference: string;
   readonly submittedLocale: 'tr' | 'ar' | 'en';
   readonly triggerAnswers: readonly {

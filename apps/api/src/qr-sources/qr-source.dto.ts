@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -37,6 +38,39 @@ export class CreateQrSourceDto {
   public machineCode!: string;
 }
 
+export class ManageDistributionContextDto {
+  @IsBoolean()
+  public active = true;
+
+  @IsString()
+  @Matches(machineCodePattern)
+  public code!: string;
+
+  @IsInt()
+  @IsOptional()
+  @Min(1)
+  public expectedVersion?: number;
+
+  @IsString()
+  @MaxLength(200)
+  public nameAr!: string;
+
+  @IsString()
+  @MaxLength(200)
+  public nameEn!: string;
+
+  @IsString()
+  @MaxLength(200)
+  public nameTr!: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  public parentReference?: string;
+
+  @IsIn(['HOSPITAL', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'])
+  public type!: 'HOSPITAL' | 'DEPARTMENT' | 'CLINIC' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT';
+}
+
 export class VersionPreconditionDto {
   @IsInt()
   @Min(1)
@@ -44,6 +78,9 @@ export class VersionPreconditionDto {
 }
 
 export class QrDistributionContextDto {
+  @IsOptional()
+  @IsUUID('4')
+  public contextReference?: string;
   @IsOptional()
   @IsUUID('4')
   public departmentReference?: string;

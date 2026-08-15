@@ -419,3 +419,7 @@ All notable governance and architecture-documentation changes are recorded here.
 
 - Primary DOCX retained unchanged.
 - SHA-256: `950EA072969C72A87FA8E192955B28B5CBC10C8A382B54DAB66F36C9359EB333`.
+# 2026-08-15
+
+- Added archived-only governed survey removal with atomic QR retirement, audit evidence, preserved responses/cases, and separate authorized historical evaluations.
+- Added hierarchical localized hospital organization contexts, administration UI/API, generic QR context bindings, provisioning support, and an additive Prisma migration.

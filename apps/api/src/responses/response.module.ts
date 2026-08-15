@@ -5,11 +5,12 @@ import { DatabaseModule } from '../database/database.module';
 
 import { EvaluationController } from './evaluation.controller';
 import { EvaluationService } from './evaluation.service';
+import { HistoricalEvaluationController } from './historical-evaluation.controller';
 import { ResponseController } from './response.controller';
 import { ResponseService } from './response.service';
 
 @Module({
-  controllers: [ResponseController, EvaluationController],
+  controllers: [ResponseController, EvaluationController, HistoricalEvaluationController],
   imports: [AuthorizationModule, DatabaseModule],
   providers: [ResponseService, EvaluationService],
 })

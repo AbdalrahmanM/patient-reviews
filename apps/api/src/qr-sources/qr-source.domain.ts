@@ -33,12 +33,14 @@ export const canonicalPublicSurveyUrl = (baseUrl: string, publicReference: strin
 };
 
 export const assertDistributionContext = (context: {
+  readonly contextReference?: string;
   readonly departmentReference?: string;
   readonly floorReference?: string;
   readonly locationReference?: string;
   readonly unitReference?: string;
 }): void => {
   const references = [
+    context.contextReference,
     context.departmentReference,
     context.floorReference,
     context.locationReference,

@@ -140,9 +140,23 @@ export class CaseAdministrationApi {
       };
     });
   }
-  public evaluation(referenceValue: string, locale: string): Promise<EvaluationDetail> {
+  public historicalEvaluations(query: string): Promise<EvaluationPage> {
+    return this.request(`/api/v1/historical-evaluations${query}`, (value) => {
+      const row = object(value);
+      if (!Array.isArray(row['items'])) throw new CaseApiError('server');
+      return {
+        items: row['items'].map(parseEvaluationSummary),
+        ...(row['nextCursor'] == null ? {} : { nextCursor: reference(row['nextCursor']) }),
+      };
+    });
+  }
+  public evaluation(
+    referenceValue: string,
+    locale: string,
+    historical = false,
+  ): Promise<EvaluationDetail> {
     return this.request(
-      `/api/v1/evaluations/${encodeURIComponent(reference(referenceValue))}?locale=${encodeURIComponent(locale)}`,
+      `/api/v1/${historical ? 'historical-evaluations' : 'evaluations'}/${encodeURIComponent(reference(referenceValue))}?locale=${encodeURIComponent(locale)}`,
       (value) => {
         const row = object(value);
         const summary = parseEvaluationSummary(row);
@@ -180,6 +194,7 @@ export class CaseAdministrationApi {
         return {
           ...summary,
           responseReference: reference(row['responseReference']),
+          sourceSurveyRemoved: row['sourceSurveyRemoved'] === true,
           submittedLocale: choice(row['submittedLocale'], ['tr', 'ar', 'en']),
           triggerAnswers: row['triggerAnswers'].map((item) => {
             const answer = object(item);

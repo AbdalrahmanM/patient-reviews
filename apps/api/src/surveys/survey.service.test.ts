@@ -84,6 +84,20 @@ describe('survey policy service', () => {
     expect(input?.surveyReference).toBe(surveyReference);
   });
 
+  it('permanently removes only through the governed repository mutation with QR audit coverage', async () => {
+    const removeSurvey = vi.fn<SurveyRepository['removeSurvey']>().mockResolvedValue('APPLIED');
+    const repository = { removeSurvey } as unknown as SurveyRepository;
+    await new SurveyService(repository).removeSurvey(
+      surveyReference,
+      { expectedVersion: 8 },
+      context,
+    );
+    const input = removeSurvey.mock.calls[0]?.[0];
+    expect(input?.audit.action).toBe('SURVEY_PERMANENT_REMOVAL_COMPLETED');
+    expect(input?.qrAudit.action).toBe('QR_SOURCES_RETIRED_BY_SURVEY_REMOVAL');
+    expect(input?.expectedVersion).toBe(8);
+  });
+
   it('accepts the reproduced legacy request at the strict HTTP validation boundary', async () => {
     await expect(
       createApiValidationPipe().transform(policy, {

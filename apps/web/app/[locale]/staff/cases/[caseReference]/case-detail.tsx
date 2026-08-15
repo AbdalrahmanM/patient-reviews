@@ -114,6 +114,15 @@ export const CaseDetailView = ({
           <span className="status-pill">{messages.statusLabels[item.status]}</span>
         </div>
       </div>
+      {item.sourceSurveyRemoved ? (
+        <p className="error-banner" role="status">
+          {locale === 'tr'
+            ? 'Kaynak anket kalıcı olarak kaldırıldı; bu açık takip vakası korunmuştur.'
+            : locale === 'ar'
+              ? 'تمت إزالة الاستبيان المصدر نهائياً؛ تم الاحتفاظ بحالة المتابعة المفتوحة هذه.'
+              : 'The originating survey was permanently removed; this open follow-up case is preserved.'}
+        </p>
+      ) : null}
       <div className="detail-grid">
         <div>
           <Surface>

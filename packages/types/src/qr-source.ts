@@ -23,6 +23,7 @@ export const qrLifecycleReasons = [
 export type QrLifecycleReason = (typeof qrLifecycleReasons)[number];
 
 export interface QrDistributionContext {
+  readonly contextReference?: string;
   readonly departmentReference?: string;
   readonly floorReference?: string;
   readonly locationReference?: string;
@@ -66,11 +67,33 @@ export interface QrSourcePageContract {
   readonly nextCursor?: string;
 }
 
-export type GovernedContextType = 'DEPARTMENT' | 'UNIT' | 'FLOOR' | 'LOCATION';
+export type GovernedContextType =
+  'HOSPITAL' | 'DEPARTMENT' | 'CLINIC' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT' | 'UNIT' | 'LOCATION';
 
 export interface GovernedDistributionContextContract {
+  readonly active: boolean;
+  readonly code: string;
   readonly departmentReference?: string;
   readonly label: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly nameTr: string;
+  readonly path: string;
+  readonly parentReference?: string;
+  readonly reference: string;
+  readonly type: GovernedContextType;
+  readonly version: number;
+}
+
+export interface ManageDistributionContextPersistenceInput {
+  readonly active: boolean;
+  readonly audit: SurveyAuditInput;
+  readonly code: string;
+  readonly expectedVersion?: number;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly nameTr: string;
+  readonly parentReference?: string;
   readonly reference: string;
   readonly type: GovernedContextType;
 }
@@ -187,6 +210,13 @@ export interface QrSourceRepository {
   findSource(reference: string): Promise<QrSourceDetailContract | undefined>;
   listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
   listGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
+  listAllGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
+  createGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult>;
+  updateGovernedContext(
+    input: ManageDistributionContextPersistenceInput,
+  ): Promise<QrSourceMutationResult>;
   rotatePublicReference(
     input: RotateQrSourceReferencePersistenceInput,
   ): Promise<QrSourceMutationResult>;
