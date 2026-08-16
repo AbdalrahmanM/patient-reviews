@@ -503,6 +503,51 @@ describe('survey administration components', () => {
     expect(screen.queryByText(contextReference)).not.toBeInTheDocument();
     expect(context.api.governedContexts).toHaveBeenCalledWith('en');
   });
+
+  it.each([
+    ['ACTIVE', 'This survey is accessible through its QR code.'],
+    ['INACTIVE', 'The QR source is not active yet.'],
+    ['SUSPENDED', 'This survey is not currently accessible through its QR code.'],
+    ['RETIRED', 'This survey has no active QR access.'],
+  ] as const)(
+    'communicates authoritative %s QR availability separately from survey status',
+    async (status, message) => {
+      const source = {
+        canonicalUrl: 'https://survey.example/survey/qrs_survey_public_reference',
+        createdAt: new Date('2026-08-04T12:00:00Z'),
+        currentBinding: {
+          context: { locationReference: '44444444-4444-4444-8444-444444444444' },
+          effectiveFrom: new Date('2026-08-04T12:00:00Z'),
+          reason: 'INITIAL_ASSIGNMENT' as const,
+          surveyVersionReference: publishedReference,
+        },
+        machineCode: 'synthetic_survey_pilot',
+        publicReference: 'qrs_survey_public_reference',
+        reference: '55555555-5555-4555-8555-555555555555',
+        status,
+        updatedAt: new Date('2026-08-04T12:00:00Z'),
+        version: 2,
+      };
+      context.api = {
+        artifact: vi.fn().mockRejectedValue(new Error('artifact unavailable in component test')),
+        governedContexts: vi.fn().mockResolvedValue([]),
+        qrSource: vi.fn().mockResolvedValue(source),
+        qrSources: vi.fn().mockResolvedValue({ items: [source], nextCursor: undefined }),
+        survey: vi.fn().mockResolvedValue({
+          ...survey,
+          draftVersionReference: undefined,
+          latestPublishedVersionReference: publishedReference,
+        }),
+      };
+
+      render(<SurveyEditor surveyReference={surveyReference} />);
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.getByText('QR status')).toBeInTheDocument();
+      expect(screen.getAllByText('ACTIVE')).not.toHaveLength(0);
+      expect(screen.getByRole('heading', { name: 'synthetic_survey' })).toBeInTheDocument();
+    },
+  );
 });
 
 describe('QR administration components', () => {
@@ -525,7 +570,7 @@ describe('QR administration components', () => {
     expect(await screen.findByRole('heading', { name: 'synthetic_qr' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
   });
-  it('separates lifecycle sections and selects only out-of-service QR sources inline', async () => {
+  it('switches cards from navigation to accessible whole-card selection in edit mode', async () => {
     const retired = {
       ...qr,
       machineCode: 'retired_qr',
@@ -539,14 +584,37 @@ describe('QR administration components', () => {
     render(<QrList />);
     expect(await screen.findByRole('heading', { name: 'Active QR sources' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Out-of-service QR sources' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /synthetic_qr/u })).toHaveAttribute(
+      'href',
+      `/en/staff/qr-sources/${qr.reference}`,
+    );
+    expect(screen.getByRole('link', { name: /retired_qr/u })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Organization / Locations' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Edit QR sources' }));
-    expect(screen.getByRole('checkbox', { name: /synthetic_qr/u })).toBeDisabled();
-    const eligible = screen.getByRole('checkbox', { name: /retired_qr/u });
+    expect(screen.queryByRole('link', { name: /synthetic_qr/u })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /retired_qr/u })).not.toBeInTheDocument();
+    const active = screen.getByRole('button', { name: /synthetic_qr/u });
+    expect(active).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(active);
+    expect(screen.getByText('0 QR selected')).toBeInTheDocument();
+    const eligible = screen.getByRole('button', { name: /retired_qr/u });
+    expect(eligible).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(eligible);
-    expect(eligible).toBeChecked();
+    expect(eligible).toHaveAttribute('aria-pressed', 'true');
+    expect(within(eligible).getByText('✓')).toBeInTheDocument();
+    expect(within(eligible).getByText('Selected')).toBeInTheDocument();
     expect(screen.getByText('1 QR selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove permanently' })).toBeEnabled();
+    fireEvent.click(eligible);
+    expect(eligible).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Remove permanently' })).toBeDisabled();
+    fireEvent.click(eligible);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(eligible).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /retired_qr/u })).toBeInTheDocument();
   });
   it('keeps a newly created QR visible when an older list request finishes later', async () => {
     let resolveInitial:

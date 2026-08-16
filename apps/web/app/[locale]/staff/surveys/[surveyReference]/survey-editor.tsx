@@ -959,6 +959,37 @@ const PublishedDistribution = ({
   const ready =
     source?.status === 'ACTIVE' &&
     source.currentBinding?.surveyVersionReference === versionReference;
+  const qrState = source?.status ?? 'NOT CONFIGURED';
+  const qrStateMessage =
+    locale === 'tr'
+      ? source?.status === 'ACTIVE'
+        ? 'Bu anket QR üzerinden erişilebilir.'
+        : source?.status === 'SUSPENDED'
+          ? 'Bu anket şu anda QR üzerinden erişilebilir değil.'
+          : source?.status === 'RETIRED'
+            ? 'Bu anket için etkin bir QR erişimi bulunmuyor.'
+            : source?.status === 'INACTIVE'
+              ? 'QR kaynağı henüz etkin değil.'
+              : 'Bu anket için henüz bir QR yapılandırılmadı.'
+      : locale === 'ar'
+        ? source?.status === 'ACTIVE'
+          ? 'يمكن الوصول إلى هذا الاستبيان عبر رمز QR.'
+          : source?.status === 'SUSPENDED'
+            ? 'لا يمكن الوصول إلى هذا الاستبيان عبر رمز QR حاليًا.'
+            : source?.status === 'RETIRED'
+              ? 'لا يتوفر وصول نشط عبر رمز QR لهذا الاستبيان.'
+              : source?.status === 'INACTIVE'
+                ? 'مصدر رمز QR غير نشط بعد.'
+                : 'لم تتم تهيئة رمز QR لهذا الاستبيان بعد.'
+        : source?.status === 'ACTIVE'
+          ? 'This survey is accessible through its QR code.'
+          : source?.status === 'SUSPENDED'
+            ? 'This survey is not currently accessible through its QR code.'
+            : source?.status === 'RETIRED'
+              ? 'This survey has no active QR access.'
+              : source?.status === 'INACTIVE'
+                ? 'The QR source is not active yet.'
+                : 'No QR source has been configured for this survey yet.';
   return (
     <Surface className="mt-5" id="distribution">
       <div className="section-heading">
@@ -979,10 +1010,16 @@ const PublishedDistribution = ({
                 : 'اربط هذا الإصدار المنشور بموقع مُدار ثم فعّل الرابط العام المعتمد.'}
           </p>
         </div>
-        <span className={`status-pill ${ready ? 'status-active' : ''}`}>
-          {ready ? 'READY' : (source?.status ?? 'NOT CONFIGURED')}
-        </span>
+        <div>
+          <p>{locale === 'tr' ? 'QR durumu' : locale === 'ar' ? 'حالة QR' : 'QR status'}</p>
+          <span className={`status-pill status-${source?.status.toLowerCase() ?? 'inactive'}`}>
+            {qrState}
+          </span>
+        </div>
       </div>
+      <p className="section-summary" role="status">
+        {qrStateMessage}
+      </p>
       {ready ? (
         <div className="distribution-grid">
           <div className="qr-preview">

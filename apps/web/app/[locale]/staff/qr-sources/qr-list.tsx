@@ -66,6 +66,8 @@ export const QrList = (): ReactElement => {
           edit: "QR'ları düzenle",
           inactive: "Kullanım dışı QR'lar",
           remove: 'Kalıcı olarak kaldır',
+          selectedCard: 'Seçildi',
+          unavailable: 'Etkin QR seçilemez',
           selected: 'QR seçildi',
         }
       : locale === 'ar'
@@ -77,6 +79,8 @@ export const QrList = (): ReactElement => {
             edit: 'تعديل رموز QR',
             inactive: 'رموز QR خارج الخدمة',
             remove: 'إزالة نهائيًا',
+            selectedCard: 'محدد',
+            unavailable: 'لا يمكن تحديد رمز QR نشط',
             selected: 'رمز QR محدد',
           }
         : {
@@ -87,6 +91,8 @@ export const QrList = (): ReactElement => {
             edit: 'Edit QR sources',
             inactive: 'Out-of-service QR sources',
             remove: 'Remove permanently',
+            selectedCard: 'Selected',
+            unavailable: 'Active QR sources cannot be selected',
             selected: 'QR selected',
           };
   useEffect(() => {
@@ -132,13 +138,6 @@ export const QrList = (): ReactElement => {
               : messages.lifecycle}
           </p>
         </div>
-        <a className="secondary-link" href={`/${locale}/staff/qr-sources/organization`}>
-          {locale === 'tr'
-            ? 'Organizasyon / Bölümler'
-            : locale === 'ar'
-              ? 'الهيكل التنظيمي / الأقسام'
-              : 'Organization / Locations'}
-        </a>
         <Button
           className="admin-button-secondary"
           onClick={() => {
@@ -284,40 +283,66 @@ export const QrList = (): ReactElement => {
                     {grouped.map((item) => (
                       <li key={item.reference}>
                         {editing ? (
-                          <label>
-                            <input
-                              aria-label={`${text.remove}: ${displayNames.get(item.reference) ?? item.machineCode}`}
-                              checked={selected.has(item.reference)}
-                              disabled={item.status === 'ACTIVE'}
-                              type="checkbox"
-                              onChange={(event) => {
-                                const next = new Set(selected);
-                                if (event.target.checked) next.add(item.reference);
-                                else next.delete(item.reference);
-                                setSelected(next);
-                              }}
-                            />{' '}
-                            {item.status === 'ACTIVE' ? heading : text.remove}
-                          </label>
-                        ) : null}
-                        <a
-                          className="entity-card"
-                          href={`/${locale}/staff/qr-sources/${item.reference}`}
-                        >
-                          <span className={`status-pill status-${item.status.toLowerCase()}`}>
-                            {item.status}
-                          </span>
-                          <h3>{displayNames.get(item.reference) ?? item.machineCode}</h3>
-                          <p>
-                            {text.code}: {item.machineCode}
-                          </p>
-                          <p className="public-reference" dir="ltr">
-                            {item.publicReference.slice(0, 18)}…
-                          </p>
-                          <p>
-                            {messages.version}: {item.version}
-                          </p>
-                        </a>
+                          <button
+                            aria-disabled={item.status === 'ACTIVE'}
+                            aria-label={`${displayNames.get(item.reference) ?? item.machineCode}: ${
+                              item.status === 'ACTIVE' ? text.unavailable : text.remove
+                            }`}
+                            aria-pressed={
+                              item.status === 'ACTIVE' ? undefined : selected.has(item.reference)
+                            }
+                            className={`entity-card qr-selection-card${
+                              selected.has(item.reference) ? ' is-selected' : ''
+                            }${item.status === 'ACTIVE' ? ' is-locked' : ''}`}
+                            type="button"
+                            onClick={() => {
+                              if (item.status === 'ACTIVE') return;
+                              const next = new Set(selected);
+                              if (next.has(item.reference)) next.delete(item.reference);
+                              else next.add(item.reference);
+                              setSelected(next);
+                            }}
+                          >
+                            <span className="qr-selection-indicator" aria-hidden="true">
+                              {selected.has(item.reference) ? '✓' : ''}
+                            </span>
+                            <span className={`status-pill status-${item.status.toLowerCase()}`}>
+                              {item.status}
+                            </span>
+                            <h3>{displayNames.get(item.reference) ?? item.machineCode}</h3>
+                            <p>
+                              {text.code}: {item.machineCode}
+                            </p>
+                            <p className="public-reference" dir="ltr">
+                              {item.publicReference.slice(0, 18)}…
+                            </p>
+                            <p>
+                              {messages.version}: {item.version}
+                            </p>
+                            {selected.has(item.reference) ? (
+                              <strong className="qr-selection-label">{text.selectedCard}</strong>
+                            ) : null}
+                          </button>
+                        ) : (
+                          <a
+                            className="entity-card"
+                            href={`/${locale}/staff/qr-sources/${item.reference}`}
+                          >
+                            <span className={`status-pill status-${item.status.toLowerCase()}`}>
+                              {item.status}
+                            </span>
+                            <h3>{displayNames.get(item.reference) ?? item.machineCode}</h3>
+                            <p>
+                              {text.code}: {item.machineCode}
+                            </p>
+                            <p className="public-reference" dir="ltr">
+                              {item.publicReference.slice(0, 18)}…
+                            </p>
+                            <p>
+                              {messages.version}: {item.version}
+                            </p>
+                          </a>
+                        )}
                       </li>
                     ))}
                   </ul>
