@@ -2,9 +2,9 @@
 
 ## 2026-08-16 - Public submission duplicate prevention
 
-- Kept exact-operation idempotency distinct from a new database-backed 15-minute anonymous-browser plus stable-QR-source cooldown, including concurrency-safe replay/cooldown outcomes across API replicas and public-reference rotation.
-- Added a dedicated privacy-minimized HttpOnly public cookie, server-authoritative bootstrap/refresh status, `429` plus `Retry-After`, and localized TR/AR/EN remaining-time completed states without IP identity or fingerprinting.
-- Added validated `PUBLIC_SUBMISSION_COOLDOWN_SECONDS`, additive migration `20260816190000_public_submission_duplicate_guard`, and focused API, Web, config, security, and PostgreSQL coverage without changing historical responses or staff payloads.
+- Kept exact-operation idempotency distinct from a database-backed rolling 24-hour anonymous-browser plus stable-QR-source duplicate window, including concurrency-safe replay/window outcomes across API replicas and public-reference rotation.
+- Added a dedicated privacy-minimized HttpOnly public cookie, server-authoritative bootstrap/refresh status, `409`/`DUPLICATE_RESPONSE_WINDOW` plus `Retry-After`, and localized TR/AR/EN already-received states without IP identity or fingerprinting.
+- Added validated `PUBLIC_SUBMISSION_COOLDOWN_SECONDS` with an 86,400-second default, additive migration `20260816190000_public_submission_duplicate_guard`, and focused API, Web, config, security, and PostgreSQL coverage without changing historical responses or staff payloads.
 
 ## 2026-08-16 - Governed QR administration
 

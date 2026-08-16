@@ -169,7 +169,7 @@ describe('PostgreSQL Phase 5A response persistence', () => {
         { optionCode: 'yes', questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
       ],
       idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
-      cooldownSeconds: 900,
+      cooldownSeconds: 86_400,
       locale: 'en' as const,
       publicReference: randomUUID(),
       publicSourceReference: sourcePublicReference,
@@ -239,7 +239,7 @@ describe('PostgreSQL Phase 5A response persistence', () => {
         { questionCode: 'rating', ratingValue: 5, type: 'RATING' as const },
         { optionCode: choice.code, questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
       ],
-      cooldownSeconds: 900,
+      cooldownSeconds: 86_400,
       idempotencyKeyHash:
         overrides.idempotencyKeyHash ?? randomUUID().replaceAll('-', '').repeat(2),
       locale: 'en' as const,
@@ -257,10 +257,10 @@ describe('PostgreSQL Phase 5A response persistence', () => {
       repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 5 * 60_000) })),
     ).resolves.toMatchObject({ outcome: 'COOLDOWN' });
     await expect(
-      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 899_000) })),
+      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 86_399_000) })),
     ).resolves.toMatchObject({ outcome: 'COOLDOWN' });
     await expect(
-      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 901_000) })),
+      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 86_401_000) })),
     ).resolves.toMatchObject({ outcome: 'CREATED' });
 
     await expect(

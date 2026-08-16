@@ -104,6 +104,7 @@ On 2026-08-01 the project owner reviewed the Phase 1A, Phase 1B, and Phase 1C de
 | ID | Date | Decision | Status | Authority | Notes |
 | --- | --- | --- | --- | --- | --- |
 | DL-063 | 2026-08-16 | Use separate database-authoritative UUID-v4 idempotency and anonymous-browser cooldown layers; block the same browser plus stable QR source for 15 minutes, allow different sources immediately, and do not use IP or fingerprinting as identity. | Approved | Project-owner duplicate-prevention task | Closes the 15-minute cooldown, stable-source key, anonymous-cookie, and replay semantics within DEC-025; final production abuse retention/CAPTCHA/rate-limit parameters remain open. |
+| DL-064 | 2026-08-16 | Supersede DL-063's 15-minute value with one response per anonymous browser token and stable QR source per rolling 24-hour window; return typed `DUPLICATE_RESPONSE_WINDOW` conflict and localized already-received state. | Approved | Project-owner 24-hour duplicate-window task | Keeps the approved hash, cookie, stable-source, atomic guard, privacy, and replay architecture unchanged; final production abuse retention/CAPTCHA/rate-limit parameters remain open. |
 
 ## Decision-recording procedure
 

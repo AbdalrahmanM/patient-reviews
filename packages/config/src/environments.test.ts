@@ -39,7 +39,7 @@ const validApiEnvironment = {
   ENTRA_STEP_UP_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/step-up/callback',
   ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
   NODE_ENV: 'test',
-  PUBLIC_SUBMISSION_COOLDOWN_SECONDS: '900',
+  PUBLIC_SUBMISSION_COOLDOWN_SECONDS: '86400',
   STAFF_DEFAULT_RETURN_PATH: '/tr/staff',
   STAFF_WEB_ORIGIN: 'http://localhost:3000',
 } as const;
@@ -144,13 +144,13 @@ describe('environment parsing', () => {
     ).toThrow();
   });
 
-  it('validates the public submission cooldown with a 900-second default', () => {
+  it('validates the public submission cooldown with a 24-hour default', () => {
     expect(
       parseApiEnvironment({
         ...validApiEnvironment,
         PUBLIC_SUBMISSION_COOLDOWN_SECONDS: undefined,
       }).PUBLIC_SUBMISSION_COOLDOWN_SECONDS,
-    ).toBe(900);
+    ).toBe(86_400);
     expect(
       parseApiEnvironment({
         ...validApiEnvironment,

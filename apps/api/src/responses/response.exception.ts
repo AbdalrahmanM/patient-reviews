@@ -1,15 +1,15 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-export class PublicSubmissionCooldownException extends HttpException {
-  public readonly safeErrorCode = 'PUBLIC_SUBMISSION_COOLDOWN';
+export class PublicSubmissionDuplicateWindowException extends HttpException {
+  public readonly safeErrorCode = 'DUPLICATE_RESPONSE_WINDOW';
 
   public constructor(
     public readonly cooldownExpiresAt: Date,
     public readonly retryAfterSeconds: number,
   ) {
     super(
-      'A recent evaluation is still within the submission cooldown.',
-      HttpStatus.TOO_MANY_REQUESTS,
+      'Feedback for this QR source was already received within the duplicate window.',
+      HttpStatus.CONFLICT,
     );
   }
 }

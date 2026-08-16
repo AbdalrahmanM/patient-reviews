@@ -25,7 +25,7 @@ import {
   validateAnswers,
 } from './response.domain';
 import type { SubmitResponseDto } from './response.dto';
-import { PublicSubmissionCooldownException } from './response.exception';
+import { PublicSubmissionDuplicateWindowException } from './response.exception';
 
 @Injectable()
 export class ResponseService {
@@ -105,7 +105,10 @@ export class ResponseService {
           1,
           Math.ceil((result.cooldownExpiresAt.getTime() - Date.now()) / 1000),
         );
-        throw new PublicSubmissionCooldownException(result.cooldownExpiresAt, retryAfterSeconds);
+        throw new PublicSubmissionDuplicateWindowException(
+          result.cooldownExpiresAt,
+          retryAfterSeconds,
+        );
       }
       case 'CREATED':
       case 'REPLAY':

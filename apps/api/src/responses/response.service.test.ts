@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiTestEnvironment } from '../../test/api-test-environment';
 
-import { PublicSubmissionCooldownException } from './response.exception';
+import { PublicSubmissionDuplicateWindowException } from './response.exception';
 import { ResponseService } from './response.service';
 
 const versionReference = '55555555-5555-4555-8555-555555555555';
@@ -66,7 +66,7 @@ describe('ResponseService', () => {
     ).resolves.toMatchObject({ status: 'ACCEPTED' });
     expect(persistResponse).toHaveBeenCalledOnce();
     expect(persistResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ anonymousClientHash: 'a'.repeat(64), cooldownSeconds: 900 }),
+      expect.objectContaining({ anonymousClientHash: 'a'.repeat(64), cooldownSeconds: 86_400 }),
     );
   });
   it('rejects missing/malformed idempotency before persistence', async () => {
@@ -124,7 +124,7 @@ describe('ResponseService', () => {
         'a'.repeat(64),
         body,
       ),
-    ).rejects.toBeInstanceOf(PublicSubmissionCooldownException);
+    ).rejects.toBeInstanceOf(PublicSubmissionDuplicateWindowException);
   });
   it('returns the same accepted acknowledgement for an idempotent replay', async () => {
     const deterministic = {

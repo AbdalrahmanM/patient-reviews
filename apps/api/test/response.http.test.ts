@@ -115,7 +115,7 @@ describe('public response HTTP API', () => {
       .send({ ...validBody, qrSourceId: crypto.randomUUID() })
       .expect(400);
   });
-  it('returns an explicit retryable cooldown without exposing the anonymous identifier', async () => {
+  it('returns the typed duplicate-window conflict without exposing the anonymous identifier', async () => {
     persistResponse.mockResolvedValueOnce({
       cooldownExpiresAt: new Date(Date.now() + 300_000),
       outcome: 'COOLDOWN',
@@ -126,9 +126,9 @@ describe('public response HTTP API', () => {
       .set('Cookie', `m_pc=${rawClient}`)
       .set('idempotency-key', crypto.randomUUID())
       .send(validBody)
-      .expect(429);
+      .expect(409);
     expect(response.headers['retry-after']).toMatch(/^\d+$/u);
-    expect(response.body).toMatchObject({ error: { code: 'PUBLIC_SUBMISSION_COOLDOWN' } });
+    expect(response.body).toMatchObject({ error: { code: 'DUPLICATE_RESPONSE_WINDOW' } });
     expect(JSON.stringify(response.body)).not.toContain(rawClient);
     const persisted = persistResponse.mock.calls[0]?.[0];
     expect(persisted?.anonymousClientHash).toMatch(/^[0-9a-f]{64}$/u);

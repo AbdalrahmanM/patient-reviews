@@ -29,8 +29,7 @@ const copy: Readonly<
 > = {
   en: {
     checking: 'Checking whether this survey is ready…',
-    cooldown:
-      'Thank you. You recently submitted an evaluation from this QR source. You can submit another evaluation in approximately {minutes} minutes.',
+    cooldown: 'Your feedback for this QR code has already been received. Thank you.',
     error:
       'Your response was not accepted. Check your answers or scan the current QR code and try again.',
     notice: 'Your answers are submitted anonymously. Do not include contact details in comments.',
@@ -42,8 +41,7 @@ const copy: Readonly<
   },
   tr: {
     checking: 'Anketin hazır olup olmadığı kontrol ediliyor…',
-    cooldown:
-      'Teşekkür ederiz. Bu QR kaynağı için kısa süre önce bir değerlendirme gönderdiniz. Yaklaşık {minutes} dakika sonra yeniden değerlendirme gönderebilirsiniz.',
+    cooldown: 'Bu QR kodu için değerlendirmeniz daha önce alınmıştır. Teşekkür ederiz.',
     error:
       'Yanıtınız kabul edilmedi. Yanıtları kontrol edin veya güncel QR kodunu tarayıp yeniden deneyin.',
     notice: 'Yanıtlarınız anonim olarak gönderilir. Yorumlara iletişim bilgisi eklemeyin.',
@@ -55,8 +53,7 @@ const copy: Readonly<
   },
   ar: {
     checking: 'جارٍ التحقق من جاهزية الاستبيان…',
-    cooldown:
-      'شكرًا لك. لقد أرسلت تقييمًا مؤخرًا من هذا الرمز. يمكنك إرسال تقييم جديد بعد حوالي {minutes} دقيقة.',
+    cooldown: 'تم استلام تقييمك لهذا الرمز مسبقًا. شكرًا لك.',
     error: 'لم يتم قبول إجابتك. تحقق من الإجابات أو امسح رمز QR الحالي ثم أعد المحاولة.',
     notice: 'تُرسل إجاباتك دون الكشف عن هويتك. لا تضف بيانات اتصال في التعليقات.',
     retry: 'إعادة المحاولة',
@@ -102,7 +99,6 @@ export const PublicSurvey = ({
     'checking' | 'cooldown' | 'editing' | 'submitting' | 'error' | 'success' | 'unavailable'
   >(preview ? 'editing' : 'checking');
   const [cooldownExpiresAt, setCooldownExpiresAt] = useState<Date | undefined>();
-  const [clock, setClock] = useState(() => Date.now());
   const idempotencyKey = useRef<string | undefined>(undefined);
   const policy = manifest.conditionalCommentPolicy;
   const showConditional = useMemo(
@@ -145,7 +141,6 @@ export const PublicSurvey = ({
         setSubmission('unavailable');
       } else if (availability.status === 'COOLDOWN') {
         setCooldownExpiresAt(availability.cooldownExpiresAt);
-        setClock(Date.now());
         setSubmission('cooldown');
       } else {
         setCooldownExpiresAt(undefined);
@@ -168,16 +163,13 @@ export const PublicSurvey = ({
 
   useEffect(() => {
     if (submission !== 'cooldown' || cooldownExpiresAt === undefined) return;
-    const timer = window.setInterval(() => {
-      const current = Date.now();
-      setClock(current);
-      if (current >= cooldownExpiresAt.getTime()) {
-        setSubmission('checking');
-        void loadAvailability();
-      }
-    }, 1000);
+    const remainingMilliseconds = Math.max(0, cooldownExpiresAt.getTime() - Date.now());
+    const timer = window.setTimeout(() => {
+      setSubmission('checking');
+      void loadAvailability();
+    }, remainingMilliseconds);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
   }, [cooldownExpiresAt, loadAvailability, submission]);
 
@@ -187,15 +179,11 @@ export const PublicSurvey = ({
     submission === 'success' ||
     submission === 'unavailable'
   ) {
-    const minutes =
-      cooldownExpiresAt === undefined
-        ? 1
-        : Math.max(1, Math.ceil((cooldownExpiresAt.getTime() - clock) / 60_000));
     const message =
       submission === 'checking'
         ? copy[manifest.locale].checking
         : submission === 'cooldown'
-          ? copy[manifest.locale].cooldown.replace('{minutes}', String(minutes))
+          ? copy[manifest.locale].cooldown
           : submission === 'success'
             ? copy[manifest.locale].success
             : copy[manifest.locale].unavailable;
@@ -304,11 +292,16 @@ export const PublicSurvey = ({
                   method: 'POST',
                 },
               );
-              if (response.status === 429) {
+              if (response.status === 409) {
+                const errorPayload = (await response.json().catch(() => undefined)) as
+                  { readonly error?: { readonly code?: unknown } } | undefined;
+                if (errorPayload?.error?.code !== 'DUPLICATE_RESPONSE_WINDOW') {
+                  setSubmission('error');
+                  return;
+                }
                 const retryAfter = Number(response.headers.get('retry-after'));
                 if (Number.isFinite(retryAfter) && retryAfter > 0) {
                   setCooldownExpiresAt(new Date(Date.now() + retryAfter * 1000));
-                  setClock(Date.now());
                   setSubmission('cooldown');
                 } else {
                   setSubmission('checking');

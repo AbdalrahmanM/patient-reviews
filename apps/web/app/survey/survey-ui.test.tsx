@@ -192,20 +192,11 @@ describe('public survey submission UX', () => {
   });
 
   it.each([
-    [
-      'tr',
-      'Teşekkür ederiz. Bu QR kaynağı için kısa süre önce bir değerlendirme gönderdiniz. Yaklaşık 12 dakika sonra yeniden değerlendirme gönderebilirsiniz.',
-    ],
-    [
-      'ar',
-      'شكرًا لك. لقد أرسلت تقييمًا مؤخرًا من هذا الرمز. يمكنك إرسال تقييم جديد بعد حوالي 12 دقيقة.',
-    ],
-    [
-      'en',
-      'Thank you. You recently submitted an evaluation from this QR source. You can submit another evaluation in approximately 12 minutes.',
-    ],
+    ['tr', 'Bu QR kodu için değerlendirmeniz daha önce alınmıştır. Teşekkür ederiz.'],
+    ['ar', 'تم استلام تقييمك لهذا الرمز مسبقًا. شكرًا لك.'],
+    ['en', 'Your feedback for this QR code has already been received. Thank you.'],
   ] as const)(
-    'keeps the refreshed %s form unavailable during cooldown',
+    'keeps the refreshed %s form unavailable during the duplicate window',
     async (locale, message) => {
       vi.mocked(globalThis.fetch).mockResolvedValueOnce(
         new Response(

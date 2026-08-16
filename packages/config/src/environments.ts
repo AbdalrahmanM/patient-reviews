@@ -110,7 +110,7 @@ const apiEnvironmentSchema = z
     ENTRA_STEP_UP_REDIRECT_URI: absoluteHttpUrlSchema,
     ENTRA_TENANT_ID: uuidSchema,
     NODE_ENV: nodeEnvironmentSchema,
-    PUBLIC_SUBMISSION_COOLDOWN_SECONDS: publicSubmissionCooldownSchema.default(900),
+    PUBLIC_SUBMISSION_COOLDOWN_SECONDS: publicSubmissionCooldownSchema.default(86_400),
     PUBLIC_SURVEY_BASE_URL: publicSurveyBaseUrlSchema,
     STAFF_DEFAULT_RETURN_PATH: localPathSchema,
     STAFF_WEB_ORIGIN: httpOriginSchema,
