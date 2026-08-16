@@ -50,6 +50,9 @@ describe('canonical RBAC policy catalog', () => {
       assertSafeAuthorizationAuditMetadata({ requiredPermission: 'department.read' });
     }).not.toThrow();
     expect(() => {
+      assertSafeAuthorizationAuditMetadata({ affectedQrSourceCount: 2, state: 'RETIRED' });
+    }).not.toThrow();
+    expect(() => {
       assertSafeAuthorizationAuditMetadata({ token: 'prohibited' });
     }).toThrow('prohibited');
     expect(() => {

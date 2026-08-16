@@ -2,7 +2,7 @@
 import type { QrSourceStatus, QrSourceSummaryContract } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { consumeStepUpCompleteMarker, StepUpButton } from '../admin/admin-ui';
 import { SurveyApiError } from '../survey-api';
@@ -15,16 +15,25 @@ export const QrList = (): ReactElement => {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
+  const loadRevision = useRef(0);
   const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
-  const load = useCallback((): void => {
+  const load = useCallback(async (): Promise<void> => {
+    const revision = loadRevision.current + 1;
+    loadRevision.current = revision;
     setLoading(true);
-    void api.qrSources(`?limit=25${status === '' ? '' : `&status=${status}`}`).then((page) => {
+    try {
+      const page = await api.qrSources(`?limit=25${status === '' ? '' : `&status=${status}`}`);
+      if (revision !== loadRevision.current) return;
       setItems(page.items);
       setLoading(false);
-    });
+    } catch (caught: unknown) {
+      if (revision !== loadRevision.current) return;
+      setError(caught);
+      setLoading(false);
+    }
   }, [api, status]);
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => void load());
   }, [load]);
   const create = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -33,7 +42,7 @@ export const QrList = (): ReactElement => {
     try {
       await api.createQr(machineCode);
       setMachineCode('');
-      load();
+      await load();
     } catch (caught: unknown) {
       setError(caught);
     } finally {

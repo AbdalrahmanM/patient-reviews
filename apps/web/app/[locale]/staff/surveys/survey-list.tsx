@@ -3,7 +3,7 @@
 import type { SurveyCategory, SurveySummaryContract } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SurveyApiError } from '../survey-api';
 import { useSurveyContext } from '../survey-shell';
@@ -17,22 +17,25 @@ export const SurveyList = (): ReactElement => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<SurveyCategory | ''>('');
   const [notice, setNotice] = useState('');
-  const load = useCallback((): void => {
+  const loadRevision = useRef(0);
+  const load = useCallback(async (): Promise<void> => {
+    const revision = loadRevision.current + 1;
+    loadRevision.current = revision;
     setState('loading');
     const query = new URLSearchParams({ limit: '25' });
     if (category !== '') query.set('category', category);
-    void api
-      .surveys(`?${query.toString()}`)
-      .then((page) => {
-        setItems(page.items);
-        setState('ready');
-      })
-      .catch((error: unknown) => {
-        setState(error instanceof SurveyApiError && error.kind === 'denied' ? 'denied' : 'error');
-      });
+    try {
+      const page = await api.surveys(`?${query.toString()}`);
+      if (revision !== loadRevision.current) return;
+      setItems(page.items);
+      setState('ready');
+    } catch (error: unknown) {
+      if (revision !== loadRevision.current) return;
+      setState(error instanceof SurveyApiError && error.kind === 'denied' ? 'denied' : 'error');
+    }
   }, [api, category]);
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => void load());
   }, [load]);
   const visible = useMemo(
     () =>
@@ -77,11 +80,13 @@ export const SurveyList = (): ReactElement => {
                   if (!window.confirm(messages.removalConfirm)) return;
                   void api
                     .removeSurvey(survey.reference, survey.version)
-                    .then(() => {
+                    .then(async () => {
                       setNotice(messages.removalSuccess);
-                      load();
+                      await load();
                     })
-                    .catch(() => { setState('error'); });
+                    .catch(() => {
+                      setState('error');
+                    });
                 }}
               >
                 {messages.deletePermanently}
@@ -156,7 +161,7 @@ export const SurveyList = (): ReactElement => {
         ) : state === 'error' || state === 'denied' ? (
           <Surface>
             <p role="alert">{messages.error}</p>
-            <Button className="mt-3" onClick={load}>
+            <Button className="mt-3" onClick={() => void load()}>
               {messages.retry}
             </Button>
           </Surface>

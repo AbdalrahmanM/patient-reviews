@@ -522,6 +522,37 @@ describe('QR administration components', () => {
     expect(await screen.findByRole('heading', { name: 'synthetic_qr' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
   });
+  it('keeps a newly created QR visible when an older list request finishes later', async () => {
+    let resolveInitial:
+      ((page: { readonly items: readonly QrSourceDetailContract[] }) => void) | undefined;
+    const initial = new Promise<{ readonly items: readonly QrSourceDetailContract[] }>(
+      (resolve) => {
+        resolveInitial = resolve;
+      },
+    );
+    const created = { ...qr, machineCode: 'new_qr', status: 'INACTIVE' as const };
+    const qrSources = vi
+      .fn()
+      .mockReturnValueOnce(initial)
+      .mockResolvedValueOnce({ items: [created] });
+    context.api = {
+      createQr: vi.fn().mockResolvedValue({
+        canonicalUrl: created.canonicalUrl,
+        publicReference: created.publicReference,
+        reference: created.reference,
+        status: 'INACTIVE',
+      }),
+      qrSources,
+    };
+    render(<QrList />);
+    fireEvent.change(screen.getByLabelText('Machine code'), { target: { value: 'new_qr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create QR source' }));
+    expect(await screen.findByRole('heading', { name: 'new_qr' })).toBeInTheDocument();
+    resolveInitial?.({ items: [] });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'new_qr' })).toBeInTheDocument();
+    });
+  });
   it('binds an inactive source only to an explicit published version and governed context', async () => {
     const bind = vi.fn().mockResolvedValue({});
     const inactive = { ...qr, currentBinding: undefined, status: 'INACTIVE' as const };
@@ -645,6 +676,41 @@ describe('QR administration components', () => {
     await waitFor(() => {
       expect(rotate).toHaveBeenCalledWith(boundQr.reference, 2);
     });
+  });
+
+  it('reloads authoritative QR state after suspend and permanent retirement', async () => {
+    const transition = vi.fn().mockResolvedValue({});
+    const suspended = { ...qr, status: 'SUSPENDED' as const, version: 3 };
+    const retired = { ...qr, retiredAt: new Date(), status: 'RETIRED' as const, version: 4 };
+    context.api = {
+      artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
+      governedContexts: vi.fn().mockResolvedValue([]),
+      qrBindings: vi.fn().mockResolvedValue([]),
+      qrSource: vi
+        .fn()
+        .mockResolvedValueOnce(qr)
+        .mockResolvedValueOnce(suspended)
+        .mockResolvedValueOnce(retired),
+      survey: vi.fn().mockResolvedValue(survey),
+      surveys: vi.fn().mockResolvedValue({ items: [survey] }),
+      transition,
+      version: vi.fn().mockResolvedValue(published),
+    };
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<QrDetail sourceReference={qr.reference} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
+    await waitFor(() => {
+      expect(transition).toHaveBeenCalledWith(qr.reference, 'suspend', 'ADMINISTRATIVE', 2);
+      expect(screen.getAllByText('SUSPENDED')).toHaveLength(2);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retire permanently' }));
+    await waitFor(() => {
+      expect(transition).toHaveBeenCalledWith(qr.reference, 'retire', 'ADMINISTRATIVE', 3);
+      expect(screen.getAllByText('RETIRED')).toHaveLength(2);
+    });
+    expect(
+      screen.queryByText('The requested information could not be loaded safely.'),
+    ).not.toBeInTheDocument();
   });
 
   it('retains context when rebinding and refreshes authoritative data', async () => {

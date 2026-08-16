@@ -277,7 +277,8 @@ export class SurveyAdministrationApi {
         credentials: 'include',
         headers,
       });
-      const payload: unknown = await response.json().catch(() => undefined);
+      const payload: unknown =
+        response.status === 204 ? undefined : await response.json().catch(() => undefined);
       if (!response.ok) {
         const envelope = payload === undefined ? undefined : object(payload);
         const error = envelope?.['error'] === undefined ? undefined : object(envelope['error']);
@@ -286,7 +287,7 @@ export class SurveyAdministrationApi {
           response.status,
         );
       }
-      return parser(object(payload)['data']);
+      return parser(payload === undefined ? undefined : object(payload)['data']);
     } catch (caught: unknown) {
       if (
         caught instanceof SurveyApiError ||

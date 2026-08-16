@@ -551,6 +551,18 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ expectedVersion: 1 })
       .expect(201, { data: { status: 'ARCHIVED' } });
+    await request(application.getHttpServer())
+      .delete(`/api/v1/admin/surveys/${targetUserId}`)
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 2 })
+      .expect(403);
+    await request(application.getHttpServer())
+      .delete(`/api/v1/admin/surveys/${targetUserId}`)
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 2 })
+      .expect(200, { data: { status: 'REMOVED' } });
   });
 
   it('enforces QR-source authentication, permission, step-up, CSRF, and strict DTOs', async () => {

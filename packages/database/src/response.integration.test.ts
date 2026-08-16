@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
+import type { SurveyAuditInput } from '@medar/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PrismaCaseRepository } from './case.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaResponseRepository } from './response.repository';
+import { PrismaSurveyRepository } from './survey.repository';
 
 const databaseUrl = process.env['INTEGRATION_DATABASE_URL'];
 if (databaseUrl === undefined || !/phase4|phase5|test/i.test(databaseUrl))
@@ -12,20 +14,27 @@ if (databaseUrl === undefined || !/phase4|phase5|test/i.test(databaseUrl))
 const client = createPrismaClient(databaseUrl);
 const repository = new PrismaResponseRepository(client);
 const caseRepository = new PrismaCaseRepository(client);
+const surveyRepository = new PrismaSurveyRepository(client);
+let actorId: string;
 let sourcePublicReference: string;
+let surveyMachineCode: string;
+let surveyReference: string;
 let versionPublicReference: string;
 
 describe('PostgreSQL Phase 5A response persistence', () => {
   beforeAll(async () => {
     await client.$connect();
     const actor = await client.internalUser.create({ data: {} });
+    actorId = actor.id;
+    surveyMachineCode = `response_${randomUUID().replaceAll('-', '')}`;
     const template = await client.surveyTemplate.create({
       data: {
         category: 'SERVICE',
         createdById: actor.id,
-        machineCode: `response_${randomUUID().replaceAll('-', '')}`,
+        machineCode: surveyMachineCode,
       },
     });
+    surveyReference = template.administrationReference;
     const version = await client.surveyVersion.create({
       data: {
         createdById: actor.id,
@@ -263,5 +272,78 @@ describe('PostgreSQL Phase 5A response persistence', () => {
       where: { aggregateType: 'daily_low_rating_alert_batch' },
     });
     expect(JSON.stringify(payloads)).not.toMatch(/comment|textValue|patient|phone|SENT|DELIVERED/i);
+  });
+
+  it('removes an archived survey from management while preserving historical responses and cases', async () => {
+    const responsesBefore = await client.surveyResponse.count({
+      where: { surveyVersion: { surveyTemplate: { administrationReference: surveyReference } } },
+    });
+    const casesBefore = await client.followUpCase.count({
+      where: {
+        response: {
+          surveyVersion: { surveyTemplate: { administrationReference: surveyReference } },
+        },
+      },
+    });
+    const archived = await client.surveyTemplate.update({
+      data: { archivedAt: new Date(), status: 'ARCHIVED', version: { increment: 1 } },
+      where: { administrationReference: surveyReference },
+    });
+    const audit = (action: string, targetType: string): SurveyAuditInput => ({
+      action,
+      actorId,
+      actorType: 'STAFF' as const,
+      authenticationStrength: 'STEP_UP_VERIFIED' as const,
+      correlationId: `correlation-${randomUUID()}`,
+      eventId: randomUUID(),
+      occurredAtUtc: new Date(),
+      outcome: 'SUCCESS' as const,
+      requestId: `request-${randomUUID()}`,
+      safeMetadata: { state: 'REMOVED' },
+      sourceChannel: 'API' as const,
+      targetId: surveyReference,
+      targetType,
+    });
+    await expect(
+      surveyRepository.removeSurvey({
+        audit: audit('SURVEY_PERMANENT_REMOVAL_COMPLETED', 'SurveyTemplate'),
+        expectedVersion: archived.version,
+        qrAudit: audit('QR_SOURCES_RETIRED_BY_SURVEY_REMOVAL', 'QrSource'),
+        removedAt: new Date(),
+        removedById: actorId,
+        surveyReference,
+      }),
+    ).resolves.toBe('APPLIED');
+
+    expect((await surveyRepository.listSurveys({ limit: 100 })).items).not.toContainEqual(
+      expect.objectContaining({ reference: surveyReference }),
+    );
+    expect(
+      await client.qrSource.findUniqueOrThrow({
+        where: { publicReference: sourcePublicReference },
+      }),
+    ).toMatchObject({ status: 'RETIRED' });
+    expect(
+      await client.surveyResponse.count({
+        where: { surveyVersion: { surveyTemplate: { administrationReference: surveyReference } } },
+      }),
+    ).toBe(responsesBefore);
+    expect(
+      await client.followUpCase.count({
+        where: {
+          response: {
+            surveyVersion: { surveyTemplate: { administrationReference: surveyReference } },
+          },
+        },
+      }),
+    ).toBe(casesBefore);
+    const current = await repository.listEvaluations({ limit: 100 }, [], true, true, 'en');
+    expect(
+      current.items.filter((item) => item.surveyMachineCode === surveyMachineCode),
+    ).toHaveLength(0);
+    const historical = await repository.listEvaluations({ limit: 100 }, [], true, true, 'en', true);
+    expect(
+      historical.items.filter((item) => item.surveyMachineCode === surveyMachineCode),
+    ).toHaveLength(responsesBefore);
   });
 });

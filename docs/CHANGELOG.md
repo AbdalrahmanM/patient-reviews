@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-16 - Pilot QR lifecycle and removal stability
+
+- Prevented stale in-flight Survey and QR list/detail reads from overwriting authoritative post-mutation refreshes, and made QR creation await its fresh list result so newly committed sources appear immediately.
+- Made the staff API transport accept valid HTTP 204 mutation responses without attempting JSON parsing while preserving strict response validation for JSON endpoints.
+- Allowed the privacy-safe `affectedQrSourceCount` audit aggregate so archived-survey removal can atomically retire linked QR sources instead of rolling back during required audit persistence.
+- Added Web, HTTP, security, and PostgreSQL regressions for hierarchical context parsing, QR creation visibility, rebind/lifecycle refreshes, removal response contracts, linked-QR retirement, current/historical evaluation separation, and response/follow-up-case preservation.
+
 ## 2026-08-16 - Pilot survey contract compatibility
 
 - Restored the established survey-detail web contract after organization-context fields were accidentally required while parsing survey responses, which had turned successful HTTP 200 responses into generic client load failures.

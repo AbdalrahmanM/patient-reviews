@@ -9,7 +9,7 @@ import type {
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import Image from 'next/image';
 import type { ReactElement, SyntheticEvent } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { consumeStepUpCompleteMarker, StepUpButton } from '../../admin/admin-ui';
 import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
@@ -114,8 +114,11 @@ export const QrDetail = ({
   const [artifactUrl, setArtifactUrl] = useState<string>();
   const [artifactError, setArtifactError] = useState(false);
   const [error, setError] = useState<unknown>();
+  const loadRevision = useRef(0);
   const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const load = useCallback(async (): Promise<void> => {
+    const revision = loadRevision.current + 1;
+    loadRevision.current = revision;
     try {
       const [detail, bindings, surveyPage, governedContexts] = await Promise.all([
         api.qrSource(sourceReference),
@@ -151,6 +154,7 @@ export const QrDetail = ({
           },
         ];
       });
+      if (revision !== loadRevision.current) return;
       const byReference = new Map(rows.map((row) => [row.version.reference, row]));
       setSource(detail);
       setHistory(bindings);
@@ -176,6 +180,7 @@ export const QrDetail = ({
       );
       setError(undefined);
     } catch (caught: unknown) {
+      if (revision !== loadRevision.current) return;
       setError(caught);
     }
   }, [api, locale, sourceReference]);

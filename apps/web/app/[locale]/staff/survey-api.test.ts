@@ -67,6 +67,24 @@ describe('typed survey administration API client', () => {
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('synthetic-csrf');
   });
 
+  it('does not JSON-parse a successful 204 mutation response', async () => {
+    const noContent = new Response(null, { status: 204 });
+    const json = vi.spyOn(noContent, 'json');
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
+      .mockResolvedValueOnce(noContent);
+
+    await expect(
+      new SurveyAdministrationApi('https://api.example').transition(
+        '55555555-5555-4555-8555-555555555555',
+        'suspend',
+        'ADMINISTRATIVE',
+        3,
+      ),
+    ).resolves.toBeUndefined();
+    expect(json).not.toHaveBeenCalled();
+  });
+
   it('parses the established survey-detail contract without organization-context fields', async () => {
     const surveyReference = '22222222-2222-4222-8222-222222222222';
     const versionReference = '11111111-1111-4111-8111-111111111111';
@@ -177,6 +195,31 @@ describe('typed survey administration API client', () => {
       'https://api.example/api/v1/admin/distribution-contexts?locale=en',
       expect.objectContaining({ credentials: 'include' }),
     );
+  });
+
+  it('does not filter supported hierarchical context types', async () => {
+    const types = ['HOSPITAL', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'] as const;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(200, {
+        data: types.map((type, index) => ({
+          active: true,
+          code: `context_${String(index)}`,
+          label: type,
+          nameAr: type,
+          nameEn: type,
+          nameTr: type,
+          path: `Hospital / ${type}`,
+          reference: `${String(index + 1).padStart(8, '0')}-1111-4111-8111-111111111111`,
+          type,
+          version: 1,
+        })),
+      }),
+    );
+
+    const contexts = await new SurveyAdministrationApi('https://api.example').governedContexts(
+      'en',
+    );
+    expect(contexts.map((context) => context.type)).toEqual(types);
   });
 
   it('contains no response submission method or endpoint', () => {
