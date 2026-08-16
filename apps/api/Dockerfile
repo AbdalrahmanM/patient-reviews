@@ -9,7 +9,12 @@ FROM base AS build
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 
-RUN corepack enable && corepack prepare pnpm@11.18.0 --activate
+RUN --mount=type=secret,id=build_ca,target=/run/secrets/build-ca.pem \
+  if [ -f /run/secrets/build-ca.pem ]; then \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca.pem; \
+  fi \
+  && corepack enable \
+  && corepack prepare pnpm@11.18.0 --activate
 
 WORKDIR /workspace
 
@@ -20,7 +25,11 @@ COPY packages/database/package.json packages/database/package.json
 COPY packages/security/package.json packages/security/package.json
 COPY packages/types/package.json packages/types/package.json
 
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=build_ca,target=/run/secrets/build-ca.pem \
+  if [ -f /run/secrets/build-ca.pem ]; then \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca.pem; \
+  fi \
+  && pnpm install --frozen-lockfile
 
 COPY apps/api apps/api
 COPY packages/config packages/config
@@ -29,7 +38,11 @@ COPY packages/security packages/security
 COPY packages/types packages/types
 COPY prisma prisma
 
-RUN pnpm db:generate \
+RUN --mount=type=secret,id=build_ca,target=/run/secrets/build-ca.pem \
+  if [ -f /run/secrets/build-ca.pem ]; then \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca.pem; \
+  fi \
+  && pnpm db:generate \
   && pnpm -r --filter @medar/api... --workspace-concurrency=1 --if-present build \
   && pnpm --filter @medar/api deploy --prod --legacy /opt/medar-api
 

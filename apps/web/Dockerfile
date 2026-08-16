@@ -3,7 +3,12 @@ FROM node:24.18.0-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 
-RUN corepack enable && corepack prepare pnpm@11.18.0 --activate
+RUN --mount=type=secret,id=build_ca,target=/run/secrets/build-ca.pem \
+  if [ -f /run/secrets/build-ca.pem ]; then \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca.pem; \
+  fi \
+  && corepack enable \
+  && corepack prepare pnpm@11.18.0 --activate
 
 WORKDIR /workspace
 
@@ -14,7 +19,11 @@ COPY packages/localization/package.json packages/localization/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/ui/package.json packages/ui/package.json
 
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=build_ca,target=/run/secrets/build-ca.pem \
+  if [ -f /run/secrets/build-ca.pem ]; then \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca.pem; \
+  fi \
+  && pnpm install --frozen-lockfile
 
 COPY apps/web apps/web
 COPY packages/config packages/config
