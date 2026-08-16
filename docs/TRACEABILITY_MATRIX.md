@@ -271,3 +271,4 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | Separate current and historical evaluations | repository removal filter, `/historical-evaluations` controller, `historical_response.read` canonical permission and negative RBAC coverage |
 | Hierarchical governed hospital contexts | parent-linked localized model, protected CRUD API/UI, generic stable QR binding reference, active-context validation |
 | Additive deployable persistence | `20260815190000_governed_survey_removal_context_hierarchy` and `GOVERNED_SURVEY_REMOVAL_AND_CONTEXT_HIERARCHY.md` |
+| Legacy Pilot compatibility after hierarchy rollout | Survey detail parser retains the established survey contract; nullable `QrSourceBinding.contextId` falls back to legacy department/unit/floor/location references; focused web and PostgreSQL regression tests cover published surveys, QR list/detail, and root localized contexts without a backfill |

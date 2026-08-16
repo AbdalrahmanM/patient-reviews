@@ -75,9 +75,13 @@ describe('pilot operational provisioning', () => {
     const repository = new PrismaQrSourceRepository(client);
     expect(await repository.listGovernedContexts('ar')).toContainEqual(
       expect.objectContaining({
+        active: true,
+        code: machineCode,
         label: 'أمراض القلب',
+        path: 'أمراض القلب',
         reference: first.reference,
         type: 'DEPARTMENT',
+        version: 1,
       }),
     );
   });

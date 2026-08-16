@@ -314,8 +314,6 @@ export class SurveyAdministrationApi {
       (value) => {
         const row = object(value);
         return {
-          active: row['active'] === true,
-          code: string(row['code']),
           ...parseSurveySummary(row),
           versions: array(row['versions'], (entry) => {
             const version = object(entry);

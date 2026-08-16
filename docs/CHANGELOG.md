@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-16 - Pilot survey contract compatibility
+
+- Restored the established survey-detail web contract after organization-context fields were accidentally required while parsing survey responses, which had turned successful HTTP 200 responses into generic client load failures.
+- Added focused client and PostgreSQL regressions for published legacy surveys, pre-hierarchy QR bindings with nullable generic context references, and root Pilot-style localized contexts. No backfill, migration, permission, or Azure deployment was introduced.
+
 - Corrected survey administration UX with separate active/archive sections, archived-only policy-gated permanent-delete affordance, fully localized editor/readiness chrome, responsive grouped question creation, and repeatable TR/AR/EN choice-option cards with a two-option minimum.
 - Removed the fixed pilot-template question-count publication blocker; readiness now permits any fully translated, structurally valid survey with at least one question and validates conditional policy only when configured.
 

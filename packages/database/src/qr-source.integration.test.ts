@@ -235,6 +235,43 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     ).resolves.toBe('INVALID_STATE');
   });
 
+  it('loads pre-hierarchy QR bindings through their legacy department reference', async () => {
+    const sourceReference = randomUUID();
+    const departmentReference = await createGovernedContext('DEPARTMENT');
+    const surveyVersionReference = await createPublishedVersion();
+    const source = await client.qrSource.create({
+      data: {
+        administrationReference: sourceReference,
+        createdById: actorId,
+        lastModifiedById: actorId,
+        machineCode: `legacy_source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'l')}`,
+      },
+    });
+    const surveyVersion = await client.surveyVersion.findUniqueOrThrow({
+      where: { administrationReference: surveyVersionReference },
+    });
+    await client.qrSourceBinding.create({
+      data: {
+        createdById: actorId,
+        departmentReference,
+        effectiveFrom: new Date(),
+        qrSourceId: source.id,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionId: surveyVersion.id,
+        // Deliberately omit contextId: records created before the hierarchy migration have none.
+      },
+    });
+
+    const listed = (await repository.listSources({ limit: 100 })).items.find(
+      (item) => item.reference === sourceReference,
+    );
+    expect(JSON.stringify(listed)).toContain(departmentReference);
+    const detail = await repository.findSource(sourceReference);
+    expect(detail?.reference).toBe(sourceReference);
+    expect(JSON.stringify(detail)).toContain(departmentReference);
+  });
+
   it('preserves binding history, rejects stale concurrent writes, and withdraws atomically', async () => {
     const sourceReference = randomUUID();
     const publicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'c')}`;

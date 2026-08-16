@@ -67,6 +67,43 @@ describe('typed survey administration API client', () => {
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('synthetic-csrf');
   });
 
+  it('parses the established survey-detail contract without organization-context fields', async () => {
+    const surveyReference = '22222222-2222-4222-8222-222222222222';
+    const versionReference = '11111111-1111-4111-8111-111111111111';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(200, {
+        data: {
+          category: 'SERVICE',
+          createdAt: '2026-08-01T10:00:00.000Z',
+          machineCode: 'legacy_pilot_survey',
+          reference: surveyReference,
+          status: 'ACTIVE',
+          updatedAt: '2026-08-02T10:00:00.000Z',
+          version: 3,
+          versions: [
+            {
+              createdAt: '2026-08-01T10:00:00.000Z',
+              publishedAt: '2026-08-02T10:00:00.000Z',
+              reference: versionReference,
+              status: 'PUBLISHED',
+              updatedAt: '2026-08-02T10:00:00.000Z',
+              version: 2,
+              versionNumber: 1,
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(
+      new SurveyAdministrationApi('https://api.example').survey(surveyReference),
+    ).resolves.toMatchObject({
+      machineCode: 'legacy_pilot_survey',
+      reference: surveyReference,
+      versions: [{ reference: versionReference, status: 'PUBLISHED' }],
+    });
+  });
+
   it('sends the exact conditional policy contract with both question designations', async () => {
     const versionReference = '11111111-1111-4111-8111-111111111111';
     const commentReference = '22222222-2222-4222-8222-222222222222';
