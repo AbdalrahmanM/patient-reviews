@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { SurveyAuditInput } from '@medar/types';
+import type { PersistResponseInput, SurveyAuditInput } from '@medar/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PrismaCaseRepository } from './case.repository';
@@ -125,6 +125,10 @@ describe('PostgreSQL Phase 5A response persistence', () => {
       readonly { migration_name: string }[]
     >`SELECT migration_name FROM "_prisma_migrations" WHERE migration_name = '20260807120000_phase_5a_response_domain' AND finished_at IS NOT NULL`;
     expect(rows).toHaveLength(1);
+    const guardMigration = await client.$queryRaw<
+      readonly { migration_name: string }[]
+    >`SELECT migration_name FROM "_prisma_migrations" WHERE migration_name = '20260816190000_public_submission_duplicate_guard' AND finished_at IS NOT NULL`;
+    expect(guardMigration).toHaveLength(1);
   });
   it('resolves submission context only through an active source and published active survey', async () => {
     await expect(
@@ -159,11 +163,13 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     const option = question?.options[0];
     expect(option).toBeDefined();
     const input = {
+      anonymousClientHash: randomUUID().replaceAll('-', '').repeat(2),
       answers: [
         { questionCode: 'rating', ratingValue: 5, type: 'RATING' as const },
         { optionCode: 'yes', questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
       ],
       idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      cooldownSeconds: 900,
       locale: 'en' as const,
       publicReference: randomUUID(),
       publicSourceReference: sourcePublicReference,
@@ -189,6 +195,7 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     ).resolves.toEqual({ outcome: 'IDEMPOTENCY_CONFLICT' });
     const concurrentInput = {
       ...input,
+      anonymousClientHash: randomUUID().replaceAll('-', '').repeat(2),
       idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
       publicReference: randomUUID(),
       requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
@@ -213,16 +220,167 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     ).rejects.toThrow();
   });
 
+  it('enforces the configurable browser and stable QR-source cooldown durably and concurrently', async () => {
+    const submissionContext = await repository.findSubmissionContext(sourcePublicReference);
+    const choice = submissionContext?.questions.find((item) => item.code === 'choice')?.options[0];
+    if (choice === undefined) throw new Error('Expected choice fixture.');
+    const now = new Date();
+    const clientHash = randomUUID().replaceAll('-', '').repeat(2);
+    const input = (
+      overrides: {
+        readonly anonymousClientHash?: string;
+        readonly idempotencyKeyHash?: string;
+        readonly publicSourceReference?: string;
+        readonly receivedAt?: Date;
+      } = {},
+    ): PersistResponseInput => ({
+      anonymousClientHash: overrides.anonymousClientHash ?? clientHash,
+      answers: [
+        { questionCode: 'rating', ratingValue: 5, type: 'RATING' as const },
+        { optionCode: choice.code, questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
+      ],
+      cooldownSeconds: 900,
+      idempotencyKeyHash:
+        overrides.idempotencyKeyHash ?? randomUUID().replaceAll('-', '').repeat(2),
+      locale: 'en' as const,
+      publicReference: randomUUID(),
+      publicSourceReference: overrides.publicSourceReference ?? sourcePublicReference,
+      receivedAt: overrides.receivedAt ?? now,
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      surveyVersionReference: versionPublicReference,
+    });
+
+    await expect(repository.persistResponse(input())).resolves.toMatchObject({
+      outcome: 'CREATED',
+    });
+    await expect(
+      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 5 * 60_000) })),
+    ).resolves.toMatchObject({ outcome: 'COOLDOWN' });
+    await expect(
+      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 899_000) })),
+    ).resolves.toMatchObject({ outcome: 'COOLDOWN' });
+    await expect(
+      repository.persistResponse(input({ receivedAt: new Date(now.getTime() + 901_000) })),
+    ).resolves.toMatchObject({ outcome: 'CREATED' });
+
+    await expect(
+      repository.persistResponse(
+        input({ anonymousClientHash: randomUUID().replaceAll('-', '').repeat(2) }),
+      ),
+    ).resolves.toMatchObject({ outcome: 'CREATED' });
+
+    const source = await client.qrSource.findUniqueOrThrow({
+      where: { publicReference: sourcePublicReference },
+    });
+    const secondSource = await client.qrSource.create({
+      data: {
+        activatedAt: now,
+        createdAt: now,
+        createdById: actorId,
+        lastModifiedById: actorId,
+        machineCode: `response_source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 's')}`,
+        status: 'ACTIVE',
+        updatedAt: now,
+      },
+    });
+    const currentBinding = await client.qrSourceBinding.findFirstOrThrow({
+      where: { endedAt: null, qrSourceId: source.id },
+    });
+    await client.qrSourceBinding.create({
+      data: {
+        createdById: actorId,
+        effectiveFrom: now,
+        locationReference: randomUUID(),
+        qrSourceId: secondSource.id,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionId: currentBinding.surveyVersionId,
+      },
+    });
+    await expect(
+      repository.persistResponse(
+        input({ publicSourceReference: secondSource.publicReference, receivedAt: now }),
+      ),
+    ).resolves.toMatchObject({ outcome: 'CREATED' });
+
+    const rotationClientHash = randomUUID().replaceAll('-', '').repeat(2);
+    await expect(
+      repository.persistResponse(
+        input({ anonymousClientHash: rotationClientHash, receivedAt: now }),
+      ),
+    ).resolves.toMatchObject({ outcome: 'CREATED' });
+    const rotatedReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'r')}`;
+    await client.qrSource.update({
+      data: { publicReference: rotatedReference },
+      where: { id: source.id },
+    });
+    sourcePublicReference = rotatedReference;
+    await expect(
+      repository.persistResponse(
+        input({
+          anonymousClientHash: rotationClientHash,
+          publicSourceReference: rotatedReference,
+          receivedAt: new Date(now.getTime() + 60_000),
+        }),
+      ),
+    ).resolves.toMatchObject({ outcome: 'COOLDOWN' });
+
+    const concurrentClientHash = randomUUID().replaceAll('-', '').repeat(2);
+    const concurrentKeys = [
+      randomUUID().replaceAll('-', '').repeat(2),
+      randomUUID().replaceAll('-', '').repeat(2),
+    ] as const;
+    const concurrent = await Promise.all(
+      concurrentKeys.map((idempotencyKeyHash) =>
+        repository.persistResponse(
+          input({ anonymousClientHash: concurrentClientHash, idempotencyKeyHash }),
+        ),
+      ),
+    );
+    expect(concurrent.map((result) => result.outcome).sort()).toEqual(['COOLDOWN', 'CREATED']);
+    expect(
+      await client.surveyResponse.count({
+        where: { idempotencyKeyHash: { in: [...concurrentKeys] } },
+      }),
+    ).toBe(1);
+
+    const restartedRepository = new PrismaResponseRepository(client);
+    await expect(
+      restartedRepository.findSubmissionAvailability(rotatedReference, concurrentClientHash, now),
+    ).resolves.toMatchObject({ status: 'COOLDOWN' });
+    const guard = await client.publicSubmissionGuard.findUniqueOrThrow({
+      where: {
+        anonymousClientHash_qrSourceId: {
+          anonymousClientHash: concurrentClientHash,
+          qrSourceId: source.id,
+        },
+      },
+    });
+    expect(guard.anonymousClientHash).toMatch(/^[0-9a-f]{64}$/u);
+    const staffEvaluations = await restartedRepository.listEvaluations(
+      { limit: 100 },
+      [],
+      true,
+      true,
+      'en',
+    );
+    expect(JSON.stringify(staffEvaluations)).not.toMatch(
+      /anonymousClient|clientHash|cooldownExpiresAt/iu,
+    );
+  });
+
   it('creates exactly one case with immutable trigger evidence for a low rating', async () => {
     const context = await repository.findSubmissionContext(sourcePublicReference);
     const choice = context?.questions.find((item) => item.code === 'choice')?.options[0];
     if (choice === undefined) throw new Error('Expected choice fixture.');
     const input = {
+      anonymousClientHash: randomUUID().replaceAll('-', '').repeat(2),
       answers: [
         { questionCode: 'rating', ratingValue: 2, type: 'RATING' as const },
         { optionCode: choice.code, questionCode: 'choice', type: 'SINGLE_CHOICE' as const },
       ],
       correlationId: randomUUID(),
+      cooldownSeconds: 900,
       idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
       locale: 'en' as const,
       publicReference: randomUUID(),

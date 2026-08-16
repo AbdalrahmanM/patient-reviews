@@ -2,7 +2,7 @@
 
 import type { PublicSurveyManifest } from '@medar/types';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getSurveyUiMessages } from '../../../../packages/localization/src/survey-ui';
 
@@ -58,6 +58,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify({ data: { submissionAvailability: { status: 'AVAILABLE' } } }), {
+      status: 200,
+    }),
+  );
+});
+
 describe('public survey submission UX', () => {
   it.each([
     ['tr', 'ltr'],
@@ -65,8 +73,16 @@ describe('public survey submission UX', () => {
     ['ar', 'rtl'],
   ] as const)(
     'renders %s using %s direction and exposes all language choices',
-    (locale, direction) => {
+    async (locale, direction) => {
       const { container } = render(<PublicSurvey manifest={manifest(locale)} />);
+      await screen.findByRole('button', {
+        name:
+          locale === 'en'
+            ? 'Submit answers'
+            : locale === 'tr'
+              ? 'Yanıtları gönder'
+              : 'إرسال الإجابات',
+      });
       expect(container.querySelector('main')).toHaveAttribute('dir', direction);
       expect(
         screen.getByRole('heading', { level: 1, name: 'Synthetic survey' }),
@@ -79,9 +95,9 @@ describe('public survey submission UX', () => {
     },
   );
 
-  it('enables submission for complete high-score answers without a conditional comment', () => {
+  it('enables submission for complete high-score answers without a conditional comment', async () => {
     render(<PublicSurvey manifest={manifest('en')} />);
-    const submit = screen.getByRole('button', { name: 'Submit answers' });
+    const submit = await screen.findByRole('button', { name: 'Submit answers' });
     expect(submit).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: /5 of 5/u }));
     expect(submit).toBeDisabled();
@@ -90,9 +106,9 @@ describe('public survey submission UX', () => {
     expect(submit).toBeEnabled();
   });
 
-  it('requires a valid conditional comment only while a low score is selected', () => {
+  it('requires a valid conditional comment only while a low score is selected', async () => {
     render(<PublicSurvey manifest={manifest('en')} />);
-    const submit = screen.getByRole('button', { name: 'Submit answers' });
+    const submit = await screen.findByRole('button', { name: 'Submit answers' });
     fireEvent.click(screen.getByRole('radio', { name: /3 of 5/u }));
     fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
     expect(screen.getByRole('group', { name: /Synthetic comment/u })).toBeInTheDocument();
@@ -107,10 +123,21 @@ describe('public survey submission UX', () => {
   });
 
   it('submits rating, choice, and conditional comment once and clears sensitive local state', async () => {
-    const request = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('{}', { status: 200 }));
+    const request = vi.mocked(globalThis.fetch);
+    request
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ data: { submissionAvailability: { status: 'AVAILABLE' } } }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { cooldownExpiresAt: '2026-08-16T12:15:00.000Z' } }), {
+          status: 200,
+        }),
+      );
     render(<PublicSurvey manifest={manifest('en')} />);
+    await screen.findByRole('button', { name: 'Submit answers' });
     expect(screen.queryByRole('group', { name: /Synthetic comment/u })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /2 of 5/u }));
     expect(screen.getByRole('group', { name: /Synthetic comment/u })).toBeInTheDocument();
@@ -120,14 +147,14 @@ describe('public survey submission UX', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit answers' }));
     await waitFor(() => {
-      expect(request).toHaveBeenCalledOnce();
+      expect(request).toHaveBeenCalledTimes(2);
     });
     expect(await screen.findByText('Thank you. Your response was received.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit answers' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Submit answers' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('renders rating labels in numeric order even when the contract arrives out of order', () => {
+  it('renders rating labels in numeric order even when the contract arrives out of order', async () => {
     const value = manifest('en');
     const rating = value.questions[0];
     if (rating === undefined) throw new Error('Rating fixture is missing.');
@@ -148,6 +175,7 @@ describe('public survey submission UX', () => {
         }}
       />,
     );
+    await screen.findByRole('button', { name: 'Submit answers' });
     expect(
       screen
         .getAllByRole('radio')
@@ -162,4 +190,40 @@ describe('public survey submission UX', () => {
       getSurveyUiMessages('en').surveyUnavailable,
     );
   });
+
+  it.each([
+    [
+      'tr',
+      'Teşekkür ederiz. Bu QR kaynağı için kısa süre önce bir değerlendirme gönderdiniz. Yaklaşık 12 dakika sonra yeniden değerlendirme gönderebilirsiniz.',
+    ],
+    [
+      'ar',
+      'شكرًا لك. لقد أرسلت تقييمًا مؤخرًا من هذا الرمز. يمكنك إرسال تقييم جديد بعد حوالي 12 دقيقة.',
+    ],
+    [
+      'en',
+      'Thank you. You recently submitted an evaluation from this QR source. You can submit another evaluation in approximately 12 minutes.',
+    ],
+  ] as const)(
+    'keeps the refreshed %s form unavailable during cooldown',
+    async (locale, message) => {
+      vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              submissionAvailability: {
+                cooldownExpiresAt: new Date(Date.now() + 12 * 60_000).toISOString(),
+                retryAfterSeconds: 720,
+                status: 'COOLDOWN',
+              },
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+      render(<PublicSurvey manifest={manifest(locale)} />);
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    },
+  );
 });

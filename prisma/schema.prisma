@@ -335,6 +335,7 @@ model QrSource {
   lastModifiedBy          InternalUser       @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
   bindings                QrSourceBinding[]
   responses               SurveyResponse[]
+  publicSubmissionGuards  PublicSubmissionGuard[]
 
   @@index([status, administrationReference])
   @@index([removedAt, status, administrationReference])
@@ -503,12 +504,30 @@ model SurveyResponse {
   qrSourceBinding    QrSourceBinding        @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
   answers            SurveyResponseAnswer[]
   followUpCase       FollowUpCase?
+  publicSubmissionGuard PublicSubmissionGuard?
 
   @@index([surveyVersionId, receivedAt])
   @@index([qrSourceId, receivedAt])
   @@index([qrSourceBindingId])
   @@index([receivedAt])
   @@map("survey_response")
+}
+
+model PublicSubmissionGuard {
+  id                  String         @id @default(uuid()) @db.Uuid
+  anonymousClientHash String         @map("anonymous_client_hash") @db.Char(64)
+  qrSourceId          String         @map("qr_source_id") @db.Uuid
+  responseId          String         @unique @map("response_id") @db.Uuid
+  acceptedAt          DateTime       @map("accepted_at") @db.Timestamptz(6)
+  cooldownExpiresAt   DateTime       @map("cooldown_expires_at") @db.Timestamptz(6)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  qrSource            QrSource       @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  response            SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Restrict)
+
+  @@unique([anonymousClientHash, qrSourceId])
+  @@index([cooldownExpiresAt])
+  @@map("public_submission_guard")
 }
 
 model SurveyResponseAnswer {

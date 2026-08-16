@@ -1,4 +1,6 @@
+import type { ApiEnvironment } from '@medar/config';
 import type {
+  PublicSubmissionAvailability,
   ResponseAcknowledgement,
   ResponseAnswerValue,
   ResponseRepository,
@@ -10,6 +12,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 import { RESPONSE_REPOSITORY } from '../database/database.constants';
 
@@ -22,16 +25,39 @@ import {
   validateAnswers,
 } from './response.domain';
 import type { SubmitResponseDto } from './response.dto';
+import { PublicSubmissionCooldownException } from './response.exception';
 
 @Injectable()
 export class ResponseService {
+  readonly #cooldownSeconds: number;
+
   public constructor(
     @Inject(RESPONSE_REPOSITORY) private readonly repository: ResponseRepository,
-  ) {}
+    config: ConfigService<ApiEnvironment, true>,
+  ) {
+    this.#cooldownSeconds = config.getOrThrow('PUBLIC_SUBMISSION_COOLDOWN_SECONDS', {
+      infer: true,
+    });
+  }
+
+  public async availability(
+    publicSourceReference: string,
+    anonymousClientHash: string,
+    now = new Date(),
+  ): Promise<PublicSubmissionAvailability> {
+    const availability = await this.repository.findSubmissionAvailability(
+      publicSourceReference,
+      anonymousClientHash,
+      now,
+    );
+    if (availability === undefined) throw new NotFoundException('SURVEY_UNAVAILABLE');
+    return availability;
+  }
 
   public async submit(
     publicSourceReference: string,
     idempotencyKey: string | undefined,
+    anonymousClientHash: string,
     body: SubmitResponseDto,
     requestContext: { readonly correlationId: string; readonly requestId: string } = {
       correlationId: 'response-service',
@@ -55,6 +81,8 @@ export class ResponseService {
     }
     const result = await this.repository.persistResponse({
       answers,
+      anonymousClientHash,
+      cooldownSeconds: this.#cooldownSeconds,
       idempotencyKeyHash: hashValue(idempotencyKey),
       locale: body.locale,
       publicReference: generateResponseReference(),
@@ -72,9 +100,17 @@ export class ResponseService {
         throw new ConflictException('STALE_SURVEY_VERSION');
       case 'IDEMPOTENCY_CONFLICT':
         throw new ConflictException('IDEMPOTENCY_CONFLICT');
+      case 'COOLDOWN': {
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((result.cooldownExpiresAt.getTime() - Date.now()) / 1000),
+        );
+        throw new PublicSubmissionCooldownException(result.cooldownExpiresAt, retryAfterSeconds);
+      }
       case 'CREATED':
       case 'REPLAY':
         return {
+          cooldownExpiresAt: result.cooldownExpiresAt,
           receivedAt: result.receivedAt,
           responseReference: result.publicReference,
           status: 'ACCEPTED',

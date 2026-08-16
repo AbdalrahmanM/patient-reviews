@@ -4,6 +4,7 @@ import { ArgumentsHost, Catch, HttpException, type ExceptionFilter } from '@nest
 import type { Response } from 'express';
 
 import { AuthorizationBoundaryException } from '../authorization/authorization.exception';
+import { PublicSubmissionCooldownException } from '../responses/response.exception';
 import { AdministrationConflictException } from '../users/administration.exception';
 
 import type { CorrelatedRequest } from './request-context';
@@ -14,6 +15,10 @@ const errorCodeForException = (exception: unknown, status: number): string => {
   }
 
   if (exception instanceof AdministrationConflictException) {
+    return exception.safeErrorCode;
+  }
+
+  if (exception instanceof PublicSubmissionCooldownException) {
     return exception.safeErrorCode;
   }
 
@@ -51,6 +56,10 @@ export class SafeExceptionFilter implements ExceptionFilter {
               : toSafeErrorMessage(exception),
       },
     };
+
+    if (exception instanceof PublicSubmissionCooldownException) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
 
     response.status(status).json(body);
   }

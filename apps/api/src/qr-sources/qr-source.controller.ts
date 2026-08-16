@@ -22,7 +22,9 @@ import {
   RequirePermission,
 } from '../authorization/authorization.decorators';
 import { AuthorizationGuard } from '../authorization/authorization.guard';
-import type { AuthorizedRequest } from '../http/request-context';
+import type { AuthorizedRequest, CorrelatedRequest } from '../http/request-context';
+import { PublicClientService } from '../responses/public-client.service';
+import { ResponseService } from '../responses/response.service';
 
 import { isPublicSourceReference } from './qr-source.domain';
 import {
@@ -296,12 +298,17 @@ export class QrSourceAdminController {
 
 @Controller('public/survey-sources')
 export class PublicSurveySourceController {
-  public constructor(private readonly sources: QrSourceService) {}
+  public constructor(
+    private readonly sources: QrSourceService,
+    private readonly responses: ResponseService,
+    private readonly publicClients: PublicClientService,
+  ) {}
 
   @Get(':publicSourceReference')
   public async resolve(
     @Param('publicSourceReference') publicSourceReference: string,
     @Query() query: PublicManifestQueryDto,
+    @Req() request: CorrelatedRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiSuccess<unknown>> {
     response.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -312,6 +319,12 @@ export class PublicSurveySourceController {
     if (!isPublicSourceReference(publicSourceReference)) {
       throw new NotFoundException('Survey source is unavailable.');
     }
-    return success(await this.sources.resolve(publicSourceReference, query.locale));
+    const manifest = await this.sources.resolve(publicSourceReference, query.locale);
+    const client = this.publicClients.identify(request, response);
+    const submissionAvailability = await this.responses.availability(
+      publicSourceReference,
+      client.hash,
+    );
+    return success({ ...manifest, submissionAvailability });
   }
 }

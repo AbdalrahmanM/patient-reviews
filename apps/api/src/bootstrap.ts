@@ -27,6 +27,7 @@ export const configureApiApplication = (
       'x-request-id',
     ],
     methods: ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'],
+    exposedHeaders: ['retry-after'],
     origin: environment.API_CORS_ORIGINS,
   });
   application.use(

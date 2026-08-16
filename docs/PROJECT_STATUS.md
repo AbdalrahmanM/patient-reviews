@@ -68,6 +68,8 @@ The project owner explicitly approved the verified Phase 4A through Phase 4C1 im
 
 Phase 5A implements anonymous typed response submission, immutable survey-version/QR attribution, validation, conditional comments, idempotency, persistence, and safe acknowledgement. Phase 5B implements synchronous atomic low-rating Case creation, priority/lifecycle/authorization rules, audit/outbox evidence, and a daily-alert batch foundation. Phase 5C1 implements the protected localized Case queue, detail, filtering, and lifecycle UI.
 
+The 2026-08-16 duplicate-prevention increment keeps exact-operation idempotency and browser/QR cooldown separate. It adds a hashed anonymous public-client signal, additive durable guard, configurable 900-second stable-source window, concurrency-safe enforcement, server-authoritative refresh state, and localized TR/AR/EN cooldown UX. It adds no IP identity, fingerprinting, historical-response mutation, Pilot deployment, or Pilot migration application.
+
 The focused readiness audit found no remaining first-pilot product implementation blocker. All-response administration, analytics/reporting, production notification delivery, automated alert scheduling, contact collection, and external integrations remain deferred. Real patient collection is still prohibited until DEC-032 and privacy/legal/content approvals are complete and a secured pilot environment passes its target smoke test. See `docs/phase-5/PHASE_5_IMPLEMENTATION_CLOSURE.md`.
 
 ## Open production and pilot gates

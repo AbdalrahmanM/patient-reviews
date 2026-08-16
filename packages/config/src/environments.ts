@@ -57,6 +57,9 @@ const corsOriginsSchema = z
 const booleanStringSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const positiveSecondsSchema = numericStringSchema.pipe(z.number().int().positive().max(31_536_000));
+const publicSubmissionCooldownSchema = numericStringSchema.pipe(
+  z.number().int().min(1).max(86_400),
+);
 
 const absoluteHttpUrlSchema = z.url().refine((value) => {
   const protocol = new URL(value).protocol;
@@ -107,6 +110,7 @@ const apiEnvironmentSchema = z
     ENTRA_STEP_UP_REDIRECT_URI: absoluteHttpUrlSchema,
     ENTRA_TENANT_ID: uuidSchema,
     NODE_ENV: nodeEnvironmentSchema,
+    PUBLIC_SUBMISSION_COOLDOWN_SECONDS: publicSubmissionCooldownSchema.default(900),
     PUBLIC_SURVEY_BASE_URL: publicSurveyBaseUrlSchema,
     STAFF_DEFAULT_RETURN_PATH: localPathSchema,
     STAFF_WEB_ORIGIN: httpOriginSchema,
@@ -284,6 +288,7 @@ export const parseApiEnvironment = (source: EnvironmentSource): ApiEnvironment =
       'ENTRA_STEP_UP_REDIRECT_URI',
       'ENTRA_TENANT_ID',
       'NODE_ENV',
+      'PUBLIC_SUBMISSION_COOLDOWN_SECONDS',
       'PUBLIC_SURVEY_BASE_URL',
       'STAFF_DEFAULT_RETURN_PATH',
       'STAFF_WEB_ORIGIN',

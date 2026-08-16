@@ -99,6 +99,12 @@ On 2026-08-01 the project owner reviewed the Phase 1A, Phase 1B, and Phase 1C de
 | --- | --- | --- | --- | --- | --- |
 | DL-062 | 2026-08-09 | Resolve Phase 5B portions of DEC-018/019 with Europe/Istanbul creation days, 00:05 next-day eligibility, creation-day-only membership, canonical role/scope recipient resolution, safe unresolved-recipient evidence, idempotent batches, and no production delivery or escalation. | Approved | Project owner | Production provider/sender/addresses/scheduler infrastructure and later retry/delivery operations remain deferred. |
 
+## Public duplicate-submission decision approved on 2026-08-16
+
+| ID | Date | Decision | Status | Authority | Notes |
+| --- | --- | --- | --- | --- | --- |
+| DL-063 | 2026-08-16 | Use separate database-authoritative UUID-v4 idempotency and anonymous-browser cooldown layers; block the same browser plus stable QR source for 15 minutes, allow different sources immediately, and do not use IP or fingerprinting as identity. | Approved | Project-owner duplicate-prevention task | Closes the 15-minute cooldown, stable-source key, anonymous-cookie, and replay semantics within DEC-025; final production abuse retention/CAPTCHA/rate-limit parameters remain open. |
+
 ## Decision-recording procedure
 
 1. Reference the related open-question ID and source section.

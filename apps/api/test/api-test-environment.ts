@@ -31,6 +31,7 @@ export const apiTestEnvironment: ApiEnvironment = {
   ENTRA_STEP_UP_REDIRECT_URI: 'http://127.0.0.1:3001/api/v1/auth/step-up/callback',
   ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
   NODE_ENV: 'test',
+  PUBLIC_SUBMISSION_COOLDOWN_SECONDS: 900,
   STAFF_DEFAULT_RETURN_PATH: '/tr/staff',
   STAFF_WEB_ORIGIN: 'http://localhost:3000',
 };

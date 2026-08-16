@@ -1,6 +1,7 @@
 import type {
   PersistResponseInput,
   PersistResponseResult,
+  PublicSubmissionAvailability,
   ResponseRepository,
   ResponseSubmissionContext,
   EvaluationDetail,
@@ -72,6 +73,45 @@ export class PrismaResponseRepository implements ResponseRepository {
               threshold: version.conditionalPolicy.threshold,
             },
           }),
+    };
+  }
+
+  public async findSubmissionAvailability(
+    publicSourceReference: string,
+    anonymousClientHash: string,
+    now: Date,
+  ): Promise<PublicSubmissionAvailability | undefined> {
+    const source = await this.client.qrSource.findFirst({
+      select: {
+        publicSubmissionGuards: {
+          select: { cooldownExpiresAt: true },
+          where: { anonymousClientHash },
+        },
+      },
+      where: {
+        publicReference: publicSourceReference,
+        removedAt: null,
+        status: 'ACTIVE',
+        bindings: {
+          some: {
+            endedAt: null,
+            surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
+          },
+        },
+      },
+    });
+    if (source === null) return undefined;
+    const guard = source.publicSubmissionGuards[0];
+    if (guard === undefined || guard.cooldownExpiresAt.getTime() <= now.getTime()) {
+      return { status: 'AVAILABLE' };
+    }
+    return {
+      cooldownExpiresAt: guard.cooldownExpiresAt,
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((guard.cooldownExpiresAt.getTime() - now.getTime()) / 1000),
+      ),
+      status: 'COOLDOWN',
     };
   }
 
@@ -266,16 +306,23 @@ export class PrismaResponseRepository implements ResponseRepository {
     };
   }
 
-  public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {
+  public async persistResponse(
+    input: PersistResponseInput,
+    serializationRetries = 0,
+  ): Promise<PersistResponseResult> {
     try {
       return await this.client.$transaction(
         async (transaction) => {
           const previous = await transaction.surveyResponse.findUnique({
+            include: { publicSubmissionGuard: true },
             where: { idempotencyKeyHash: input.idempotencyKeyHash },
           });
           if (previous !== null)
             return previous.requestPayloadHash === input.requestPayloadHash
               ? {
+                  cooldownExpiresAt:
+                    previous.publicSubmissionGuard?.cooldownExpiresAt ??
+                    new Date(previous.receivedAt.getTime() + input.cooldownSeconds * 1000),
                   outcome: 'REPLAY' as const,
                   publicReference: previous.publicReference,
                   receivedAt: previous.receivedAt,
@@ -318,6 +365,20 @@ export class PrismaResponseRepository implements ResponseRepository {
           if (binding === undefined) return { outcome: 'UNAVAILABLE' as const };
           if (binding.surveyVersion.publicReference !== input.surveyVersionReference)
             return { outcome: 'STALE_VERSION' as const };
+          const guard = await transaction.publicSubmissionGuard.findUnique({
+            where: {
+              anonymousClientHash_qrSourceId: {
+                anonymousClientHash: input.anonymousClientHash,
+                qrSourceId: current.id,
+              },
+            },
+          });
+          if (guard !== null && guard.cooldownExpiresAt.getTime() > input.receivedAt.getTime()) {
+            return {
+              cooldownExpiresAt: guard.cooldownExpiresAt,
+              outcome: 'COOLDOWN' as const,
+            };
+          }
           const questions = new Map(
             binding.surveyVersion.questions.map((question) => [question.code, question]),
           );
@@ -356,6 +417,29 @@ export class PrismaResponseRepository implements ResponseRepository {
               receivedAt: input.receivedAt,
               requestPayloadHash: input.requestPayloadHash,
               surveyVersionId: binding.surveyVersion.id,
+            },
+          });
+          const cooldownExpiresAt = new Date(
+            input.receivedAt.getTime() + input.cooldownSeconds * 1000,
+          );
+          await transaction.publicSubmissionGuard.upsert({
+            create: {
+              acceptedAt: input.receivedAt,
+              anonymousClientHash: input.anonymousClientHash,
+              cooldownExpiresAt,
+              qrSourceId: current.id,
+              responseId: created.id,
+            },
+            update: {
+              acceptedAt: input.receivedAt,
+              cooldownExpiresAt,
+              responseId: created.id,
+            },
+            where: {
+              anonymousClientHash_qrSourceId: {
+                anonymousClientHash: input.anonymousClientHash,
+                qrSourceId: current.id,
+              },
             },
           });
           const ratingAnswers = await transaction.surveyResponseAnswer.findMany({
@@ -448,6 +532,7 @@ export class PrismaResponseRepository implements ResponseRepository {
             });
           }
           return {
+            cooldownExpiresAt,
             outcome: 'CREATED' as const,
             publicReference: created.publicReference,
             receivedAt: created.receivedAt,
@@ -463,16 +548,23 @@ export class PrismaResponseRepository implements ResponseRepository {
         (error.code === 'P2002' || error.code === 'P2034')
       ) {
         const previous = await this.client.surveyResponse.findUnique({
+          include: { publicSubmissionGuard: true },
           where: { idempotencyKeyHash: input.idempotencyKeyHash },
         });
         if (previous !== null)
           return previous.requestPayloadHash === input.requestPayloadHash
             ? {
+                cooldownExpiresAt:
+                  previous.publicSubmissionGuard?.cooldownExpiresAt ??
+                  new Date(previous.receivedAt.getTime() + input.cooldownSeconds * 1000),
                 outcome: 'REPLAY',
                 publicReference: previous.publicReference,
                 receivedAt: previous.receivedAt,
               }
             : { outcome: 'IDEMPOTENCY_CONFLICT' };
+        if (error.code === 'P2034' && serializationRetries < 3) {
+          return this.persistResponse(input, serializationRetries + 1);
+        }
       }
       throw error;
     }

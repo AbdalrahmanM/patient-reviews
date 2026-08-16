@@ -48,8 +48,9 @@ These are implementation controls, not approved hospital governance values. Real
 
 ## Phase 4B public distribution addition
 
-| Variable                 | Consumer | Required or behavior                                                                                                                                                                         | Exposure    |
-| ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `PUBLIC_SURVEY_BASE_URL` | API      | Exact public web origin used to construct `/survey/{opaqueReference}`; production HTTPS required; HTTP allowed only for localhost development/test; no credentials, path, query, or fragment | Server only |
+| Variable                             | Consumer | Required or behavior                                                                                                                                                                         | Exposure             |
+| ------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `PUBLIC_SURVEY_BASE_URL`             | API      | Exact public web origin used to construct `/survey/{opaqueReference}`; production HTTPS required; HTTP allowed only for localhost development/test; no credentials, path, query, or fragment | Server only          |
+| `PUBLIC_SUBMISSION_COOLDOWN_SECONDS` | API      | Positive whole seconds, maximum 86400; defaults to `900` (15 minutes)                                                                                                                        | Server configuration |
 
 The committed example is synthetic localhost. Callers, host headers, and query parameters cannot override this origin.

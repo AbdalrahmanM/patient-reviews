@@ -32,6 +32,8 @@ export interface ResponseSubmissionContext {
 
 export interface PersistResponseInput {
   readonly answers: readonly ResponseAnswerValue[];
+  readonly anonymousClientHash: string;
+  readonly cooldownSeconds: number;
   readonly idempotencyKeyHash: string;
   readonly locale: Locale;
   readonly publicReference: string;
@@ -48,13 +50,31 @@ export type PersistResponseResult =
       readonly outcome: 'CREATED' | 'REPLAY';
       readonly publicReference: string;
       readonly receivedAt: Date;
+      readonly cooldownExpiresAt: Date;
+    }
+  | {
+      readonly outcome: 'COOLDOWN';
+      readonly cooldownExpiresAt: Date;
     }
   | { readonly outcome: 'IDEMPOTENCY_CONFLICT' | 'UNAVAILABLE' | 'STALE_VERSION' };
+
+export type PublicSubmissionAvailability =
+  | { readonly status: 'AVAILABLE' }
+  | {
+      readonly cooldownExpiresAt: Date;
+      readonly retryAfterSeconds: number;
+      readonly status: 'COOLDOWN';
+    };
 
 export interface ResponseRepository {
   findSubmissionContext(
     publicSourceReference: string,
   ): Promise<ResponseSubmissionContext | undefined>;
+  findSubmissionAvailability(
+    publicSourceReference: string,
+    anonymousClientHash: string,
+    now: Date,
+  ): Promise<PublicSubmissionAvailability | undefined>;
   persistResponse(input: PersistResponseInput): Promise<PersistResponseResult>;
   findEvaluation(
     reference: string,
@@ -116,6 +136,7 @@ export interface EvaluationListQuery {
 }
 
 export interface ResponseAcknowledgement {
+  readonly cooldownExpiresAt: Date;
   readonly receivedAt: Date;
   readonly responseReference: string;
   readonly status: 'ACCEPTED';

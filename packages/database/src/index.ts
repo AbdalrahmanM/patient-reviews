@@ -80,6 +80,7 @@ import type {
   ResponseSubmissionContext,
   PersistResponseInput,
   PersistResponseResult,
+  PublicSubmissionAvailability,
   CaseRepository,
   CaseDetail,
   CaseListQuery,
@@ -292,6 +293,18 @@ export class DatabaseClient
     publicSourceReference: string,
   ): Promise<ResponseSubmissionContext | undefined> {
     return this.#responseRepository.findSubmissionContext(publicSourceReference);
+  }
+
+  public async findSubmissionAvailability(
+    publicSourceReference: string,
+    anonymousClientHash: string,
+    now: Date,
+  ): Promise<PublicSubmissionAvailability | undefined> {
+    return this.#responseRepository.findSubmissionAvailability(
+      publicSourceReference,
+      anonymousClientHash,
+      now,
+    );
   }
 
   public async persistResponse(input: PersistResponseInput): Promise<PersistResponseResult> {

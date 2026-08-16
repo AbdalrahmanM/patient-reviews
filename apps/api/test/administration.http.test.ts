@@ -5,6 +5,7 @@ import type {
   AuthorizationRepository,
   AuthorizationSnapshot,
   QrSourceRepository,
+  ResponseRepository,
   SurveyRepository,
   VerifiedRequestPrincipal,
 } from '@medar/types';
@@ -25,6 +26,7 @@ import {
   AUTHORIZATION_REPOSITORY,
   DATABASE_PORT,
   QR_SOURCE_REPOSITORY,
+  RESPONSE_REPOSITORY,
   SURVEY_REPOSITORY,
 } from '../src/database/database.constants';
 
@@ -273,6 +275,21 @@ const createApplication = async (input?: {
       Promise.resolve('APPLIED'),
     ),
   } satisfies QrSourceRepository;
+  const responseRepository = {
+    findEvaluation: vi.fn<ResponseRepository['findEvaluation']>(() => Promise.resolve(undefined)),
+    findSubmissionAvailability: vi.fn<ResponseRepository['findSubmissionAvailability']>(() =>
+      Promise.resolve({ status: 'AVAILABLE' }),
+    ),
+    findSubmissionContext: vi.fn<ResponseRepository['findSubmissionContext']>(() =>
+      Promise.resolve(undefined),
+    ),
+    listEvaluations: vi.fn<ResponseRepository['listEvaluations']>(() =>
+      Promise.resolve({ items: [] }),
+    ),
+    persistResponse: vi.fn<ResponseRepository['persistResponse']>(() =>
+      Promise.resolve({ outcome: 'UNAVAILABLE' }),
+    ),
+  } satisfies ResponseRepository;
   const moduleReference = await Test.createTestingModule({
     imports: [AppModule.register(environment)],
   })
@@ -290,6 +307,8 @@ const createApplication = async (input?: {
     .useValue(surveyRepository)
     .overrideProvider(QR_SOURCE_REPOSITORY)
     .useValue(qrSourceRepository)
+    .overrideProvider(RESPONSE_REPOSITORY)
+    .useValue(responseRepository)
     .compile();
   const application = moduleReference.createNestApplication<NestExpressApplication>();
   configureApiApplication(application, environment);
@@ -697,7 +716,7 @@ describe('administration HTTP boundary', () => {
       .expect(403);
   });
 
-  it('resolves only allowlisted localized public manifests without cookies or mutations', async () => {
+  it('resolves localized public bootstrap with a dedicated anonymous cookie', async () => {
     const application = await createApplication();
     const server = application.getHttpServer();
     const publicReference = `qrs_${'a'.repeat(43)}`;
@@ -706,7 +725,18 @@ describe('administration HTTP boundary', () => {
       .expect(200);
     expect(JSON.stringify(arabic.body)).toMatch(/"direction":"rtl".*"locale":"ar"/u);
     expect(arabic.headers['cache-control']).toContain('no-store');
-    expect(arabic.headers['set-cookie']).toBeUndefined();
+    expect(arabic.headers['set-cookie']?.[0]).toContain('m_pc=');
+    expect(arabic.headers['set-cookie']?.[0]).toContain('HttpOnly');
+    expect(arabic.body).toMatchObject({
+      data: { submissionAvailability: { status: 'AVAILABLE' } },
+    });
+    const publicCookie = String(arabic.headers['set-cookie']?.[0]).split(';')[0];
+    if (publicCookie === undefined) throw new Error('Expected the public client cookie.');
+    const revisit = await request(server)
+      .get(`/api/v1/public/survey-sources/${publicReference}?locale=en`)
+      .set('Cookie', publicCookie)
+      .expect(200);
+    expect(revisit.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(arabic.body)).not.toMatch(
       /administrationReference|database|createdBy|departmentReference|token|session/iu,
     );

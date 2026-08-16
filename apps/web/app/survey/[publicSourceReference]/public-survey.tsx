@@ -1,13 +1,36 @@
 'use client';
-import type { Locale, PublicSurveyManifest, ResponseAnswerValue } from '@medar/types';
+import type {
+  Locale,
+  PublicSubmissionAvailability,
+  PublicSurveyManifest,
+  ResponseAcknowledgement,
+  ResponseAnswerValue,
+} from '@medar/types';
 import Image from 'next/image';
 import type { ReactElement } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const copy: Readonly<
-  Record<Locale, Record<'error' | 'notice' | 'retry' | 'submit' | 'submitting' | 'success', string>>
+  Record<
+    Locale,
+    Record<
+      | 'checking'
+      | 'cooldown'
+      | 'error'
+      | 'notice'
+      | 'retry'
+      | 'submit'
+      | 'submitting'
+      | 'success'
+      | 'unavailable',
+      string
+    >
+  >
 > = {
   en: {
+    checking: 'Checking whether this survey is ready…',
+    cooldown:
+      'Thank you. You recently submitted an evaluation from this QR source. You can submit another evaluation in approximately {minutes} minutes.',
     error:
       'Your response was not accepted. Check your answers or scan the current QR code and try again.',
     notice: 'Your answers are submitted anonymously. Do not include contact details in comments.',
@@ -15,8 +38,12 @@ const copy: Readonly<
     submit: 'Submit answers',
     submitting: 'Submitting…',
     success: 'Thank you. Your response was received.',
+    unavailable: 'The survey could not be loaded safely. Scan the current QR code and try again.',
   },
   tr: {
+    checking: 'Anketin hazır olup olmadığı kontrol ediliyor…',
+    cooldown:
+      'Teşekkür ederiz. Bu QR kaynağı için kısa süre önce bir değerlendirme gönderdiniz. Yaklaşık {minutes} dakika sonra yeniden değerlendirme gönderebilirsiniz.',
     error:
       'Yanıtınız kabul edilmedi. Yanıtları kontrol edin veya güncel QR kodunu tarayıp yeniden deneyin.',
     notice: 'Yanıtlarınız anonim olarak gönderilir. Yorumlara iletişim bilgisi eklemeyin.',
@@ -24,15 +51,39 @@ const copy: Readonly<
     submit: 'Yanıtları gönder',
     submitting: 'Gönderiliyor…',
     success: 'Teşekkürler. Yanıtınız alındı.',
+    unavailable: 'Anket güvenli şekilde yüklenemedi. Güncel QR kodunu tarayıp yeniden deneyin.',
   },
   ar: {
+    checking: 'جارٍ التحقق من جاهزية الاستبيان…',
+    cooldown:
+      'شكرًا لك. لقد أرسلت تقييمًا مؤخرًا من هذا الرمز. يمكنك إرسال تقييم جديد بعد حوالي {minutes} دقيقة.',
     error: 'لم يتم قبول إجابتك. تحقق من الإجابات أو امسح رمز QR الحالي ثم أعد المحاولة.',
     notice: 'تُرسل إجاباتك دون الكشف عن هويتك. لا تضف بيانات اتصال في التعليقات.',
     retry: 'إعادة المحاولة',
     submit: 'إرسال الإجابات',
     submitting: 'جارٍ الإرسال…',
     success: 'شكرًا لك. تم استلام إجابتك.',
+    unavailable: 'تعذر تحميل الاستبيان بأمان. امسح رمز QR الحالي ثم أعد المحاولة.',
   },
+};
+
+const parseAvailability = (value: unknown): PublicSubmissionAvailability | undefined => {
+  if (typeof value !== 'object' || value === null || !('status' in value)) return undefined;
+  if (value.status === 'AVAILABLE') return { status: 'AVAILABLE' };
+  if (
+    value.status === 'COOLDOWN' &&
+    'cooldownExpiresAt' in value &&
+    typeof value.cooldownExpiresAt === 'string' &&
+    'retryAfterSeconds' in value &&
+    typeof value.retryAfterSeconds === 'number'
+  ) {
+    return {
+      cooldownExpiresAt: new Date(value.cooldownExpiresAt),
+      retryAfterSeconds: value.retryAfterSeconds,
+      status: 'COOLDOWN',
+    };
+  }
+  return undefined;
 };
 
 export const PublicSurvey = ({
@@ -47,9 +98,11 @@ export const PublicSurvey = ({
   const [ratings, setRatings] = useState<Readonly<Record<string, number>>>({});
   const [choices, setChoices] = useState<Readonly<Record<string, string>>>({});
   const [comments, setComments] = useState<Readonly<Record<string, string>>>({});
-  const [submission, setSubmission] = useState<'editing' | 'submitting' | 'error' | 'success'>(
-    'editing',
-  );
+  const [submission, setSubmission] = useState<
+    'checking' | 'cooldown' | 'editing' | 'submitting' | 'error' | 'success' | 'unavailable'
+  >(preview ? 'editing' : 'checking');
+  const [cooldownExpiresAt, setCooldownExpiresAt] = useState<Date | undefined>();
+  const [clock, setClock] = useState(() => Date.now());
   const idempotencyKey = useRef<string | undefined>(undefined);
   const policy = manifest.conditionalCommentPolicy;
   const showConditional = useMemo(
@@ -73,6 +126,101 @@ export const PublicSurvey = ({
       }),
     [choices, comments, manifest.questions, policy, ratings, showConditional],
   );
+
+  const loadAvailability = useCallback(async (): Promise<void> => {
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/api/v1/public/survey-sources/${encodeURIComponent(manifest.publicSourceReference)}?locale=${manifest.locale}`,
+        { credentials: 'include', headers: { accept: 'application/json' } },
+      );
+      if (!response.ok) {
+        setSubmission('unavailable');
+        return;
+      }
+      const payload = (await response.json()) as {
+        readonly data?: { readonly submissionAvailability?: unknown };
+      };
+      const availability = parseAvailability(payload.data?.submissionAvailability);
+      if (availability === undefined) {
+        setSubmission('unavailable');
+      } else if (availability.status === 'COOLDOWN') {
+        setCooldownExpiresAt(availability.cooldownExpiresAt);
+        setClock(Date.now());
+        setSubmission('cooldown');
+      } else {
+        setCooldownExpiresAt(undefined);
+        setSubmission('editing');
+      }
+    } catch {
+      setSubmission('unavailable');
+    }
+  }, [apiBaseUrl, manifest.locale, manifest.publicSourceReference]);
+
+  useEffect(() => {
+    if (preview) return;
+    const timer = window.setTimeout(() => {
+      void loadAvailability();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loadAvailability, preview]);
+
+  useEffect(() => {
+    if (submission !== 'cooldown' || cooldownExpiresAt === undefined) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setClock(current);
+      if (current >= cooldownExpiresAt.getTime()) {
+        setSubmission('checking');
+        void loadAvailability();
+      }
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [cooldownExpiresAt, loadAvailability, submission]);
+
+  if (
+    submission === 'checking' ||
+    submission === 'cooldown' ||
+    submission === 'success' ||
+    submission === 'unavailable'
+  ) {
+    const minutes =
+      cooldownExpiresAt === undefined
+        ? 1
+        : Math.max(1, Math.ceil((cooldownExpiresAt.getTime() - clock) / 60_000));
+    const message =
+      submission === 'checking'
+        ? copy[manifest.locale].checking
+        : submission === 'cooldown'
+          ? copy[manifest.locale].cooldown.replace('{minutes}', String(minutes))
+          : submission === 'success'
+            ? copy[manifest.locale].success
+            : copy[manifest.locale].unavailable;
+    return (
+      <main className="unavailable-page" dir={manifest.direction} lang={manifest.locale}>
+        <header className="unavailable-brand">
+          <Image
+            alt="Özel Medar Hastanesi"
+            className="public-survey-logo"
+            height={61}
+            priority
+            src="/brand/medar-logo.png"
+            width={220}
+          />
+        </header>
+        <section className="unavailable-card" aria-live="polite">
+          <span aria-hidden="true" className="unavailable-icon">
+            ✓
+          </span>
+          <h1>{manifest.title}</h1>
+          <p>{message}</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="public-shell" dir={manifest.direction} lang={manifest.locale}>
@@ -123,7 +271,7 @@ export const PublicSurvey = ({
           event.preventDefault();
           void (async (): Promise<void> => {
             if (preview) return;
-            if (!complete || submission === 'submitting' || submission === 'success') return;
+            if (!complete || submission === 'submitting') return;
             setSubmission('submitting');
             idempotencyKey.current ??= crypto.randomUUID();
             const answers: ResponseAnswerValue[] = [];
@@ -148,7 +296,7 @@ export const PublicSurvey = ({
                     locale: manifest.locale,
                     surveyVersionReference: manifest.surveyVersionReference,
                   }),
-                  credentials: 'omit',
+                  credentials: 'include',
                   headers: {
                     'content-type': 'application/json',
                     'idempotency-key': idempotencyKey.current,
@@ -156,9 +304,27 @@ export const PublicSurvey = ({
                   method: 'POST',
                 },
               );
+              if (response.status === 429) {
+                const retryAfter = Number(response.headers.get('retry-after'));
+                if (Number.isFinite(retryAfter) && retryAfter > 0) {
+                  setCooldownExpiresAt(new Date(Date.now() + retryAfter * 1000));
+                  setClock(Date.now());
+                  setSubmission('cooldown');
+                } else {
+                  setSubmission('checking');
+                  void loadAvailability();
+                }
+                return;
+              }
               if (!response.ok) {
                 setSubmission('error');
                 return;
+              }
+              const payload = (await response.json()) as {
+                readonly data?: ResponseAcknowledgement;
+              };
+              if (payload.data?.cooldownExpiresAt !== undefined) {
+                setCooldownExpiresAt(new Date(payload.data.cooldownExpiresAt));
               }
               setRatings({});
               setChoices({});
@@ -272,12 +438,7 @@ export const PublicSurvey = ({
                   : 'معاينة — لن يتم إرسال الردود.'}
             </p>
           ) : null}
-          <button
-            disabled={
-              preview || !complete || submission === 'submitting' || submission === 'success'
-            }
-            type="submit"
-          >
+          <button disabled={preview || !complete || submission === 'submitting'} type="submit">
             {submission === 'submitting'
               ? copy[manifest.locale].submitting
               : submission === 'error'
@@ -287,12 +448,6 @@ export const PublicSurvey = ({
           {submission === 'error' ? (
             <p className="submission-message submission-message-error" role="alert">
               {copy[manifest.locale].error}
-            </p>
-          ) : null}
-          {submission === 'success' ? (
-            <p className="submission-message submission-message-success">
-              <span aria-hidden="true">✓</span>
-              {copy[manifest.locale].success}
             </p>
           ) : null}
         </div>

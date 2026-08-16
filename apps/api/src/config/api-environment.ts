@@ -49,6 +49,9 @@ export const readApiEnvironment = (
   ENTRA_STEP_UP_REDIRECT_URI: config.getOrThrow('ENTRA_STEP_UP_REDIRECT_URI', { infer: true }),
   ENTRA_TENANT_ID: config.getOrThrow('ENTRA_TENANT_ID', { infer: true }),
   NODE_ENV: config.getOrThrow('NODE_ENV', { infer: true }),
+  PUBLIC_SUBMISSION_COOLDOWN_SECONDS: config.getOrThrow('PUBLIC_SUBMISSION_COOLDOWN_SECONDS', {
+    infer: true,
+  }),
   PUBLIC_SURVEY_BASE_URL: config.getOrThrow('PUBLIC_SURVEY_BASE_URL', { infer: true }),
   STAFF_DEFAULT_RETURN_PATH: config.getOrThrow('STAFF_DEFAULT_RETURN_PATH', { infer: true }),
   STAFF_WEB_ORIGIN: config.getOrThrow('STAFF_WEB_ORIGIN', { infer: true }),

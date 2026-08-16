@@ -285,10 +285,38 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
         machineCode: `remove_${randomUUID().replaceAll('-', '')}`,
         publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'x')}`,
       });
+      if (status === 'ACTIVE') {
+        const versionReference = await createPublishedVersion();
+        const contextReference = await createGovernedContext('LOCATION');
+        await expect(
+          repository.bindSource({
+            audit: audit('QR_SOURCE_BOUND', reference),
+            context: { contextReference },
+            createdById: actorId,
+            effectiveFrom: new Date(),
+            expectedVersion: 1,
+            reason: 'INITIAL_ASSIGNMENT',
+            sourceReference: reference,
+            surveyVersionReference: versionReference,
+          }),
+        ).resolves.toBe('APPLIED');
+        await expect(
+          repository.transitionSource({
+            audit: audit('QR_SOURCE_ACTIVATED', reference),
+            expectedVersion: 2,
+            modifiedAt: new Date(),
+            modifiedById: actorId,
+            reason: 'ADMINISTRATIVE',
+            sourceReference: reference,
+            targetStatus: 'ACTIVE',
+          }),
+        ).resolves.toBe('APPLIED');
+        return reference;
+      }
       if (status !== 'INACTIVE')
         await client.qrSource.update({
           data: {
-            ...(status === 'ACTIVE' || status === 'SUSPENDED' ? { activatedAt: new Date() } : {}),
+            ...(status === 'SUSPENDED' ? { activatedAt: new Date() } : {}),
             ...(status === 'RETIRED' ? { retiredAt: new Date() } : {}),
             ...(status === 'SUSPENDED' ? { suspendedAt: new Date() } : {}),
             status,
@@ -297,12 +325,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
         });
       return reference;
     };
-    const active = (
-      await client.qrSource.findFirstOrThrow({
-        select: { administrationReference: true, version: true },
-        where: { status: 'ACTIVE' },
-      })
-    ).administrationReference;
+    const active = await create('ACTIVE');
     const eligible = await Promise.all([
       create('INACTIVE'),
       create('SUSPENDED'),

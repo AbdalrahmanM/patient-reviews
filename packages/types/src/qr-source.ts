@@ -1,3 +1,4 @@
+import type { PublicSubmissionAvailability } from './response';
 import type { SurveyAuditInput, SurveyCategory } from './survey';
 
 type Locale = 'tr' | 'ar' | 'en';
@@ -148,6 +149,10 @@ export interface PublicSurveyManifest {
   readonly surveyVersionReference: string;
   readonly thankYouMessage: string;
   readonly title: string;
+}
+
+export interface PublicSurveyBootstrap extends PublicSurveyManifest {
+  readonly submissionAvailability: PublicSubmissionAvailability;
 }
 
 export type QrSourceMutationResult =

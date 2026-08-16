@@ -1,4 +1,5 @@
 import type { ResponseRepository, ResponseSubmissionContext } from '@medar/types';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -9,6 +10,7 @@ import type { AuthenticationService } from '../src/authentication/authentication
 import { CsrfGuard } from '../src/authentication/csrf.guard';
 import { configureApiApplication } from '../src/bootstrap';
 import { RESPONSE_REPOSITORY } from '../src/database/database.constants';
+import { PublicClientService } from '../src/responses/public-client.service';
 import { ResponseController } from '../src/responses/response.controller';
 import { ResponseService } from '../src/responses/response.service';
 
@@ -40,23 +42,32 @@ const validBody = {
 
 describe('public response HTTP API', () => {
   let application: NestExpressApplication;
+  let persistResponse: ReturnType<typeof vi.fn<ResponseRepository['persistResponse']>>;
   let repository: ResponseRepository;
   beforeEach(async () => {
+    persistResponse = vi.fn(() =>
+      Promise.resolve({
+        cooldownExpiresAt: new Date('2026-08-07T08:15:00Z'),
+        outcome: 'CREATED' as const,
+        publicReference: crypto.randomUUID(),
+        receivedAt: new Date('2026-08-07T08:00:00Z'),
+      }),
+    );
     repository = {
+      findSubmissionAvailability: vi.fn(() => Promise.resolve({ status: 'AVAILABLE' as const })),
       findSubmissionContext: vi.fn(() => Promise.resolve(context)),
-      persistResponse: vi.fn(() =>
-        Promise.resolve({
-          outcome: 'CREATED' as const,
-          publicReference: crypto.randomUUID(),
-          receivedAt: new Date('2026-08-07T08:00:00Z'),
-        }),
-      ),
+      persistResponse,
       findEvaluation: vi.fn(() => Promise.resolve(undefined)),
       listEvaluations: vi.fn(() => Promise.resolve({ items: [] })),
     };
     const module = await Test.createTestingModule({
       controllers: [ResponseController],
-      providers: [ResponseService, { provide: RESPONSE_REPOSITORY, useValue: repository }],
+      providers: [
+        ResponseService,
+        PublicClientService,
+        { provide: RESPONSE_REPOSITORY, useValue: repository },
+        { provide: ConfigService, useValue: new ConfigService(apiTestEnvironment) },
+      ],
     }).compile();
     application = module.createNestApplication<NestExpressApplication>();
     application.useGlobalGuards(
@@ -82,6 +93,10 @@ describe('public response HTTP API', () => {
       .expect(201);
     expect(response.body).toMatchObject({ data: { status: 'ACCEPTED' } });
     expect(JSON.stringify(response.body)).not.toMatch(/bindingId|sourceId|surveyVersionId/u);
+    expect(response.headers['set-cookie']?.[0]).toContain('m_pc=');
+    expect(response.headers['set-cookie']?.[0]).toContain('HttpOnly');
+    expect(response.headers['set-cookie']?.[0]).toContain('SameSite=Lax');
+    expect(response.headers['set-cookie']?.[0]).toContain('Path=/api/v1/public/survey-sources');
   });
   it('rejects missing idempotency, wrong content type, and unknown fields', async () => {
     await request(application.getHttpServer())
@@ -99,6 +114,24 @@ describe('public response HTTP API', () => {
       .set('idempotency-key', crypto.randomUUID())
       .send({ ...validBody, qrSourceId: crypto.randomUUID() })
       .expect(400);
+  });
+  it('returns an explicit retryable cooldown without exposing the anonymous identifier', async () => {
+    persistResponse.mockResolvedValueOnce({
+      cooldownExpiresAt: new Date(Date.now() + 300_000),
+      outcome: 'COOLDOWN',
+    });
+    const rawClient = 'A'.repeat(43);
+    const response = await request(application.getHttpServer())
+      .post(`/api/v1/public/survey-sources/${source}/responses`)
+      .set('Cookie', `m_pc=${rawClient}`)
+      .set('idempotency-key', crypto.randomUUID())
+      .send(validBody)
+      .expect(429);
+    expect(response.headers['retry-after']).toMatch(/^\d+$/u);
+    expect(response.body).toMatchObject({ error: { code: 'PUBLIC_SUBMISSION_COOLDOWN' } });
+    expect(JSON.stringify(response.body)).not.toContain(rawClient);
+    const persisted = persistResponse.mock.calls[0]?.[0];
+    expect(persisted?.anonymousClientHash).toMatch(/^[0-9a-f]{64}$/u);
   });
   it('has no public update or delete endpoint', async () => {
     await request(application.getHttpServer())
