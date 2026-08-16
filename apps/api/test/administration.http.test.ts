@@ -259,6 +259,7 @@ const createApplication = async (input?: {
       Promise.resolve([]),
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
+    removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),
     ),
@@ -672,6 +673,9 @@ describe('administration HTTP boundary', () => {
         .send({ expectedVersion, reason: 'ADMINISTRATIVE' })
         .expect(201, { data: { status } });
     }
+    await headers(request(server).post('/api/v1/admin/qr-sources/bulk-remove'))
+      .send({ sources: [{ expectedVersion: 7, reference: targetUserId }] })
+      .expect(201, { data: { removed: 1 } });
     const rotated = await headers(
       request(server).post(`/api/v1/admin/qr-sources/${targetUserId}/rotate-public-reference`),
     )

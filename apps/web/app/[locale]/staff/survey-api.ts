@@ -662,6 +662,14 @@ export class SurveyAdministrationApi {
       },
     );
   }
+  public removeQrSources(
+    sources: readonly { readonly expectedVersion: number; readonly reference: string }[],
+  ): Promise<unknown> {
+    return this.request('/api/v1/admin/qr-sources/bulk-remove', (value) => value, {
+      body: JSON.stringify({ sources }),
+      method: 'POST',
+    });
+  }
   public bind(
     sourceReference: string,
     surveyVersionReference: string,
@@ -764,6 +772,9 @@ const parseQrSummary = (value: unknown): QrSourceSummaryContract => {
     status: choice(row['status'], ['INACTIVE', 'ACTIVE', 'SUSPENDED', 'RETIRED']),
     updatedAt: date(row['updatedAt']),
     version: number(row['version']),
+    ...(row['currentBinding'] === undefined || row['currentBinding'] === null
+      ? {}
+      : { currentBinding: parseBinding(row['currentBinding']) }),
   };
 };
 const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {

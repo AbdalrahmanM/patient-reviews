@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsBoolean,
   IsIn,
   IsInt,
@@ -75,6 +77,19 @@ export class VersionPreconditionDto {
   @IsInt()
   @Min(1)
   public expectedVersion!: number;
+}
+
+export class RemoveQrSourceItemDto extends VersionPreconditionDto {
+  @IsUUID('4')
+  public reference!: string;
+}
+
+export class RemoveQrSourcesDto {
+  @ArrayMaxSize(50)
+  @ArrayMinSize(1)
+  @Type(() => RemoveQrSourceItemDto)
+  @ValidateNested({ each: true })
+  public sources!: RemoveQrSourceItemDto[];
 }
 
 export class QrDistributionContextDto {

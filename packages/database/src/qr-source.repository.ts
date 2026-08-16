@@ -12,6 +12,7 @@ import type {
   QrSourcePageContract,
   QrSourcePageQuery,
   QrSourceRepository,
+  RemoveQrSourcesPersistenceInput,
   RotateQrSourceReferencePersistenceInput,
   SurveyAuditInput,
   TransitionQrSourcePersistenceInput,
@@ -344,7 +345,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
         ? {}
         : { cursor: { administrationReference: query.cursor }, skip: 1 }),
       take: query.limit + 1,
-      where: query.status === undefined ? {} : { status: query.status },
+      where: { removedAt: null, ...(query.status === undefined ? {} : { status: query.status }) },
     });
     const hasMore = rows.length > query.limit;
     const items = rows.slice(0, query.limit).map(toSource);
@@ -358,7 +359,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
   public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {
     const source = await this.client.qrSource.findUnique({
       include: sourceInclude,
-      where: { administrationReference: reference },
+      where: { administrationReference: reference, removedAt: null },
     });
     return source === null ? undefined : toSource(source);
   }
@@ -448,6 +449,25 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             },
           });
           if (governedContext === null) return 'CONTEXT_UNAVAILABLE';
+          await transaction.$queryRaw<readonly { acquired: number }[]>`
+            SELECT 1::integer AS acquired
+            FROM (SELECT pg_advisory_xact_lock(hashtextextended(
+              ${`${surveyVersion.id}:${governedContext.id}`}, 0
+            ))) AS duplicate_lock
+          `;
+          const duplicate = await transaction.qrSourceBinding.findFirst({
+            where: {
+              contextId: governedContext.id,
+              endedAt: null,
+              qrSource: {
+                id: { not: current.id },
+                removedAt: null,
+                status: { in: ['ACTIVE', 'INACTIVE', 'SUSPENDED'] },
+              },
+              surveyVersionId: surveyVersion.id,
+            },
+          });
+          if (duplicate !== null) return 'DUPLICATE';
           await transaction.qrSourceBinding.updateMany({
             data: { endedAt: input.effectiveFrom },
             where: { endedAt: null, qrSourceId: current.id },
@@ -552,6 +572,57 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     });
   }
 
+  public async removeSources(
+    input: RemoveQrSourcesPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.client.$transaction(
+      async (transaction) => {
+        const references = [...new Set(input.sourceReferences)].sort();
+        const sources = await transaction.qrSource.findMany({
+          where: { administrationReference: { in: references }, removedAt: null },
+        });
+        if (sources.length !== references.length) return 'NOT_FOUND';
+        for (const source of sources.sort((left, right) => left.id.localeCompare(right.id))) {
+          await lockSource(transaction, source.id);
+        }
+        const current = await transaction.qrSource.findMany({
+          where: { administrationReference: { in: references }, removedAt: null },
+        });
+        if (
+          current.length !== references.length ||
+          current.some(
+            (source) =>
+              source.status === 'ACTIVE' ||
+              input.expectedVersions[source.administrationReference] !== source.version,
+          )
+        )
+          return 'CONFLICT';
+        const ids = current.map((source) => source.id);
+        await transaction.qrSourceBinding.updateMany({
+          data: { endedAt: input.removedAt },
+          where: { endedAt: null, qrSourceId: { in: ids } },
+        });
+        for (const source of current) {
+          await transaction.qrSource.update({
+            data: {
+              lastModifiedById: input.modifiedById,
+              lifecycleReason: 'ADMINISTRATIVE',
+              removedAt: input.removedAt,
+              retiredAt: source.retiredAt ?? input.removedAt,
+              status: 'RETIRED',
+              updatedAt: input.removedAt,
+              version: { increment: 1 },
+            },
+            where: { id: source.id },
+          });
+        }
+        for (const event of input.audits) await appendRequiredAudit(transaction, event);
+        return 'APPLIED';
+      },
+      { isolationLevel: 'Serializable' },
+    );
+  }
+
   public async rotatePublicReference(
     input: RotateQrSourceReferencePersistenceInput,
   ): Promise<QrSourceMutationResult> {
@@ -597,7 +668,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           },
         },
       },
-      where: { publicReference, status: 'ACTIVE' },
+      where: { publicReference, removedAt: null, status: 'ACTIVE' },
     });
     if (source?.bindings.length !== 1) return undefined;
     const binding = source.bindings[0];

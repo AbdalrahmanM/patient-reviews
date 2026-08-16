@@ -46,6 +46,7 @@ export interface QrSourceSummaryContract {
   readonly status: QrSourceStatus;
   readonly updatedAt: Date;
   readonly version: number;
+  readonly currentBinding?: QrSourceBindingContract;
 }
 
 export interface QrSourceDetailContract extends QrSourceSummaryContract {
@@ -54,6 +55,14 @@ export interface QrSourceDetailContract extends QrSourceSummaryContract {
   readonly lifecycleReason?: QrLifecycleReason;
   readonly retiredAt?: Date;
   readonly suspendedAt?: Date;
+}
+
+export interface RemoveQrSourcesPersistenceInput {
+  readonly audits: readonly SurveyAuditInput[];
+  readonly expectedVersions: Readonly<Record<string, number>>;
+  readonly modifiedById: string;
+  readonly removedAt: Date;
+  readonly sourceReferences: readonly string[];
 }
 
 export interface QrSourcePageQuery {
@@ -211,6 +220,7 @@ export interface QrSourceRepository {
   listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
   listGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
   listAllGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
+  removeSources(input: RemoveQrSourcesPersistenceInput): Promise<QrSourceMutationResult>;
   createGovernedContext(
     input: ManageDistributionContextPersistenceInput,
   ): Promise<QrSourceMutationResult>;

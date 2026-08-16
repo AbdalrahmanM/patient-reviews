@@ -64,6 +64,7 @@ const repository = (): TestRepository => {
       Promise.resolve([]),
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
+    removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),
     ),

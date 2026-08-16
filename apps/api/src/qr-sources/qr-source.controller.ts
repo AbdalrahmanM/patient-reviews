@@ -33,6 +33,7 @@ import {
   PublicManifestQueryDto,
   QrArtifactQueryDto,
   QrSourceListDto,
+  RemoveQrSourcesDto,
   VersionPreconditionDto,
   WithdrawSurveyVersionDto,
 } from './qr-source.dto';
@@ -101,6 +102,17 @@ export class QrSourceAdminController {
     @Req() request: AuthorizedRequest,
   ): Promise<ApiSuccess<unknown>> {
     return success(await this.sources.create(body, this.context(request)));
+  }
+
+  @Post('qr-sources/bulk-remove')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('qr_source.manage')
+  public async removeSources(
+    @Body() body: RemoveQrSourcesDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.sources.removeSources(body, this.context(request));
+    return success({ removed: body.sources.length });
   }
 
   @Get('qr-sources/:sourceReference')

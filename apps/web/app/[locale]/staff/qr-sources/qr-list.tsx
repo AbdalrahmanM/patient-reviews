@@ -15,6 +15,9 @@ export const QrList = (): ReactElement => {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [displayNames, setDisplayNames] = useState<ReadonlyMap<string, string>>(new Map());
   const loadRevision = useRef(0);
   const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const load = useCallback(async (): Promise<void> => {
@@ -22,16 +25,70 @@ export const QrList = (): ReactElement => {
     loadRevision.current = revision;
     setLoading(true);
     try {
-      const page = await api.qrSources(`?limit=25${status === '' ? '' : `&status=${status}`}`);
+      const [page, contexts] = await Promise.all([
+        api.qrSources(`?limit=50${status === '' ? '' : `&status=${status}`}`),
+        api.governedContexts(locale),
+      ]);
+      const names = new Map<string, string>();
+      await Promise.all(
+        page.items.map(async (item) => {
+          const binding = item.currentBinding;
+          if (binding === undefined) return;
+          const version = await api.version(binding.surveyVersionReference);
+          const title = version.translations.find((entry) => entry.locale === locale)?.title;
+          const context = contexts.find((entry) =>
+            Object.values(binding.context).includes(entry.reference),
+          );
+          if (title !== undefined)
+            names.set(
+              item.reference,
+              `${title}${context === undefined ? '' : ` — ${context.path}`}`,
+            );
+        }),
+      );
       if (revision !== loadRevision.current) return;
       setItems(page.items);
+      setDisplayNames(names);
       setLoading(false);
     } catch (caught: unknown) {
       if (revision !== loadRevision.current) return;
       setError(caught);
       setLoading(false);
     }
-  }, [api, status]);
+  }, [api, locale, status]);
+  const text =
+    locale === 'tr'
+      ? {
+          active: "Aktif QR'lar",
+          cancel: 'İptal',
+          clear: 'Seçimi temizle',
+          code: 'Kod',
+          edit: "QR'ları düzenle",
+          inactive: "Kullanım dışı QR'lar",
+          remove: 'Kalıcı olarak kaldır',
+          selected: 'QR seçildi',
+        }
+      : locale === 'ar'
+        ? {
+            active: 'رموز QR النشطة',
+            cancel: 'إلغاء',
+            clear: 'مسح التحديد',
+            code: 'الرمز',
+            edit: 'تعديل رموز QR',
+            inactive: 'رموز QR خارج الخدمة',
+            remove: 'إزالة نهائيًا',
+            selected: 'رمز QR محدد',
+          }
+        : {
+            active: 'Active QR sources',
+            cancel: 'Cancel',
+            clear: 'Clear selection',
+            code: 'Code',
+            edit: 'Edit QR sources',
+            inactive: 'Out-of-service QR sources',
+            remove: 'Remove permanently',
+            selected: 'QR selected',
+          };
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load]);
@@ -48,6 +105,20 @@ export const QrList = (): ReactElement => {
     } finally {
       setBusy(false);
     }
+  };
+  const removeSelected = async (): Promise<void> => {
+    const sources = items
+      .filter((item) => selected.has(item.reference) && item.status !== 'ACTIVE')
+      .map((item) => ({ expectedVersion: item.version, reference: item.reference }));
+    if (
+      sources.length === 0 ||
+      !window.confirm(`${String(sources.length)} ${text.selected}. ${text.remove}?`)
+    )
+      return;
+    await api.removeQrSources(sources);
+    setSelected(new Set());
+    setEditing(false);
+    await load();
   };
   return (
     <>
@@ -68,6 +139,14 @@ export const QrList = (): ReactElement => {
               ? 'الهيكل التنظيمي / الأقسام'
               : 'Organization / Locations'}
         </a>
+        <Button
+          className="admin-button-secondary"
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          {text.edit}
+        </Button>
       </div>
       <Surface className="filter-surface">
         <p>
@@ -145,6 +224,35 @@ export const QrList = (): ReactElement => {
           </label>
         </form>
       </Surface>
+      {editing ? (
+        <div className="button-row mt-5" role="status">
+          <strong>
+            {selected.size} {text.selected}
+          </strong>
+          <Button
+            onClick={() => {
+              setSelected(new Set());
+            }}
+          >
+            {text.clear}
+          </Button>
+          <Button
+            onClick={() => {
+              setEditing(false);
+              setSelected(new Set());
+            }}
+          >
+            {text.cancel}
+          </Button>
+          <Button
+            className="admin-button-danger"
+            disabled={selected.size === 0}
+            onClick={() => void removeSelected()}
+          >
+            {text.remove}
+          </Button>
+        </div>
+      ) : null}
       {loading ? (
         <div className="mt-5">
           <LoadingIndicator label={messages.loading} />
@@ -154,24 +262,70 @@ export const QrList = (): ReactElement => {
           <p>{messages.emptyQr}</p>
         </Surface>
       ) : (
-        <ul className="entity-grid mt-5">
-          {items.map((item) => (
-            <li key={item.reference}>
-              <a className="entity-card" href={`/${locale}/staff/qr-sources/${item.reference}`}>
-                <span className={`status-pill status-${item.status.toLowerCase()}`}>
-                  {item.status}
-                </span>
-                <h2>{item.machineCode}</h2>
-                <p className="public-reference" dir="ltr">
-                  {item.publicReference.slice(0, 18)}…
-                </p>
-                <p>
-                  {messages.version}: {item.version}
-                </p>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-5">
+          {(
+            [
+              ['ACTIVE', text.active],
+              ['OUT', text.inactive],
+            ] as const
+          ).map(([group, heading]) => {
+            const grouped = items.filter((item) =>
+              group === 'ACTIVE' ? item.status === 'ACTIVE' : item.status !== 'ACTIVE',
+            );
+            return (
+              <section key={group} className="mt-5">
+                <h2>{heading}</h2>
+                {grouped.length === 0 ? (
+                  <Surface>
+                    <p>{messages.emptyQr}</p>
+                  </Surface>
+                ) : (
+                  <ul className="entity-grid mt-3">
+                    {grouped.map((item) => (
+                      <li key={item.reference}>
+                        {editing ? (
+                          <label>
+                            <input
+                              aria-label={`${text.remove}: ${displayNames.get(item.reference) ?? item.machineCode}`}
+                              checked={selected.has(item.reference)}
+                              disabled={item.status === 'ACTIVE'}
+                              type="checkbox"
+                              onChange={(event) => {
+                                const next = new Set(selected);
+                                if (event.target.checked) next.add(item.reference);
+                                else next.delete(item.reference);
+                                setSelected(next);
+                              }}
+                            />{' '}
+                            {item.status === 'ACTIVE' ? heading : text.remove}
+                          </label>
+                        ) : null}
+                        <a
+                          className="entity-card"
+                          href={`/${locale}/staff/qr-sources/${item.reference}`}
+                        >
+                          <span className={`status-pill status-${item.status.toLowerCase()}`}>
+                            {item.status}
+                          </span>
+                          <h3>{displayNames.get(item.reference) ?? item.machineCode}</h3>
+                          <p>
+                            {text.code}: {item.machineCode}
+                          </p>
+                          <p className="public-reference" dir="ltr">
+                            {item.publicReference.slice(0, 18)}…
+                          </p>
+                          <p>
+                            {messages.version}: {item.version}
+                          </p>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
     </>
   );

@@ -70,6 +70,7 @@ import type {
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
   ManageDistributionContextPersistenceInput,
+  RemoveQrSourcesPersistenceInput,
   BindQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
   RotateQrSourceReferencePersistenceInput,
@@ -210,6 +211,12 @@ export class DatabaseClient
 
   public async listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract> {
     return this.#qrSourceRepository.listSources(query);
+  }
+
+  public async removeSources(
+    input: RemoveQrSourcesPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.removeSources(input);
   }
 
   public async listGovernedContexts(

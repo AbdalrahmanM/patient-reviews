@@ -517,10 +517,36 @@ describe('QR administration components', () => {
     version: 2,
   };
   it('renders QR list and lifecycle status', async () => {
-    context.api = { qrSources: vi.fn().mockResolvedValue({ items: [qr] }) };
+    context.api = {
+      governedContexts: vi.fn().mockResolvedValue([]),
+      qrSources: vi.fn().mockResolvedValue({ items: [qr] }),
+    };
     render(<QrList />);
     expect(await screen.findByRole('heading', { name: 'synthetic_qr' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
+  });
+  it('separates lifecycle sections and selects only out-of-service QR sources inline', async () => {
+    const retired = {
+      ...qr,
+      machineCode: 'retired_qr',
+      reference: '88888888-8888-4888-8888-888888888888',
+      status: 'RETIRED' as const,
+    };
+    context.api = {
+      governedContexts: vi.fn().mockResolvedValue([]),
+      qrSources: vi.fn().mockResolvedValue({ items: [qr, retired] }),
+    };
+    render(<QrList />);
+    expect(await screen.findByRole('heading', { name: 'Active QR sources' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Out-of-service QR sources' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit QR sources' }));
+    expect(screen.getByRole('checkbox', { name: /synthetic_qr/u })).toBeDisabled();
+    const eligible = screen.getByRole('checkbox', { name: /retired_qr/u });
+    fireEvent.click(eligible);
+    expect(eligible).toBeChecked();
+    expect(screen.getByText('1 QR selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
   it('keeps a newly created QR visible when an older list request finishes later', async () => {
     let resolveInitial:
@@ -543,6 +569,7 @@ describe('QR administration components', () => {
         status: 'INACTIVE',
       }),
       qrSources,
+      governedContexts: vi.fn().mockResolvedValue([]),
     };
     render(<QrList />);
     fireEvent.change(screen.getByLabelText('Machine code'), { target: { value: 'new_qr' } });
@@ -604,6 +631,7 @@ describe('QR administration components', () => {
     context.api = {
       createQr,
       qrSources: vi.fn().mockResolvedValue({ items: [] }),
+      governedContexts: vi.fn().mockResolvedValue([]),
     };
     render(<QrList />);
     await screen.findByText('No QR sources match these filters.');
@@ -617,7 +645,10 @@ describe('QR administration components', () => {
   });
   it('returns from step-up with an explicit review-and-retry notice', async () => {
     window.sessionStorage.setItem('medar-step-up-complete', 'true');
-    context.api = { qrSources: vi.fn().mockResolvedValue({ items: [] }) };
+    context.api = {
+      governedContexts: vi.fn().mockResolvedValue([]),
+      qrSources: vi.fn().mockResolvedValue({ items: [] }),
+    };
     render(<QrList />);
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Review the machine code and click Create QR source again.',

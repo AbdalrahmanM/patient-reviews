@@ -37,6 +37,7 @@ import type {
   ManageDistributionContextDto,
   QrArtifactQueryDto,
   QrSourceListDto,
+  RemoveQrSourcesDto,
   VersionPreconditionDto,
   WithdrawSurveyVersionDto,
 } from './qr-source.dto';
@@ -232,6 +233,25 @@ export class QrSourceService {
       reference,
       status: 'INACTIVE' as const,
     };
+  }
+
+  public async removeSources(
+    body: RemoveQrSourcesDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const removedAt = new Date();
+    const result = await this.repository.removeSources({
+      audits: body.sources.map((source) =>
+        audit(context, 'QR_SOURCE_GOVERNED_REMOVAL_COMPLETED', 'QrSource', source.reference),
+      ),
+      expectedVersions: Object.fromEntries(
+        body.sources.map((source) => [source.reference, source.expectedVersion]),
+      ),
+      modifiedById: context.principal.internalUserId,
+      removedAt,
+      sourceReferences: body.sources.map((source) => source.reference),
+    });
+    throwForMutation(result);
   }
 
   public async bind(

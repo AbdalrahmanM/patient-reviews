@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PrismaCaseRepository } from './case.repository';
 import { createPrismaClient } from './prisma-client';
+import { PrismaQrSourceRepository } from './qr-source.repository';
 import { PrismaResponseRepository } from './response.repository';
 import { PrismaSurveyRepository } from './survey.repository';
 
@@ -15,6 +16,7 @@ const client = createPrismaClient(databaseUrl);
 const repository = new PrismaResponseRepository(client);
 const caseRepository = new PrismaCaseRepository(client);
 const surveyRepository = new PrismaSurveyRepository(client);
+const qrRepository = new PrismaQrSourceRepository(client);
 let actorId: string;
 let sourcePublicReference: string;
 let surveyMachineCode: string;
@@ -272,6 +274,60 @@ describe('PostgreSQL Phase 5A response persistence', () => {
       where: { aggregateType: 'daily_low_rating_alert_batch' },
     });
     expect(JSON.stringify(payloads)).not.toMatch(/comment|textValue|patient|phone|SENT|DELIVERED/i);
+  });
+
+  it('logically removes a retired QR without deleting responses, cases, bindings, or audits', async () => {
+    const source = await client.qrSource.findUniqueOrThrow({
+      where: { publicReference: sourcePublicReference },
+    });
+    const before = {
+      audits: await client.auditEvent.count(),
+      bindings: await client.qrSourceBinding.count({ where: { qrSourceId: source.id } }),
+      cases: await client.followUpCase.count({ where: { response: { qrSourceId: source.id } } }),
+      responses: await client.surveyResponse.count({ where: { qrSourceId: source.id } }),
+    };
+    await client.qrSource.update({
+      data: { retiredAt: new Date(), status: 'RETIRED', version: { increment: 1 } },
+      where: { id: source.id },
+    });
+    const current = await client.qrSource.findUniqueOrThrow({ where: { id: source.id } });
+    const removalAudit: SurveyAuditInput = {
+      action: 'QR_SOURCE_GOVERNED_REMOVAL_COMPLETED',
+      actorId,
+      actorType: 'STAFF',
+      authenticationStrength: 'STEP_UP_VERIFIED',
+      correlationId: `correlation-${randomUUID()}`,
+      eventId: randomUUID(),
+      occurredAtUtc: new Date(),
+      outcome: 'SUCCESS',
+      requestId: `request-${randomUUID()}`,
+      safeMetadata: { state: 'REMOVED' },
+      sourceChannel: 'API',
+      targetId: source.administrationReference,
+      targetType: 'QrSource',
+    };
+    await expect(
+      qrRepository.removeSources({
+        audits: [removalAudit],
+        expectedVersions: { [source.administrationReference]: current.version },
+        modifiedById: actorId,
+        removedAt: new Date(),
+        sourceReferences: [source.administrationReference],
+      }),
+    ).resolves.toBe('APPLIED');
+    expect(await client.surveyResponse.count({ where: { qrSourceId: source.id } })).toBe(
+      before.responses,
+    );
+    expect(
+      await client.followUpCase.count({ where: { response: { qrSourceId: source.id } } }),
+    ).toBe(before.cases);
+    expect(await client.qrSourceBinding.count({ where: { qrSourceId: source.id } })).toBe(
+      before.bindings,
+    );
+    expect(await client.auditEvent.count()).toBeGreaterThan(before.audits);
+    await expect(
+      qrRepository.findPublicManifest(sourcePublicReference, 'en'),
+    ).resolves.toBeUndefined();
   });
 
   it('removes an archived survey from management while preserving historical responses and cases', async () => {

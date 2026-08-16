@@ -919,8 +919,18 @@ const PublishedDistribution = ({
     try {
       let detail = source;
       if (detail === undefined) {
-        const created = await api.createQr(sourceCode);
-        detail = await api.qrSource(created.reference);
+        const page = await api.qrSources('?limit=50');
+        const existing = page.items.find(
+          (item) =>
+            item.status !== 'RETIRED' &&
+            item.currentBinding?.surveyVersionReference === versionReference &&
+            Object.values(item.currentBinding.context).includes(contextReference),
+        );
+        if (existing !== undefined) detail = await api.qrSource(existing.reference);
+        else {
+          const created = await api.createQr(sourceCode);
+          detail = await api.qrSource(created.reference);
+        }
       }
       if (detail.currentBinding?.surveyVersionReference !== versionReference) {
         const selectedContext = contexts.find((item) => item.reference === contextReference);

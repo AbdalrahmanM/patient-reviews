@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-16 - Governed QR administration
+
+- Added additive logical QR removal with atomic bulk administration, lifecycle/version rechecks, per-source audits, ended active bindings, and complete preservation of responses, cases, binding history, and audit history.
+- Prevented concurrent operational bindings for the same published survey version and governed context across active, inactive, and suspended QR sources; retired or logically removed sources permit replacement.
+- Split QR administration into active and out-of-service sections, added same-page accessible selection/removal controls, human-readable bound survey/context titles with machine-code fallback, and Survey-to-QR reuse of existing operational sources.
+
 ## 2026-08-16 - Pilot QR lifecycle and removal stability
 
 - Prevented stale in-flight Survey and QR list/detail reads from overwriting authoritative post-mutation refreshes, and made QR creation await its fresh list result so newly committed sources appear immediately.

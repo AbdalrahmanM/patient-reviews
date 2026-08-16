@@ -329,6 +329,7 @@ model QrSource {
   activatedAt             DateTime?          @map("activated_at") @db.Timestamptz(6)
   suspendedAt             DateTime?          @map("suspended_at") @db.Timestamptz(6)
   retiredAt               DateTime?          @map("retired_at") @db.Timestamptz(6)
+  removedAt               DateTime?          @map("removed_at") @db.Timestamptz(6)
   lifecycleReason         QrLifecycleReason? @map("lifecycle_reason")
   createdBy               InternalUser       @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
   lastModifiedBy          InternalUser       @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
@@ -336,6 +337,7 @@ model QrSource {
   responses               SurveyResponse[]
 
   @@index([status, administrationReference])
+  @@index([removedAt, status, administrationReference])
   @@index([createdAt, administrationReference])
   @@map("qr_source")
 }

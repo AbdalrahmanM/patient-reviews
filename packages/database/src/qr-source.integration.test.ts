@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { SurveyAuditInput } from '@medar/types';
+import type { QrSourceMutationResult, SurveyAuditInput } from '@medar/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPrismaClient } from './prisma-client';
@@ -270,6 +270,132 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const detail = await repository.findSource(sourceReference);
     expect(detail?.reference).toBe(sourceReference);
     expect(JSON.stringify(detail)).toContain(departmentReference);
+  });
+
+  it('atomically governs removal while rejecting active sources', async () => {
+    const create = async (
+      status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'RETIRED',
+    ): Promise<string> => {
+      const reference = randomUUID();
+      await repository.createSource({
+        administrationReference: reference,
+        audit: audit('QR_SOURCE_CREATED', reference),
+        createdAt: new Date(),
+        createdById: actorId,
+        machineCode: `remove_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'x')}`,
+      });
+      if (status !== 'INACTIVE')
+        await client.qrSource.update({
+          data: {
+            ...(status === 'ACTIVE' || status === 'SUSPENDED' ? { activatedAt: new Date() } : {}),
+            ...(status === 'RETIRED' ? { retiredAt: new Date() } : {}),
+            ...(status === 'SUSPENDED' ? { suspendedAt: new Date() } : {}),
+            status,
+          },
+          where: { administrationReference: reference },
+        });
+      return reference;
+    };
+    const active = (
+      await client.qrSource.findFirstOrThrow({
+        select: { administrationReference: true, version: true },
+        where: { status: 'ACTIVE' },
+      })
+    ).administrationReference;
+    const eligible = await Promise.all([
+      create('INACTIVE'),
+      create('SUSPENDED'),
+      create('RETIRED'),
+    ]);
+    const versionRows = await client.qrSource.findMany({
+      select: { administrationReference: true, version: true },
+      where: { administrationReference: { in: [...eligible, active] } },
+    });
+    const versions = Object.fromEntries(
+      versionRows.map((source) => [source.administrationReference, source.version]),
+    );
+    await expect(
+      repository.removeSources({
+        audits: [...eligible, active].map((reference) =>
+          audit('QR_SOURCE_GOVERNED_REMOVAL_COMPLETED', reference),
+        ),
+        expectedVersions: versions,
+        modifiedById: actorId,
+        removedAt: new Date(),
+        sourceReferences: [...eligible, active],
+      }),
+    ).resolves.toBe('CONFLICT');
+    expect(
+      await client.qrSource.count({
+        where: { administrationReference: { in: eligible }, removedAt: { not: null } },
+      }),
+    ).toBe(0);
+    await expect(
+      repository.removeSources({
+        audits: eligible.map((reference) =>
+          audit('QR_SOURCE_GOVERNED_REMOVAL_COMPLETED', reference),
+        ),
+        expectedVersions: versions,
+        modifiedById: actorId,
+        removedAt: new Date(),
+        sourceReferences: eligible,
+      }),
+    ).resolves.toBe('APPLIED');
+    expect(
+      await client.qrSource.count({
+        where: {
+          administrationReference: { in: eligible },
+          removedAt: { not: null },
+          status: 'RETIRED',
+        },
+      }),
+    ).toBe(3);
+    const listed = await repository.listSources({ limit: 50 });
+    expect(listed.items.some((item) => eligible.includes(item.reference))).toBe(false);
+    expect(listed.items.some((item) => item.reference === active)).toBe(true);
+  });
+
+  it('serializes duplicate operational bindings and allows replacement after retirement', async () => {
+    const versionReference = await createPublishedVersion();
+    const contextReference = await createGovernedContext('DEPARTMENT');
+    const sources = await Promise.all(
+      [0, 1].map(async () => {
+        const reference = randomUUID();
+        await repository.createSource({
+          administrationReference: reference,
+          audit: audit('QR_SOURCE_CREATED', reference),
+          createdAt: new Date(),
+          createdById: actorId,
+          machineCode: `duplicate_${randomUUID().replaceAll('-', '')}`,
+          publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'd')}`,
+        });
+        return reference;
+      }),
+    );
+    const bind = (reference: string): Promise<QrSourceMutationResult> =>
+      repository.bindSource({
+        audit: audit('QR_SOURCE_BOUND', reference),
+        context: { contextReference },
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        expectedVersion: 1,
+        reason: 'INITIAL_ASSIGNMENT',
+        sourceReference: reference,
+        surveyVersionReference: versionReference,
+      });
+    const results = await Promise.all(sources.map(bind));
+    expect(results).toContain('APPLIED');
+    expect(results.some((result) => result === 'DUPLICATE' || result === 'CONFLICT')).toBe(true);
+    const winner = sources[results.findIndex((result) => result === 'APPLIED')];
+    const replacement = sources[results.findIndex((result) => result !== 'APPLIED')];
+    if (winner === undefined || replacement === undefined)
+      throw new Error('Duplicate fixture failed.');
+    await client.qrSource.update({
+      data: { retiredAt: new Date(), status: 'RETIRED' },
+      where: { administrationReference: winner },
+    });
+    await expect(bind(replacement)).resolves.toBe('APPLIED');
   });
 
   it('preserves binding history, rejects stale concurrent writes, and withdraws atomically', async () => {
