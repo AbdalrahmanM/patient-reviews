@@ -100,6 +100,8 @@ export interface GovernedDistributionContextContract {
   readonly nameTr: string;
   readonly path: string;
   readonly parentReference?: string;
+  readonly qrSourceReference?: string;
+  readonly qrStatus?: QrSourceStatus;
   readonly reference: string;
   readonly type: GovernedContextType;
   readonly version: number;

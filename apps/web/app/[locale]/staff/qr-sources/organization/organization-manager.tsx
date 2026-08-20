@@ -3,116 +3,297 @@
 import type {
   GovernedContextType,
   GovernedDistributionContextContract,
+  Locale,
   RoomOwnershipContract,
 } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
-import type { ReactElement } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import type { KeyboardEvent, ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
-const types = [
+type PhysicalType = 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT';
+type Mode = 'detail' | 'create' | 'edit' | 'owner';
+const physicalTypes: readonly PhysicalType[] = [
   'HOSPITAL',
   'BUILDING',
-  'DEPARTMENT',
-  'CLINIC',
   'FLOOR',
   'ROOM',
   'SERVICE_POINT',
-] as const;
-
-const typeLabel = (type: GovernedContextType, locale: 'tr' | 'ar' | 'en'): string => {
-  const labels: Record<'tr' | 'ar' | 'en', Partial<Record<GovernedContextType, string>>> = {
-    ar: {
-      BUILDING: 'مبنى',
-      CLINIC: 'عيادة',
-      DEPARTMENT: 'قسم',
-      FLOOR: 'طابق',
-      HOSPITAL: 'مستشفى',
-      ROOM: 'غرفة',
-      SERVICE_POINT: 'نقطة خدمة',
-    },
-    en: {
-      BUILDING: 'Building',
-      CLINIC: 'Clinic',
-      DEPARTMENT: 'Department',
-      FLOOR: 'Floor',
-      HOSPITAL: 'Hospital',
-      ROOM: 'Room',
-      SERVICE_POINT: 'Service point',
-    },
-    tr: {
-      BUILDING: 'Bina',
-      CLINIC: 'Klinik',
-      DEPARTMENT: 'Bölüm',
-      FLOOR: 'Kat',
-      HOSPITAL: 'Hastane',
-      ROOM: 'Oda',
-      SERVICE_POINT: 'Hizmet noktası',
-    },
-  };
-  return labels[locale][type] ?? type;
+];
+const childTypes: Readonly<Record<PhysicalType, readonly PhysicalType[]>> = {
+  HOSPITAL: ['BUILDING'],
+  BUILDING: ['FLOOR'],
+  FLOOR: ['ROOM', 'SERVICE_POINT'],
+  ROOM: ['SERVICE_POINT'],
+  SERVICE_POINT: [],
 };
+const parentTypes: Readonly<Partial<Record<PhysicalType, readonly PhysicalType[]>>> = {
+  BUILDING: ['HOSPITAL'],
+  FLOOR: ['BUILDING'],
+  ROOM: ['FLOOR'],
+  SERVICE_POINT: ['FLOOR', 'ROOM'],
+};
+const labels: Readonly<Record<Locale, Readonly<Record<GovernedContextType, string>>>> = {
+  en: {
+    HOSPITAL: 'Hospital',
+    BUILDING: 'Building',
+    FLOOR: 'Floor',
+    ROOM: 'Room',
+    SERVICE_POINT: 'Service point',
+    DEPARTMENT: 'Department',
+    CLINIC: 'Clinic',
+    UNIT: 'Unit',
+    LOCATION: 'Legacy location',
+  },
+  tr: {
+    HOSPITAL: 'Hastane',
+    BUILDING: 'Bina',
+    FLOOR: 'Kat',
+    ROOM: 'Oda',
+    SERVICE_POINT: 'Hizmet noktası',
+    DEPARTMENT: 'Bölüm',
+    CLINIC: 'Klinik',
+    UNIT: 'Birim',
+    LOCATION: 'Eski konum',
+  },
+  ar: {
+    HOSPITAL: 'مستشفى',
+    BUILDING: 'مبنى',
+    FLOOR: 'طابق',
+    ROOM: 'غرفة',
+    SERVICE_POINT: 'نقطة خدمة',
+    DEPARTMENT: 'قسم',
+    CLINIC: 'عيادة',
+    UNIT: 'وحدة',
+    LOCATION: 'موقع قديم',
+  },
+};
+const translations = {
+  en: {
+    title: 'Organization & Locations',
+    physical: 'Physical location',
+    owner: 'Organizational owner',
+    active: 'Active',
+    inactive: 'Inactive',
+    loading: 'Loading hierarchy',
+    empty: 'No buildings yet.',
+    choose: 'Select a location to view its details.',
+    back: 'Back to hierarchy',
+    display: 'Display code',
+    machine: 'Machine code',
+    machineHelp: 'Internal permanent identifier. Cannot be changed after creation.',
+    type: 'Type',
+    version: 'Version',
+    path: 'Physical path',
+    edit: 'Edit',
+    save: 'Save changes',
+    cancel: 'Cancel',
+    deactivate: 'Deactivate',
+    reactivate: 'Reactivate',
+    add: 'Add',
+    create: 'Create',
+    parent: 'Physical parent',
+    trName: 'Turkish name',
+    arName: 'Arabic name',
+    enName: 'English name',
+    noOwner: 'No organizational owner',
+    ownerType: 'Owner type',
+    changeOwner: 'Change owner',
+    endOwner: 'End ownership',
+    searchOwner: 'Search owners',
+    selectOwner: 'Select organizational owner',
+    reason: 'Change reason',
+    qr: 'QR status',
+    noQr: 'No QR',
+    openQr: 'Open QR administration',
+    confirm:
+      'Active descendants, ownership, or QR dependencies may block deactivation. Nothing will be deleted. Continue?',
+    oldPath: 'Current physical path',
+    newPath: 'New physical path',
+  },
+  tr: {
+    title: 'Organizasyon ve Konumlar',
+    physical: 'Fiziksel konum',
+    owner: 'Organizasyon sahibi',
+    active: 'Etkin',
+    inactive: 'Etkin değil',
+    loading: 'Hiyerarşi yükleniyor',
+    empty: 'Henüz bina yok.',
+    choose: 'Ayrıntıları görmek için bir konum seçin.',
+    back: 'Hiyerarşiye dön',
+    display: 'Görünen kod',
+    machine: 'Makine kodu',
+    machineHelp: 'Kalıcı iç tanımlayıcıdır. Oluşturulduktan sonra değiştirilemez.',
+    type: 'Tür',
+    version: 'Sürüm',
+    path: 'Fiziksel yol',
+    edit: 'Düzenle',
+    save: 'Değişiklikleri kaydet',
+    cancel: 'İptal',
+    deactivate: 'Devre dışı bırak',
+    reactivate: 'Yeniden etkinleştir',
+    add: 'Ekle',
+    create: 'Oluştur',
+    parent: 'Fiziksel üst konum',
+    trName: 'Türkçe ad',
+    arName: 'Arapça ad',
+    enName: 'İngilizce ad',
+    noOwner: 'Organizasyon sahibi yok',
+    ownerType: 'Sahip türü',
+    changeOwner: 'Sahibi değiştir',
+    endOwner: 'Sahipliği sonlandır',
+    searchOwner: 'Sahiplerde ara',
+    selectOwner: 'Organizasyon sahibi seç',
+    reason: 'Değişiklik nedeni',
+    qr: 'QR durumu',
+    noQr: 'QR yok',
+    openQr: 'QR yönetimini aç',
+    confirm:
+      'Etkin alt öğeler, sahiplik veya QR bağımlılıkları devre dışı bırakmayı engelleyebilir. Hiçbir şey silinmez. Devam edilsin mi?',
+    oldPath: 'Mevcut fiziksel yol',
+    newPath: 'Yeni fiziksel yol',
+  },
+  ar: {
+    title: 'التنظيم والمواقع',
+    physical: 'الموقع الفعلي',
+    owner: 'المالك التنظيمي',
+    active: 'نشط',
+    inactive: 'غير نشط',
+    loading: 'جارٍ تحميل التسلسل الهرمي',
+    empty: 'لا توجد مبانٍ بعد.',
+    choose: 'اختر موقعًا لعرض التفاصيل.',
+    back: 'العودة إلى التسلسل الهرمي',
+    display: 'الرمز المعروض',
+    machine: 'رمز الجهاز',
+    machineHelp: 'معرّف داخلي دائم. لا يمكن تغييره بعد الإنشاء.',
+    type: 'النوع',
+    version: 'الإصدار',
+    path: 'المسار الفعلي',
+    edit: 'تعديل',
+    save: 'حفظ التغييرات',
+    cancel: 'إلغاء',
+    deactivate: 'تعطيل',
+    reactivate: 'إعادة التنشيط',
+    add: 'إضافة',
+    create: 'إنشاء',
+    parent: 'الأصل الفعلي',
+    trName: 'الاسم بالتركية',
+    arName: 'الاسم بالعربية',
+    enName: 'الاسم بالإنجليزية',
+    noOwner: 'لا يوجد مالك تنظيمي',
+    ownerType: 'نوع المالك',
+    changeOwner: 'تغيير المالك',
+    endOwner: 'إنهاء الملكية',
+    searchOwner: 'البحث عن مالك',
+    selectOwner: 'اختر المالك التنظيمي',
+    reason: 'سبب التغيير',
+    qr: 'حالة QR',
+    noQr: 'لا يوجد QR',
+    openQr: 'فتح إدارة QR',
+    confirm:
+      'قد تمنع العناصر الفرعية النشطة أو الملكية أو تبعيات QR التعطيل. لن يتم حذف أي شيء. هل تريد المتابعة؟',
+    oldPath: 'المسار الفعلي الحالي',
+    newPath: 'المسار الفعلي الجديد',
+  },
+} as const;
 
-const mutationError = (error: unknown, locale: 'tr' | 'ar' | 'en', fallback: string): string => {
+const itemLabel = (item: GovernedDistributionContextContract): string =>
+  item.displayCode && item.displayCode !== item.label
+    ? `${item.displayCode} — ${item.label}`
+    : item.label;
+const safeError = (error: unknown, locale: Locale, fallback: string): string => {
   if (!(error instanceof SurveyApiError)) return fallback;
-  const messages: Record<string, Record<'tr' | 'ar' | 'en', string>> = {
+  const text: Readonly<Record<string, Readonly<Record<Locale, string>>>> = {
     'context-cycle': {
-      ar: 'سيؤدي هذا التغيير إلى دورة غير صالحة في التسلسل الهرمي.',
       en: 'This change would create an invalid hierarchy cycle.',
       tr: 'Bu değişiklik geçersiz bir hiyerarşi döngüsü oluşturur.',
+      ar: 'سيؤدي هذا التغيير إلى دورة غير صالحة.',
     },
     'context-descendants': {
-      ar: 'لا يمكن تعطيل هذا السياق أثناء وجود عناصر فرعية أو رمز QR نشط.',
-      en: 'This context cannot be deactivated while active descendants or QR sources remain.',
-      tr: 'Etkin alt bağlamlar veya QR kaynakları varken bu bağlam devre dışı bırakılamaz.',
+      en: 'Resolve active descendants, ownership, or QR dependencies first.',
+      tr: 'Önce etkin alt öğeleri, sahipliği veya QR bağımlılıklarını çözün.',
+      ar: 'يجب حل العناصر الفرعية النشطة أو الملكية أو تبعيات QR أولاً.',
     },
     'context-identity': {
-      ar: 'لا يمكن تغيير النوع أو رمز الجهاز بعد الإنشاء.',
-      en: 'Type and machine code cannot be changed after creation.',
-      tr: 'Tür ve makine kodu oluşturulduktan sonra değiştirilemez.',
+      en: 'Type and machine code cannot be changed.',
+      tr: 'Tür ve makine kodu değiştirilemez.',
+      ar: 'لا يمكن تغيير النوع أو رمز الجهاز.',
     },
     'context-parent': {
-      ar: 'السياق الأصل المحدد غير مسموح به لهذا النوع.',
-      en: 'The selected parent is not allowed for this context type.',
-      tr: 'Seçilen üst bağlama bu bağlam türü için izin verilmiyor.',
+      en: 'The selected parent is invalid for this type.',
+      tr: 'Seçilen üst konum bu tür için geçersiz.',
+      ar: 'الأصل المحدد غير صالح لهذا النوع.',
     },
     'context-parent-inactive': {
-      ar: 'يجب أن يكون السياق الأصل نشطًا.',
-      en: 'The parent context must be active.',
-      tr: 'Üst bağlam etkin olmalıdır.',
+      en: 'The parent must be active.',
+      tr: 'Üst konum etkin olmalıdır.',
+      ar: 'يجب أن يكون الأصل نشطًا.',
+    },
+    'context-ownership': {
+      en: 'Resolve the Room ownership requirement before continuing.',
+      tr: 'Devam etmeden önce Oda sahipliği gereksinimini çözün.',
+      ar: 'عالج متطلبات ملكية الغرفة قبل المتابعة.',
+    },
+    stale: {
+      en: 'This record changed. Reload and try again.',
+      tr: 'Bu kayıt değişti. Yenileyip tekrar deneyin.',
+      ar: 'تم تغيير السجل. أعد تحميله وحاول مرة أخرى.',
     },
   };
-  return messages[error.kind]?.[locale] ?? fallback;
+  return text[error.kind]?.[locale] ?? fallback;
 };
 
 export const OrganizationManager = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
+  const t = translations[locale];
   const [items, setItems] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [code, setCode] = useState('');
-  const [displayCode, setDisplayCode] = useState('');
-  const [type, setType] = useState<GovernedContextType>('DEPARTMENT');
-  const [parentReference, setParentReference] = useState('');
-  const [names, setNames] = useState({ ar: '', en: '', tr: '' });
-  const [editing, setEditing] = useState<GovernedDistributionContextContract>();
-  const [mutationMessage, setMutationMessage] = useState<string>();
-  const [currentOwner, setCurrentOwner] = useState<RoomOwnershipContract | null>();
-  const [ownerReference, setOwnerReference] = useState('');
-  const [ownershipReason, setOwnershipReason] = useState('ADMINISTRATIVE_CHANGE');
-  const title =
-    locale === 'tr'
-      ? 'Organizasyon / Bölümler'
-      : locale === 'ar'
-        ? 'الهيكل التنظيمي / الأقسام'
-        : 'Organization / Locations';
+  const [selectedRef, setSelectedRef] = useState<string>();
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [mode, setMode] = useState<Mode>('detail');
+  const [owner, setOwner] = useState<RoomOwnershipContract | null>();
+  const [ownerQuery, setOwnerQuery] = useState('');
+  const [ownerRef, setOwnerRef] = useState('');
+  const [reason, setReason] = useState('ADMINISTRATIVE_CHANGE');
+  const [notice, setNotice] = useState<string>();
+  const [form, setForm] = useState({
+    active: true,
+    code: '',
+    displayCode: '',
+    nameAr: '',
+    nameEn: '',
+    nameTr: '',
+    parentReference: '',
+    type: 'HOSPITAL' as PhysicalType,
+  });
+  const treeRef = useRef<HTMLDivElement>(null);
+  const byRef = useMemo(() => new Map(items.map((item) => [item.reference, item])), [items]);
+  const selected = selectedRef === undefined ? undefined : byRef.get(selectedRef);
+  const physical = useMemo(
+    () => items.filter((item) => physicalTypes.includes(item.type as PhysicalType)),
+    [items],
+  );
+  const children = useMemo(() => {
+    const map = new Map<string | undefined, GovernedDistributionContextContract[]>();
+    for (const item of physical)
+      map.set(item.parentReference, [...(map.get(item.parentReference) ?? []), item]);
+    for (const group of map.values())
+      group.sort((a, b) => itemLabel(a).localeCompare(itemLabel(b), locale));
+    return map;
+  }, [locale, physical]);
   const load = useCallback(() => {
     setState('loading');
     void api
       .organizationContexts(locale)
       .then((value) => {
         setItems(value);
+        const roots = value.filter((item) => item.type === 'HOSPITAL');
+        setExpanded((current) =>
+          current.size === 0 ? new Set(roots.map((item) => item.reference)) : current,
+        );
+        setSelectedRef((current) => current ?? roots[0]?.reference);
         setState('ready');
       })
       .catch(() => {
@@ -122,351 +303,595 @@ export const OrganizationManager = (): ReactElement => {
   useEffect(() => {
     queueMicrotask(load);
   }, [load]);
+  useEffect(() => {
+    if (selected?.type === 'ROOM') {
+      void api
+        .currentRoomOwner(selected.reference, locale)
+        .then(setOwner)
+        .catch(() => {
+          setOwner(null);
+        });
+    }
+  }, [api, locale, selected?.reference, selected?.type]);
+  const visible = useMemo(() => {
+    const result: GovernedDistributionContextContract[] = [];
+    const visit = (parent?: string): void => {
+      for (const item of children.get(parent) ?? []) {
+        result.push(item);
+        if (expanded.has(item.reference)) visit(item.reference);
+      }
+    };
+    visit();
+    return result;
+  }, [children, expanded]);
+  const select = (item: GovernedDistributionContextContract): void => {
+    setSelectedRef(item.reference);
+    setMode('detail');
+    setNotice(undefined);
+    setOwner(undefined);
+  };
+  const onTreeKey = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const index = visible.findIndex((item) => item.reference === selectedRef);
+    const current = visible[index];
+    if (!current) return;
+    let target: GovernedDistributionContextContract | undefined;
+    if (event.key === 'ArrowDown') target = visible[index + 1];
+    if (event.key === 'ArrowUp') target = visible[index - 1];
+    if (event.key === 'ArrowRight') {
+      if ((children.get(current.reference)?.length ?? 0) > 0 && !expanded.has(current.reference))
+        setExpanded(new Set([...expanded, current.reference]));
+      else target = children.get(current.reference)?.[0];
+    }
+    if (event.key === 'ArrowLeft') {
+      if (expanded.has(current.reference)) {
+        const next = new Set(expanded);
+        next.delete(current.reference);
+        setExpanded(next);
+      } else if (current.parentReference) target = byRef.get(current.parentReference);
+    }
+    if (target) select(target);
+    if (event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      const ref = target?.reference ?? current.reference;
+      queueMicrotask(() =>
+        treeRef.current?.querySelector<HTMLElement>(`[data-reference="${ref}"]`)?.focus(),
+      );
+    }
+  };
+  const startForm = (nextMode: 'create' | 'edit', type?: PhysicalType): void => {
+    if (nextMode === 'create' && selected && type)
+      setForm({
+        active: true,
+        code: '',
+        displayCode: '',
+        nameAr: '',
+        nameEn: '',
+        nameTr: '',
+        parentReference: selected.reference,
+        type,
+      });
+    else if (selected)
+      setForm({
+        active: selected.active,
+        code: selected.code,
+        displayCode: selected.displayCode ?? '',
+        nameAr: selected.nameAr,
+        nameEn: selected.nameEn,
+        nameTr: selected.nameTr,
+        parentReference: selected.parentReference ?? '',
+        type: selected.type as PhysicalType,
+      });
+    setNotice(undefined);
+    setMode(nextMode);
+  };
+  const payload = (active: boolean, item = form): Record<string, unknown> => ({
+    active,
+    code: item.code,
+    ...(item.displayCode ? { displayCode: item.displayCode } : {}),
+    ...(mode === 'edit' ? { expectedVersion: selected?.version } : {}),
+    nameAr: item.nameAr,
+    nameEn: item.nameEn,
+    nameTr: item.nameTr,
+    ...(item.parentReference ? { parentReference: item.parentReference } : {}),
+    type: item.type,
+  });
+  const mutate = (active = form.active): void => {
+    void api
+      .saveOrganizationContext(payload(active), mode === 'edit' ? selected?.reference : undefined)
+      .then(() => {
+        setMode('detail');
+        load();
+      })
+      .catch((error: unknown) => {
+        setNotice(safeError(error, locale, messages.error));
+      });
+  };
+  const lifecycle = (active: boolean): void => {
+    if (!selected) return;
+    const item = {
+      active: selected.active,
+      code: selected.code,
+      displayCode: selected.displayCode ?? '',
+      nameAr: selected.nameAr,
+      nameEn: selected.nameEn,
+      nameTr: selected.nameTr,
+      parentReference: selected.parentReference ?? '',
+      type: selected.type as PhysicalType,
+    };
+    void api
+      .saveOrganizationContext(
+        { ...payload(active, item), expectedVersion: selected.version },
+        selected.reference,
+      )
+      .then(load)
+      .catch((error: unknown) => {
+        setNotice(safeError(error, locale, messages.error));
+      });
+  };
+  const renderTree = (parent?: string, level = 1): ReactElement[] =>
+    (children.get(parent) ?? []).map((item) => {
+      const hasChildren = (children.get(item.reference)?.length ?? 0) > 0;
+      const open = expanded.has(item.reference);
+      return (
+        <li key={item.reference} role="none">
+          <div
+            className="context-tree-row"
+            style={{ paddingInlineStart: `${String((level - 1) * 1.1)}rem` }}
+          >
+            {hasChildren ? (
+              <button
+                aria-expanded={open}
+                aria-label={itemLabel(item)}
+                className="tree-disclosure"
+                onClick={() => {
+                  const next = new Set(expanded);
+                  if (open) next.delete(item.reference);
+                  else next.add(item.reference);
+                  setExpanded(next);
+                }}
+                tabIndex={-1}
+                type="button"
+              >
+                {open ? '−' : '+'}
+              </button>
+            ) : (
+              <span className="tree-spacer" />
+            )}
+            <button
+              aria-current={selectedRef === item.reference ? 'true' : undefined}
+              aria-selected={selectedRef === item.reference}
+              className="context-tree-node"
+              data-reference={item.reference}
+              onClick={() => {
+                select(item);
+              }}
+              role="treeitem"
+              tabIndex={selectedRef === item.reference ? 0 : -1}
+              type="button"
+            >
+              <span>
+                <strong>{itemLabel(item)}</strong>
+                <small>{labels[locale][item.type]}</small>
+              </span>
+              <span className={item.active ? 'status-pill' : 'status-pill status-archived'}>
+                {item.active ? t.active : t.inactive}
+              </span>
+            </button>
+          </div>
+          {hasChildren && open ? (
+            <ul role="group">{renderTree(item.reference, level + 1)}</ul>
+          ) : null}
+        </li>
+      );
+    });
+  const validParents = items.filter(
+    (item) =>
+      item.active &&
+      parentTypes[form.type]?.includes(item.type as PhysicalType) &&
+      item.reference !== selected?.reference,
+  );
+  const ownerOptions = items.filter(
+    (item) =>
+      item.active &&
+      ['DEPARTMENT', 'CLINIC', 'UNIT'].includes(item.type) &&
+      `${item.label} ${item.code} ${item.type}`
+        .toLocaleLowerCase(locale)
+        .includes(ownerQuery.toLocaleLowerCase(locale)),
+  );
+  const newPath = form.parentReference
+    ? `${byRef.get(form.parentReference)?.path ?? '—'} / ${form.displayCode || form.nameEn || form.code}`
+    : '—';
   return (
-    <div>
+    <div className="context-admin">
       <div className="page-heading">
         <div>
-          <p className="experience-kicker">Medar / {title}</p>
-          <h1>{title}</h1>
+          <p className="experience-kicker">Medar / {t.title}</p>
+          <h1>{t.title}</h1>
           <p>
-            {locale === 'tr'
-              ? 'Hastane, bölüm, klinik, kat, oda ve hizmet noktalarını hiyerarşik olarak yönetin.'
-              : locale === 'ar'
-                ? 'إدارة المستشفى والأقسام والعيادات والطوابق والغرف ونقاط الخدمة بشكل هرمي.'
-                : 'Manage hospitals, departments, clinics, floors, rooms, and service points hierarchically.'}
+            {t.physical} ≠ {t.owner}
           </p>
         </div>
       </div>
-      <div className="detail-grid">
-        <Surface>
-          <h2>
-            {locale === 'tr' ? 'Hiyerarşi' : locale === 'ar' ? 'التسلسل الهرمي' : 'Hierarchy'}
-          </h2>
+      <div className={`context-workspace${selected ? ' has-selection' : ''}`}>
+        <Surface className="context-hierarchy-pane">
+          <h2>{t.physical}</h2>
           {state === 'loading' ? (
-            <LoadingIndicator label={messages.loading} />
+            <LoadingIndicator label={t.loading} />
           ) : state === 'error' ? (
             <p role="alert">{messages.error}</p>
+          ) : physical.length === 0 ? (
+            <p>{t.empty}</p>
           ) : (
-            <ul className="organization-tree">
-              {items.map((item) => (
-                <li key={item.reference}>
-                  <strong>{item.path}</strong>
-                  <span className="status-pill">{typeLabel(item.type, locale)}</span>
-                  {item.active ? null : (
-                    <span className="status-pill status-archived">INACTIVE</span>
-                  )}
-                  <Button
-                    onClick={() => {
-                      setEditing(item);
-                      setCode(item.code);
-                      setDisplayCode(item.displayCode ?? '');
-                      setType(item.type);
-                      setParentReference(item.parentReference ?? '');
-                      setNames({ ar: item.nameAr, en: item.nameEn, tr: item.nameTr });
-                      setCurrentOwner(undefined);
-                      setOwnerReference('');
-                      if (item.type === 'ROOM') {
-                        void api
-                          .currentRoomOwner(item.reference, locale)
-                          .then((owner) => {
-                            setCurrentOwner(owner);
-                          })
-                          .catch(() => {
-                            setCurrentOwner(null);
-                          });
-                      }
-                    }}
-                    type="button"
-                  >
-                    {locale === 'tr' ? 'Düzenle' : locale === 'ar' ? 'تعديل' : 'Edit'}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <div onKeyDown={onTreeKey} ref={treeRef}>
+              <ul className="context-tree" role="tree">
+                {renderTree()}
+              </ul>
+            </div>
           )}
         </Surface>
-        <Surface>
-          <h2>
-            {editing
-              ? locale === 'tr'
-                ? 'Bağlamı düzenle'
-                : locale === 'ar'
-                  ? 'تعديل السياق'
-                  : 'Edit context'
-              : locale === 'tr'
-                ? 'Bağlam ekle'
-                : locale === 'ar'
-                  ? 'إضافة سياق'
-                  : 'Add context'}
-          </h2>
-          <form
-            className="editor-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void api
-                .saveOrganizationContext(
-                  {
-                    active: editing?.active ?? true,
-                    code,
-                    ...(displayCode === '' ? {} : { displayCode }),
-                    nameAr: names.ar,
-                    nameEn: names.en,
-                    nameTr: names.tr,
-                    ...(parentReference === '' ? {} : { parentReference }),
-                    type,
-                    ...(editing === undefined ? {} : { expectedVersion: editing.version }),
-                  },
-                  editing?.reference,
-                )
-                .then(() => {
-                  setMutationMessage(undefined);
-                  setEditing(undefined);
-                  setCode('');
-                  setDisplayCode('');
-                  setNames({ ar: '', en: '', tr: '' });
-                  load();
-                })
-                .catch((error: unknown) => {
-                  setMutationMessage(mutationError(error, locale, messages.error));
-                });
+        <Surface className="context-detail-pane">
+          <button
+            className="context-mobile-back"
+            onClick={() => {
+              setSelectedRef(undefined);
             }}
+            type="button"
           >
-            <label>
-              {messages.code}
-              <input
-                required
-                pattern="[a-z][a-z0-9_]{2,79}"
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value);
-                }}
-              />
-            </label>
-            <label>
-              {locale === 'tr' ? 'Görünen kod' : locale === 'ar' ? 'الرمز المعروض' : 'Display code'}
-              <input
-                maxLength={80}
-                value={displayCode}
-                onChange={(event) => {
-                  setDisplayCode(event.target.value);
-                }}
-              />
-            </label>
-            <label>
-              {messages.type}
-              <select
-                value={type}
-                onChange={(e) => {
-                  setType(e.target.value as GovernedContextType);
+            ← {t.back}
+          </button>
+          {!selected ? (
+            <p>{t.choose}</p>
+          ) : mode === 'create' || mode === 'edit' ? (
+            <>
+              <h2>
+                {mode === 'create'
+                  ? `${t.add} ${labels[locale][form.type]}`
+                  : `${t.edit}: ${itemLabel(selected)}`}
+              </h2>
+              <form
+                className="editor-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  mutate();
                 }}
               >
-                {types.map((value) => (
-                  <option key={value} value={value}>
-                    {typeLabel(value, locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {locale === 'tr' ? 'Üst bağlam' : locale === 'ar' ? 'السياق الأصل' : 'Parent context'}
-              <select
-                value={parentReference}
-                onChange={(e) => {
-                  setParentReference(e.target.value);
-                }}
-              >
-                <option value="">—</option>
-                {items
-                  .filter((item) => item.active)
-                  .map((item) => (
-                    <option key={item.reference} value={item.reference}>
-                      {item.path}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {(['tr', 'ar', 'en'] as const).map((language) => (
-              <label key={language}>
-                {language.toUpperCase()}
-                <input
-                  dir={language === 'ar' ? 'rtl' : 'ltr'}
-                  required
-                  value={names[language]}
-                  onChange={(e) => {
-                    setNames({ ...names, [language]: e.target.value });
-                  }}
-                />
-              </label>
-            ))}
-            {editing?.type === 'ROOM' ? (
-              <fieldset>
-                <legend>
-                  {locale === 'tr'
-                    ? 'Mevcut organizasyon sahibi'
-                    : locale === 'ar'
-                      ? 'المالك التنظيمي الحالي'
-                      : 'Current organizational owner'}
-                </legend>
-                <p>
-                  {currentOwner === undefined
-                    ? messages.loading
-                    : (currentOwner?.owner.label ??
-                      (locale === 'tr'
-                        ? 'Atanmamış'
-                        : locale === 'ar'
-                          ? 'غير معيّن'
-                          : 'Unassigned'))}
-                </p>
                 <label>
-                  {locale === 'tr' ? 'Yeni sahip' : locale === 'ar' ? 'المالك الجديد' : 'New owner'}
-                  <select
-                    value={ownerReference}
-                    onChange={(event) => {
-                      setOwnerReference(event.target.value);
-                    }}
-                  >
-                    <option value="">—</option>
-                    {items
-                      .filter(
-                        (item) =>
-                          item.active &&
-                          (item.type === 'DEPARTMENT' ||
-                            item.type === 'CLINIC' ||
-                            item.type === 'UNIT'),
-                      )
-                      .map((item) => (
-                        <option key={item.reference} value={item.reference}>
-                          {item.label} ({typeLabel(item.type, locale)})
-                        </option>
-                      ))}
-                  </select>
+                  {t.type}
+                  <input disabled value={labels[locale][form.type]} />
                 </label>
                 <label>
-                  {locale === 'tr'
-                    ? 'Değişiklik nedeni'
-                    : locale === 'ar'
-                      ? 'سبب التغيير'
-                      : 'Change reason'}
+                  {t.machine}
                   <input
+                    disabled={mode === 'edit'}
+                    pattern="[a-z][a-z0-9_]{2,79}"
                     required
-                    maxLength={200}
-                    value={ownershipReason}
+                    value={form.code}
                     onChange={(event) => {
-                      setOwnershipReason(event.target.value);
+                      setForm({ ...form, code: event.target.value });
+                    }}
+                  />
+                  <small>{t.machineHelp}</small>
+                </label>
+                <label>
+                  {t.display}
+                  <input
+                    maxLength={80}
+                    value={form.displayCode}
+                    onChange={(event) => {
+                      setForm({ ...form, displayCode: event.target.value });
                     }}
                   />
                 </label>
+                <label>
+                  {t.parent}
+                  <select
+                    required={form.type !== 'HOSPITAL'}
+                    value={form.parentReference}
+                    onChange={(event) => {
+                      setForm({ ...form, parentReference: event.target.value });
+                    }}
+                  >
+                    <option value="">—</option>
+                    {validParents.map((item) => (
+                      <option key={item.reference} value={item.reference}>
+                        {item.path}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === 'edit' && selected.parentReference !== form.parentReference ? (
+                  <div className="reparent-preview">
+                    <p>
+                      <strong>{t.oldPath}</strong>
+                      <br />
+                      {selected.path}
+                    </p>
+                    <p>
+                      <strong>{t.newPath}</strong>
+                      <br />
+                      {newPath}
+                    </p>
+                  </div>
+                ) : null}
+                <label>
+                  {t.trName}
+                  <input
+                    required
+                    value={form.nameTr}
+                    onChange={(event) => {
+                      setForm({ ...form, nameTr: event.target.value });
+                    }}
+                  />
+                </label>
+                <label>
+                  {t.arName}
+                  <input
+                    dir="rtl"
+                    required
+                    value={form.nameAr}
+                    onChange={(event) => {
+                      setForm({ ...form, nameAr: event.target.value });
+                    }}
+                  />
+                </label>
+                <label>
+                  {t.enName}
+                  <input
+                    required
+                    value={form.nameEn}
+                    onChange={(event) => {
+                      setForm({ ...form, nameEn: event.target.value });
+                    }}
+                  />
+                </label>
+                {notice ? (
+                  <p className="error-banner" role="alert">
+                    {notice}
+                  </p>
+                ) : null}
+                <div className="context-actions">
+                  <Button type="submit">{mode === 'create' ? t.create : t.save}</Button>
+                  <Button
+                    className="secondary-button"
+                    onClick={() => {
+                      setMode('detail');
+                    }}
+                  >
+                    {t.cancel}
+                  </Button>
+                </div>
+              </form>
+            </>
+          ) : mode === 'owner' ? (
+            <>
+              <h2>{t.selectOwner}</h2>
+              <label className="owner-search">
+                {t.searchOwner}
+                <input
+                  type="search"
+                  value={ownerQuery}
+                  onChange={(event) => {
+                    setOwnerQuery(event.target.value);
+                  }}
+                />
+              </label>
+              <div className="owner-options">
+                {ownerOptions.map((item) => (
+                  <button
+                    aria-pressed={ownerRef === item.reference}
+                    key={item.reference}
+                    onClick={() => {
+                      setOwnerRef(item.reference);
+                    }}
+                    type="button"
+                  >
+                    <strong>{item.label}</strong>
+                    <span>
+                      {labels[locale][item.type]} · {item.code}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <label className="owner-search">
+                {t.reason}
+                <input
+                  maxLength={200}
+                  required
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                  }}
+                />
+              </label>
+              {notice ? (
+                <p className="error-banner" role="alert">
+                  {notice}
+                </p>
+              ) : null}
+              <div className="context-actions">
                 <Button
-                  disabled={ownerReference === ''}
+                  disabled={!ownerRef}
                   onClick={() => {
                     void api
-                      .assignRoomOwner(editing.reference, {
+                      .assignRoomOwner(selected.reference, {
                         effectiveFrom: new Date().toISOString(),
-                        expectedVersion: editing.version,
-                        ownerReference,
-                        reason: ownershipReason,
+                        expectedVersion: selected.version,
+                        ownerReference: ownerRef,
+                        reason,
                       })
-                      .then(() => {
-                        setEditing({ ...editing, version: editing.version + 1 });
-                        return api.currentRoomOwner(editing.reference, locale);
-                      })
-                      .then((owner) => {
-                        setCurrentOwner(owner);
-                      })
+                      .then(load)
                       .catch((error: unknown) => {
-                        setMutationMessage(mutationError(error, locale, messages.error));
+                        setNotice(safeError(error, locale, messages.error));
                       });
                   }}
-                  type="button"
                 >
-                  {currentOwner === null
-                    ? locale === 'tr'
-                      ? 'Sahip ata'
-                      : locale === 'ar'
-                        ? 'تعيين المالك'
-                        : 'Assign owner'
-                    : locale === 'tr'
-                      ? 'Sahibi değiştir'
-                      : locale === 'ar'
-                        ? 'استبدال المالك'
-                        : 'Replace owner'}
+                  {t.changeOwner}
                 </Button>
                 <Button
-                  disabled={currentOwner == null}
+                  className="secondary-button"
                   onClick={() => {
-                    void api
-                      .endRoomOwner(editing.reference, {
-                        effectiveTo: new Date().toISOString(),
-                        expectedVersion: editing.version,
-                        reason: ownershipReason,
-                      })
-                      .then(() => {
-                        setCurrentOwner(null);
-                        setEditing({ ...editing, version: editing.version + 1 });
-                      })
-                      .catch((error: unknown) => {
-                        setMutationMessage(mutationError(error, locale, messages.error));
-                      });
+                    setMode('detail');
                   }}
-                  type="button"
                 >
-                  {locale === 'tr'
-                    ? 'Sahipliği sonlandır'
-                    : locale === 'ar'
-                      ? 'إنهاء الملكية'
-                      : 'End ownership'}
+                  {t.cancel}
                 </Button>
-              </fieldset>
-            ) : null}
-            {mutationMessage === undefined ? null : <p role="alert">{mutationMessage}</p>}
-            <Button type="submit">{messages.create}</Button>
-            {editing && (
-              <>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="context-detail-heading">
+                <div>
+                  <p className="experience-kicker">{labels[locale][selected.type]}</p>
+                  <h2>{itemLabel(selected)}</h2>
+                </div>
+                <span className={selected.active ? 'status-pill' : 'status-pill status-archived'}>
+                  {selected.active ? t.active : t.inactive}
+                </span>
+              </div>
+              <dl className="context-facts">
+                <div>
+                  <dt>{t.display}</dt>
+                  <dd>{selected.displayCode ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t.machine}</dt>
+                  <dd>
+                    <code>{selected.code}</code>
+                    <small>{t.machineHelp}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t.type}</dt>
+                  <dd>{labels[locale][selected.type]}</dd>
+                </div>
+                <div>
+                  <dt>{t.version}</dt>
+                  <dd>{selected.version}</dd>
+                </div>
+              </dl>
+              <section className="context-section">
+                <h3>{t.path}</h3>
+                <p className="physical-path">{selected.path.split(' / ').join(' → ')}</p>
+                {selected.legacyHierarchy ? (
+                  <span className="status-pill status-archived">{labels[locale].LOCATION}</span>
+                ) : null}
+              </section>
+              {selected.type === 'ROOM' ? (
+                <>
+                  <section className="context-section">
+                    <h3>{t.owner}</h3>
+                    {owner === undefined ? (
+                      <LoadingIndicator label={messages.loading} />
+                    ) : owner === null ? (
+                      <p>{t.noOwner}</p>
+                    ) : (
+                      <dl className="context-facts">
+                        <div>
+                          <dt>{t.owner}</dt>
+                          <dd>{owner.owner.label}</dd>
+                        </div>
+                        <div>
+                          <dt>{t.ownerType}</dt>
+                          <dd>{labels[locale][owner.owner.type]}</dd>
+                        </div>
+                      </dl>
+                    )}
+                    <div className="context-actions">
+                      <Button
+                        onClick={() => {
+                          setOwnerRef('');
+                          setOwnerQuery('');
+                          setMode('owner');
+                        }}
+                      >
+                        {t.changeOwner}
+                      </Button>
+                      {owner == null ? null : (
+                        <Button
+                          className="danger-button"
+                          onClick={() => {
+                            void api
+                              .endRoomOwner(selected.reference, {
+                                effectiveTo: new Date().toISOString(),
+                                expectedVersion: selected.version,
+                                reason,
+                              })
+                              .then(load)
+                              .catch((error: unknown) => {
+                                setNotice(safeError(error, locale, messages.error));
+                              });
+                          }}
+                        >
+                          {t.endOwner}
+                        </Button>
+                      )}
+                    </div>
+                  </section>
+                  <section className="context-section">
+                    <h3>{t.qr}</h3>
+                    <span className="status-pill">
+                      {selected.qrStatus ? `${selected.qrStatus} QR` : t.noQr}
+                    </span>
+                    {selected.qrSourceReference ? (
+                      <a
+                        className="button-link"
+                        href={`/${locale}/staff/qr-sources/${selected.qrSourceReference}`}
+                      >
+                        {t.openQr}
+                      </a>
+                    ) : null}
+                  </section>
+                </>
+              ) : null}
+              {notice ? (
+                <p className="error-banner" role="alert">
+                  {notice}
+                </p>
+              ) : null}
+              <div className="context-actions">
                 <Button
-                  disabled={!editing.active}
                   onClick={() => {
-                    void api
-                      .saveOrganizationContext(
-                        {
-                          active: false,
-                          code,
-                          ...(displayCode === '' ? {} : { displayCode }),
-                          expectedVersion: editing.version,
-                          nameAr: names.ar,
-                          nameEn: names.en,
-                          nameTr: names.tr,
-                          ...(parentReference === '' ? {} : { parentReference }),
-                          type,
-                        },
-                        editing.reference,
-                      )
-                      .then(() => {
-                        setEditing(undefined);
-                        load();
-                      })
-                      .catch((error: unknown) => {
-                        setMutationMessage(mutationError(error, locale, messages.error));
-                      });
+                    startForm('edit');
                   }}
-                  type="button"
                 >
-                  {locale === 'tr' ? 'Devre dışı bırak' : locale === 'ar' ? 'تعطيل' : 'Deactivate'}
+                  {t.edit}
                 </Button>
-                <Button
-                  onClick={() => {
-                    setEditing(undefined);
-                    setCode('');
-                    setDisplayCode('');
-                    setNames({ ar: '', en: '', tr: '' });
-                    setParentReference('');
-                  }}
-                  type="button"
-                >
-                  {locale === 'tr' ? 'İptal' : locale === 'ar' ? 'إلغاء' : 'Cancel'}
-                </Button>
-              </>
-            )}
-          </form>
+                {selected.active ? (
+                  <Button
+                    className="danger-button"
+                    onClick={() => {
+                      if (window.confirm(t.confirm)) lifecycle(false);
+                    }}
+                  >
+                    {t.deactivate}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      lifecycle(true);
+                    }}
+                  >
+                    {t.reactivate}
+                  </Button>
+                )}
+              </div>
+              {childTypes[selected.type as PhysicalType].length ? (
+                <div className="context-create-actions">
+                  <h3>{t.add}</h3>
+                  {childTypes[selected.type as PhysicalType].map((type) => (
+                    <Button
+                      key={type}
+                      onClick={() => {
+                        startForm('create', type);
+                      }}
+                    >
+                      {t.add} {labels[locale][type]}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
         </Surface>
       </div>
     </div>

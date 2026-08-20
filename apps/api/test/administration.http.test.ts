@@ -83,6 +83,9 @@ const snapshot = (permissions: readonly string[]): AuthorizationSnapshot => ({
 const openApplications: NestExpressApplication[] = [];
 
 const createApplication = async (input?: {
+  readonly organizationContexts?: Awaited<
+    ReturnType<QrSourceRepository['listAllGovernedContexts']>
+  >;
   readonly permissions?: readonly string[];
   readonly setUserStatusResult?: 'APPLIED' | 'CONFLICT';
   readonly surveyCreateResult?: 'APPLIED' | 'DUPLICATE';
@@ -266,7 +269,7 @@ const createApplication = async (input?: {
       Promise.resolve([]),
     ),
     listAllGovernedContexts: vi.fn<QrSourceRepository['listAllGovernedContexts']>(() =>
-      Promise.resolve([]),
+      Promise.resolve(input?.organizationContexts ?? []),
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
@@ -669,6 +672,41 @@ describe('administration HTTP boundary', () => {
       .get('/api/v1/admin/distribution-contexts?locale=en')
       .set('Cookie', 'm_s=standard-session')
       .expect(403);
+  });
+
+  it('returns the protected Room hierarchy QR summary without database identifiers', async () => {
+    const organizationContexts: Awaited<ReturnType<QrSourceRepository['listAllGovernedContexts']>> =
+      [
+        {
+          active: true,
+          code: 'room_a_3_303',
+          displayCode: '303',
+          label: 'Room 303',
+          nameAr: 'غرفة 303',
+          nameEn: 'Room 303',
+          nameTr: 'Oda 303',
+          parentReference: assignmentReference,
+          path: 'Hospital / A Building / Floor 3 / Room 303',
+          qrSourceReference: targetUserId,
+          qrStatus: 'SUSPENDED',
+          reference: eligibilityReference,
+          type: 'ROOM',
+          version: 4,
+        },
+      ];
+    const application = await createApplication({
+      organizationContexts,
+      permissions: ['department.manage'],
+    });
+    const response = await request(application.getHttpServer())
+      .get('/api/v1/admin/organization-contexts?locale=en')
+      .set('Cookie', 'm_s=standard-session')
+      .expect(200);
+    const body: unknown = response.body;
+    expect(body).toMatchObject({
+      data: [{ qrSourceReference: targetUserId, qrStatus: 'SUSPENDED', type: 'ROOM' }],
+    });
+    expect(JSON.stringify(body)).not.toMatch(/"id"\s*:/u);
   });
 
   it('serves bounded safe QR artifacts only to authorized administration', async () => {

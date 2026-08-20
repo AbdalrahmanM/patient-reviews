@@ -45,7 +45,7 @@ The authoritative SRS inventory is **171 requirements across 23 families**. Both
 | --- | --- |
 | `FR-QR-001`-`FR-QR-003` | opaque public reference generator, canonical URL builder, public resolver |
 | `FR-QR-004`-`FR-QR-007` | separate `QrSource` and `QrSourceBinding` to exact survey version/context |
-| Room QR R1A.1–R1A.2 context, ownership, and historical attribution (implemented; R1A.3+ pending) | `GovernedContextType.BUILDING`, physical parent matrix, `GovernedContextRevision`, `ContextOwnershipAssignment`, `SurveyResponseContextSnapshot`/node, serializable ownership commands and atomic response capture, migrations `20260820190000_r1a1_governed_physical_hierarchy` and `20260820220000_r1a2_room_ownership_response_snapshot`, localized Room-owner administration, immutability/database constraint tests, and fresh/upgrade PostgreSQL 18.3 verification; `CONTEXT` authorization, Department Manager Room visibility, Room landing, and `FacilityIssue` remain pending |
+| Room QR R1A foundation and R1B administration (implemented; R2/R3 pending) | `GovernedContextType.BUILDING`, physical parent matrix, `GovernedContextRevision`, `ContextOwnershipAssignment`, `SurveyResponseContextSnapshot`/node, `CONTEXT` authorization, responsive protected Organization/Locations physical tree and detail UI, filtered creation/reparent, searchable Room ownership, lifecycle controls, batched QR summary, localized component/API/database tests, and fresh PostgreSQL 18.3 verification; public Room landing and `FacilityIssue` remain pending |
 | `FR-QR-008`-`FR-QR-011` | protected lifecycle, effective history, rotation, generic unavailability, audit/outbox |
 | `FR-SURVEY-006`, `FR-SURVEY-LC-005`-`007` | withdrawal boundary and immutable localized published manifest |
 | `SEC-DATA-001`, `SEC-DATA-013`-`016` | strict DTO/reference/locale/artifact validation and privacy-safe URLs/responses |
@@ -208,6 +208,17 @@ Phase 2 is approved for project setup and implementation foundations only. Phase
 | Opt-in governed context scope without migration | `ScopeType.CONTEXT`, opaque active physical-context validation, and additive `20260821010000_r1a3_context_authorization`; no assignment rows created |
 | Immutable historical owner authorization | `snapshot-authorization.ts`, response/case repositories, and PostgreSQL owner-reassignment regression use `PRIMARY_OWNER` snapshot nodes rather than current ownership |
 | Physical descendant authorization | Explicit `CONTEXT` assignments match server-derived snapshot ancestry; sibling/ancestor escalation/unrelated-context unit tests deny |
+
+## Room QR R1B administration evidence
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Responsive physical hierarchy | `organization-manager.tsx` and `globals.css`: collapsed accessible Hospital/Building/Floor/Room/Service Point tree, desktop split view, mobile drill-in |
+| Physical vs organizational semantics | Separate physical path and Room-only owner panels; owner search is limited to active Department/Clinic/Unit contexts |
+| Safe context commands | Matrix-filtered create/parent choices, immutable type/machine code, old/new reparent path, optimistic version, localized typed conflicts, explicit deactivate/reactivate |
+| QR visibility without lifecycle change | Existing protected list projection batches current binding/source status and exposes only administration references; existing QR detail navigation performs no QR mutation |
+| Authorization and privacy | Existing `department.manage`, global scope, backend guards, DTO/CSRF/audit/outbox boundaries unchanged; API test confirms no raw database IDs |
+| Localization and accessibility | TR/AR/EN component coverage, established Arabic RTL shell, tree keyboard tests, textual status, focus, semantic/labeled controls |
 | Legacy compatibility | Snapshot-null rows continue exact department/unit/floor/location binding predicates; legacy `FLOOR` is not reinterpreted as `CONTEXT` |
 | Deny by default | Unsupported schema, malformed sequence/role chain, ambiguous owner, inactive/invalid target, and missing safe attribution deny |
 

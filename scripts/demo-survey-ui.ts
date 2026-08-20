@@ -360,17 +360,81 @@ const createSyntheticContent = async (
   });
   const qrReference = String(qr['reference']);
   let qrDetail = await api(`/api/v1/admin/qr-sources/${qrReference}`, token);
+  const hospital = await api('/api/v1/admin/organization-contexts', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      active: true,
+      code: 'synthetic_demo_hospital',
+      nameAr: 'مستشفى العرض',
+      nameEn: 'Demo Hospital',
+      nameTr: 'Gösterim Hastanesi',
+      type: 'HOSPITAL',
+    }),
+  });
+  const building = await api('/api/v1/admin/organization-contexts', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      active: true,
+      code: 'synthetic_demo_building_a',
+      displayCode: 'A',
+      nameAr: 'المبنى أ',
+      nameEn: 'A Building',
+      nameTr: 'A Binası',
+      parentReference: hospital['reference'],
+      type: 'BUILDING',
+    }),
+  });
+  const floor = await api('/api/v1/admin/organization-contexts', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      active: true,
+      code: 'synthetic_demo_floor_3',
+      displayCode: '3',
+      nameAr: 'الطابق 3',
+      nameEn: 'Floor 3',
+      nameTr: '3. Kat',
+      parentReference: building['reference'],
+      type: 'FLOOR',
+    }),
+  });
   const demoContext = await api('/api/v1/admin/organization-contexts', token, {
     method: 'POST',
     body: JSON.stringify({
       active: true,
-      code: 'synthetic_demo_location',
-      nameAr: 'موقع العرض',
-      nameEn: 'Demo location',
-      nameTr: 'Demo konumu',
-      type: 'SERVICE_POINT',
+      code: 'synthetic_demo_room_303',
+      displayCode: '303',
+      nameAr: 'غرفة 303',
+      nameEn: 'Room 303',
+      nameTr: 'Oda 303',
+      parentReference: floor['reference'],
+      type: 'ROOM',
     }),
   });
+  const department = await api('/api/v1/admin/organization-contexts', token, {
+    method: 'POST',
+    body: JSON.stringify({
+      active: true,
+      code: 'synthetic_demo_internal_medicine',
+      nameAr: 'قسم الطب الباطني',
+      nameEn: 'Internal Medicine Department',
+      nameTr: 'İç Hastalıkları Bölümü',
+      type: 'DEPARTMENT',
+    }),
+  });
+  await api(
+    `/api/v1/admin/organization-contexts/${String(demoContext['reference'])}/ownership`,
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        effectiveFrom: new Date().toISOString(),
+        expectedVersion: 1,
+        ownerReference: department['reference'],
+        reason: 'SYNTHETIC_DEMO_SETUP',
+      }),
+    },
+  );
+  qrDetail = await api(`/api/v1/admin/qr-sources/${qrReference}`, token);
   await api(`/api/v1/admin/qr-sources/${qrReference}/bindings`, token, {
     method: 'POST',
     body: JSON.stringify({

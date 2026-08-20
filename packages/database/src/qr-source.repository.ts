@@ -379,7 +379,13 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
   ): Promise<readonly GovernedDistributionContextContract[]> {
     const rows = await this.client.governedDistributionContext.findMany({
       orderBy: [{ type: 'asc' }, { machineCode: 'asc' }],
-      include: { parent: true },
+      include: {
+        parent: true,
+        qrBindings: {
+          include: { qrSource: true },
+          where: { endedAt: null, qrSource: { removedAt: null } },
+        },
+      },
     });
     const labels = new Map(
       rows.map((row) => [
@@ -399,24 +405,38 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     };
     return rows
       .filter((row) => !activeOnly || row.active)
-      .map((row) => ({
-        active: row.active,
-        code: row.machineCode,
-        ...(row.departmentReference === null
-          ? {}
-          : { departmentReference: row.departmentReference }),
-        ...(row.displayCode === null ? {} : { displayCode: row.displayCode }),
-        label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
-        ...(isGrandfatheredHierarchy(row.type, row.parent?.type) ? { legacyHierarchy: true } : {}),
-        nameAr: row.nameAr,
-        nameEn: row.nameEn,
-        nameTr: row.nameTr,
-        path: pathFor(row.id),
-        ...(row.parent === null ? {} : { parentReference: row.parent.administrationReference }),
-        reference: row.administrationReference,
-        type: row.type,
-        version: row.version,
-      }));
+      .map((row) => {
+        const qrBinding = row.qrBindings.toSorted((left, right) => {
+          const priority = { ACTIVE: 0, SUSPENDED: 1, INACTIVE: 2, RETIRED: 3 } as const;
+          return priority[left.qrSource.status] - priority[right.qrSource.status];
+        })[0];
+        return {
+          active: row.active,
+          code: row.machineCode,
+          ...(row.departmentReference === null
+            ? {}
+            : { departmentReference: row.departmentReference }),
+          ...(row.displayCode === null ? {} : { displayCode: row.displayCode }),
+          label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
+          ...(isGrandfatheredHierarchy(row.type, row.parent?.type)
+            ? { legacyHierarchy: true }
+            : {}),
+          nameAr: row.nameAr,
+          nameEn: row.nameEn,
+          nameTr: row.nameTr,
+          path: pathFor(row.id),
+          ...(row.parent === null ? {} : { parentReference: row.parent.administrationReference }),
+          ...(qrBinding === undefined
+            ? {}
+            : {
+                qrSourceReference: qrBinding.qrSource.administrationReference,
+                qrStatus: qrBinding.qrSource.status,
+              }),
+          reference: row.administrationReference,
+          type: row.type,
+          version: row.version,
+        };
+      });
   }
 
   public async createGovernedContext(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-21 - Room QR R1B physical-context administration
+
+- Replaced the flat Organization/Locations editor with a responsive, keyboard-operable physical hierarchy and detail experience for Hospital, Building, Floor, Room, and Service Point, while preserving readable legacy organizational/location data.
+- Added matrix-filtered child creation and parent selection, immutable machine-code/type presentation, localized edit/reparent previews and conflict handling, explicit dependency-aware deactivation and reactivation, and searchable Room ownership limited to Department/Clinic/Unit.
+- Added a batched Room QR lifecycle summary to the existing protected organization-context projection and safe navigation to existing QR administration without changing public references, bindings, lifecycle, survey routes, or duplicate-response behavior.
+- Added TR/AR/EN component and API coverage plus isolated PostgreSQL 18.3 regression evidence. No schema migration, role/RBAC change, public Room landing, `FacilityIssue`, bulk creation/generation, Azure deployment, Pilot DB use, or TLS bypass was introduced.
+
 ## 2026-08-21 - Room QR R1A.3 context-aware authorization
 
 - Added opt-in `CONTEXT` assignment/deny scope with opaque active physical-context validation and no automatic assignment or role migration.

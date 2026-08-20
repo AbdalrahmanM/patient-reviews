@@ -1,6 +1,6 @@
 # Room QR Architecture
 
-**Status:** R1A FOUNDATION IMPLEMENTED — R1B/R2/R3 PENDING
+**Status:** R1B ROOM ADMINISTRATION IMPLEMENTED — R2/R3 PENDING
 
 **Scope:** governed physical context, Room ownership, and historical response attribution
 
@@ -14,6 +14,7 @@
 - [Authorization scope](R1A_AUTHORIZATION_SCOPE.md) — hybrid context/organizational access and historical-scope evaluation.
 - [Test matrix](R1A_TEST_MATRIX.md) — required future unit, integration, HTTP, E2E, localization, and privacy tests.
 - [Implementation plan](R1A_IMPLEMENTATION_PLAN.md) — ordered future implementation and deployment sequence.
+- [R1B administration implementation](R1B_ROOM_ADMINISTRATION.md) — responsive physical hierarchy, Room ownership, QR status, localization, accessibility, authorization, and verification evidence.
 
 ## Classification
 
@@ -24,4 +25,4 @@
 
 ## Scope boundary
 
-R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope, server-resolved snapshot ancestry, and submission-time primary-owner authorization while retaining exact legacy scopes. No assignment, ownership, or response snapshot is backfilled. Room landing, `FacilityIssue`, bulk QR work, and Azure deployment remain pending.
+R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope, server-resolved snapshot ancestry, and submission-time primary-owner authorization while retaining exact legacy scopes. R1B makes that foundation usable through the existing protected Organization/Locations administration route. No assignment, ownership, or response snapshot is backfilled. Public Room landing, `FacilityIssue`, bulk Room/QR work, and Azure deployment remain pending.

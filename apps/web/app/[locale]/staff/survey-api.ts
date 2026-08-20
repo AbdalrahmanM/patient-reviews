@@ -29,6 +29,7 @@ export type SurveyApiErrorKind =
   | 'context-identity'
   | 'context-parent'
   | 'context-parent-inactive'
+  | 'context-ownership'
   | 'csrf'
   | 'denied'
   | 'duplicate'
@@ -256,6 +257,16 @@ const errorKind = (status: number, code?: string): SurveyApiErrorKind => {
     return 'context-descendants';
   if (code === 'CONTEXT_IDENTITY_IMMUTABLE') return 'context-identity';
   if (code === 'CONTEXT_PARENT_INACTIVE') return 'context-parent-inactive';
+  if (
+    code === 'ROOM_HAS_ACTIVE_OWNERSHIP' ||
+    code === 'ROOM_OWNER_REQUIRED' ||
+    code === 'ROOM_OWNER_INACTIVE' ||
+    code === 'ROOM_OWNERSHIP_OVERLAP' ||
+    code === 'ROOM_OWNERSHIP_NOT_FOUND' ||
+    code === 'INVALID_ROOM_OWNER_TYPE' ||
+    code === 'OWNERSHIP_SUBJECT_NOT_ROOM'
+  )
+    return 'context-ownership';
   if (code === 'INVALID_CONTEXT_PARENT_TYPE' || code === 'CONTEXT_UNAVAILABLE')
     return 'context-parent';
   if (code === 'SURVEY_MACHINE_CODE_CONFLICT') return 'duplicate';
@@ -582,6 +593,14 @@ export class SurveyAdministrationApi {
           ...(optionalString(row['parentReference']) === undefined
             ? {}
             : { parentReference: reference(row['parentReference']) }),
+          ...(optionalString(row['qrSourceReference']) === undefined
+            ? {}
+            : { qrSourceReference: reference(row['qrSourceReference']) }),
+          ...(row['qrStatus'] === undefined
+            ? {}
+            : {
+                qrStatus: choice(row['qrStatus'], ['INACTIVE', 'ACTIVE', 'SUSPENDED', 'RETIRED']),
+              }),
           reference: reference(row['reference']),
           type: choice(row['type'], [
             'HOSPITAL',
@@ -623,6 +642,14 @@ export class SurveyAdministrationApi {
           ...(optionalString(row['parentReference']) === undefined
             ? {}
             : { parentReference: reference(row['parentReference']) }),
+          ...(optionalString(row['qrSourceReference']) === undefined
+            ? {}
+            : { qrSourceReference: reference(row['qrSourceReference']) }),
+          ...(row['qrStatus'] === undefined
+            ? {}
+            : {
+                qrStatus: choice(row['qrStatus'], ['INACTIVE', 'ACTIVE', 'SUSPENDED', 'RETIRED']),
+              }),
           reference: reference(row['reference']),
           type: choice(row['type'], [
             'HOSPITAL',

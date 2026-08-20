@@ -207,6 +207,37 @@ describe('typed survey administration API client', () => {
     );
   });
 
+  it('parses the Room QR summary from the protected organization projection', async () => {
+    const roomReference = '77777777-7777-4777-8777-777777777777';
+    const qrReference = '88888888-8888-4888-8888-888888888888';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(200, {
+        data: [
+          {
+            active: true,
+            code: 'room_a_3_303',
+            displayCode: '303',
+            label: 'Room 303',
+            nameAr: 'غرفة 303',
+            nameEn: 'Room 303',
+            nameTr: 'Oda 303',
+            path: 'Hospital / A / Floor 3 / Room 303',
+            qrSourceReference: qrReference,
+            qrStatus: 'ACTIVE',
+            reference: roomReference,
+            type: 'ROOM',
+            version: 2,
+          },
+        ],
+      }),
+    );
+    await expect(
+      new SurveyAdministrationApi('https://api.example').organizationContexts('en'),
+    ).resolves.toMatchObject([
+      { qrSourceReference: qrReference, qrStatus: 'ACTIVE', reference: roomReference },
+    ]);
+  });
+
   it('does not filter supported hierarchical context types', async () => {
     const types = [
       'HOSPITAL',

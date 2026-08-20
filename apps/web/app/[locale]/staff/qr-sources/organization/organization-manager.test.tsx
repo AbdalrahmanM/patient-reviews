@@ -1,80 +1,225 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { GovernedDistributionContextContract } from '@medar/types';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SurveyApiError } from '../../survey-api';
 
 import { OrganizationManager } from './organization-manager';
 
-const context: {
-  api: {
-    organizationContexts: ReturnType<typeof vi.fn>;
-    saveOrganizationContext: ReturnType<typeof vi.fn>;
-  };
-  locale: 'tr' | 'ar' | 'en';
-  messages: { code: string; create: string; error: string; loading: string; type: string };
-} = {
-  api: { organizationContexts: vi.fn(), saveOrganizationContext: vi.fn() },
-  locale: 'en',
-  messages: { code: 'Code', create: 'Save', error: 'Error', loading: 'Loading', type: 'Type' },
+const refs = {
+  hospital: '10000000-0000-4000-8000-000000000001',
+  building: '10000000-0000-4000-8000-000000000002',
+  floor: '10000000-0000-4000-8000-000000000003',
+  room: '10000000-0000-4000-8000-000000000004',
+  service: '10000000-0000-4000-8000-000000000005',
+  department: '10000000-0000-4000-8000-000000000006',
+  qr: '10000000-0000-4000-8000-000000000007',
+} as const;
+const row = (
+  input: Partial<GovernedDistributionContextContract> &
+    Pick<GovernedDistributionContextContract, 'reference' | 'type' | 'code' | 'label' | 'path'>,
+): GovernedDistributionContextContract => ({
+  active: true,
+  nameAr: input.label,
+  nameEn: input.label,
+  nameTr: input.label,
+  version: 1,
+  ...input,
+});
+const data: readonly GovernedDistributionContextContract[] = [
+  row({
+    reference: refs.hospital,
+    type: 'HOSPITAL',
+    code: 'hospital_medar',
+    label: 'Medar Hospital',
+    path: 'Medar Hospital',
+  }),
+  row({
+    reference: refs.building,
+    type: 'BUILDING',
+    code: 'building_a',
+    displayCode: 'A',
+    label: 'A Building',
+    path: 'Medar Hospital / A Building',
+    parentReference: refs.hospital,
+  }),
+  row({
+    reference: refs.floor,
+    type: 'FLOOR',
+    code: 'floor_a_3',
+    displayCode: '3',
+    label: 'Floor 3',
+    path: 'Medar Hospital / A Building / Floor 3',
+    parentReference: refs.building,
+  }),
+  row({
+    reference: refs.room,
+    type: 'ROOM',
+    code: 'room_a_3_303',
+    displayCode: '303',
+    label: 'Room 303',
+    path: 'Medar Hospital / A Building / Floor 3 / Room 303',
+    parentReference: refs.floor,
+    qrSourceReference: refs.qr,
+    qrStatus: 'SUSPENDED',
+  }),
+  row({
+    reference: refs.service,
+    type: 'SERVICE_POINT',
+    code: 'service_303',
+    label: 'Desk',
+    path: 'Medar Hospital / A Building / Floor 3 / Room 303 / Desk',
+    parentReference: refs.room,
+    active: false,
+  }),
+  row({
+    reference: refs.department,
+    type: 'DEPARTMENT',
+    code: 'internal_medicine',
+    label: 'Internal Medicine',
+    path: 'Internal Medicine',
+  }),
+];
+const api = {
+  assignRoomOwner: vi.fn(),
+  currentRoomOwner: vi.fn(),
+  endRoomOwner: vi.fn(),
+  organizationContexts: vi.fn(),
+  saveOrganizationContext: vi.fn(),
 };
-
+const context = {
+  api,
+  locale: 'en' as 'tr' | 'ar' | 'en',
+  messages: { error: 'Safe error', loading: 'Loading' },
+};
 vi.mock('../../survey-shell', () => ({ useSurveyContext: () => context }));
 
-describe('R1A.1 organization administration compatibility', () => {
-  afterEach(cleanup);
+const renderReady = async (): Promise<void> => {
+  render(<OrganizationManager />);
+  await screen.findByRole('treeitem', { name: /Medar Hospital/ });
+};
+const openToRoom = async (): Promise<void> => {
+  await renderReady();
+  fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+  fireEvent.click(screen.getByRole('button', { name: '3 — Floor 3' }));
+  fireEvent.click(screen.getByRole('treeitem', { name: /303 — Room 303/ }));
+};
 
+describe('R1B room and physical context administration', () => {
+  afterEach(cleanup);
   beforeEach(() => {
     context.locale = 'en';
-    context.api.organizationContexts.mockReset().mockResolvedValue([]);
-    context.api.saveOrganizationContext.mockReset().mockResolvedValue({});
+    api.organizationContexts.mockReset().mockResolvedValue(data);
+    api.saveOrganizationContext.mockReset().mockResolvedValue({});
+    api.currentRoomOwner.mockReset().mockResolvedValue({
+      assignmentReference: '10000000-0000-4000-8000-000000000008',
+      effectiveFrom: new Date(),
+      owner: { label: 'Internal Medicine', reference: refs.department, type: 'DEPARTMENT' },
+      version: 1,
+    });
+    api.assignRoomOwner.mockReset().mockResolvedValue({});
+    api.endRoomOwner.mockReset().mockResolvedValue({});
   });
 
-  it.each([
-    ['en', 'Building'],
-    ['tr', 'Bina'],
-    ['ar', 'مبنى'],
-  ] as const)('shows the localized Building type in %s', async (locale, label) => {
-    context.locale = locale;
-    render(<OrganizationManager />);
-    await waitFor(() => {
-      expect(context.api.organizationContexts).toHaveBeenCalledWith(locale);
+  it('renders Hospital, Building, Floor, Room and Service Point in a collapsed keyboard tree', async () => {
+    await renderReady();
+    expect(screen.getByRole('treeitem', { name: /Medar Hospital/ })).toBeVisible();
+    expect(screen.getByRole('treeitem', { name: /A — A Building/ })).toBeVisible();
+    expect(screen.queryByRole('treeitem', { name: /Floor 3/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('treeitem', { name: /Medar Hospital/ }), {
+      key: 'ArrowDown',
     });
-    expect(screen.getByRole('option', { name: label })).toHaveValue('BUILDING');
+    await waitFor(() =>
+      expect(screen.getByRole('treeitem', { name: /A — A Building/ })).toHaveFocus(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('button', { name: '3 — Floor 3' }));
+    fireEvent.click(screen.getByRole('button', { name: '303 — Room 303' }));
+    expect(screen.getByRole('treeitem', { name: /Desk.*Inactive/ })).toBeVisible();
   });
 
-  it('submits Building through the existing administration contract', async () => {
-    render(<OrganizationManager />);
+  it('filters create-child actions using the physical matrix', async () => {
+    await renderReady();
+    expect(screen.getByRole('button', { name: 'Add Building' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add Room' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    expect(screen.getByRole('button', { name: 'Add Room' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Service point' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add Building' })).toBeNull();
+  });
+
+  it('shows Room physical path, separate owner, QR status, and QR navigation', async () => {
+    await openToRoom();
+    await screen.findByText('Internal Medicine');
+    expect(screen.getByText('Medar Hospital → A Building → Floor 3 → Room 303')).toBeVisible();
+    expect(screen.getByText('Department')).toBeVisible();
+    expect(screen.getByText('SUSPENDED QR')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open QR administration' })).toHaveAttribute(
+      'href',
+      `/en/staff/qr-sources/${refs.qr}`,
+    );
+  });
+
+  it('shows absent owner and exposes explicit reactivation for inactive contexts', async () => {
+    api.currentRoomOwner.mockResolvedValue(null);
+    await openToRoom();
+    await screen.findByText('No organizational owner');
+    fireEvent.click(screen.getByRole('button', { name: '303 — Room 303' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Desk.*Inactive/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
     await waitFor(() => {
-      expect(context.api.organizationContexts).toHaveBeenCalled();
-    });
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'building_a' } });
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'BUILDING' } });
-    for (const label of ['TR', 'AR', 'EN']) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value: `${label} name` } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(context.api.saveOrganizationContext).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'building_a', type: 'BUILDING' }),
-        undefined,
+      expect(api.saveOrganizationContext).toHaveBeenCalledWith(
+        expect.objectContaining({ active: true, expectedVersion: 1, type: 'SERVICE_POINT' }),
+        refs.service,
       );
     });
   });
 
-  it('shows a localized safe hierarchy message without exposing internal details', async () => {
-    context.api.saveOrganizationContext.mockRejectedValue(new SurveyApiError('context-cycle', 422));
+  it('keeps type and machine code immutable while names, display code and valid parent remain editable', async () => {
+    await openToRoom();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Type')).toBeDisabled();
+    expect(screen.getByLabelText(/Machine code/)).toBeDisabled();
+    expect(screen.getByLabelText('Display code')).toBeEnabled();
+    expect(screen.getByLabelText('English name')).toBeEnabled();
+    expect(
+      within(screen.getByLabelText('Physical parent'))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toContain('Medar Hospital / A Building / Floor 3');
+  });
+
+  it('uses searchable owner selection limited to Department, Clinic, and Unit', async () => {
+    await openToRoom();
+    await screen.findByText('Internal Medicine');
+    fireEvent.click(screen.getByRole('button', { name: 'Change owner' }));
+    fireEvent.change(screen.getByLabelText('Search owners'), { target: { value: 'internal' } });
+    expect(screen.getByRole('button', { name: /Internal Medicine.*Department/ })).toBeVisible();
+    expect(screen.queryByText('A Building')).toBeNull();
+  });
+
+  it('localizes TR and AR, with Arabic content ready for the RTL shell', async () => {
+    context.locale = 'tr';
     render(<OrganizationManager />);
-    await waitFor(() => {
-      expect(context.api.organizationContexts).toHaveBeenCalled();
-    });
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'building_a' } });
-    for (const label of ['TR', 'AR', 'EN']) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value: `${label} name` } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid hierarchy cycle');
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/database|prisma|sql|stack/iu);
+    expect(await screen.findByRole('heading', { name: 'Organizasyon ve Konumlar' })).toBeVisible();
+    cleanup();
+    context.locale = 'ar';
+    render(<OrganizationManager />);
+    expect(await screen.findByRole('heading', { name: 'التنظيم والمواقع' })).toBeVisible();
+    expect(screen.getByText('الموقع الفعلي ≠ المالك التنظيمي')).toBeVisible();
+  });
+
+  it('maps typed domain conflicts to safe localized messages', async () => {
+    api.saveOrganizationContext.mockRejectedValue(new SurveyApiError('context-parent-inactive'));
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('button', { name: 'Save changes' }).closest('form');
+    if (form === null) throw new Error('Edit form was not rendered.');
+    fireEvent.submit(form);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The parent must be active.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('REQUEST_FAILED');
   });
 });

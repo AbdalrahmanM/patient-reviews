@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R1A FOUNDATION IMPLEMENTED — R1B/R2/R3 PENDING**. R1A.3 adds explicit `CONTEXT` authorization, immutable snapshot ancestry/primary-owner evaluation, and deny-closed legacy compatibility without assignment backfill. Room landing, `FacilityIssue`, bulk QR, and deployment remain pending; the public survey manifest is unchanged.
+> Room QR workstream: **R1B ROOM ADMINISTRATION IMPLEMENTED — R2/R3 PENDING**. The protected TR/AR/EN Organization and Locations screen now provides a responsive physical hierarchy/detail experience, matrix-filtered creation, immutable identity/edit/reparent controls, searchable Room ownership, explicit deactivate/reactivate behavior, and batched QR status. R1A authorization remains authoritative and unchanged. Public Room landing, `FacilityIssue`, bulk Room/QR work, and deployment remain pending; the public survey manifest is unchanged.
 
 ## Current state
 
