@@ -2,6 +2,8 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
+> Room QR workstream: **R1A DESIGN IN PROGRESS — IMPLEMENTATION NOT STARTED**. The documentation-only recommendation is indexed in `docs/room-qr/README.md`; it does not change the Phase 5 implementation or deployment status.
+
 ## Current state
 
 - Project: Medar Patient Experience Platform
