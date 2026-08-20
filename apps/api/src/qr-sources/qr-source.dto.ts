@@ -48,6 +48,11 @@ export class ManageDistributionContextDto {
   @Matches(machineCodePattern)
   public code!: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  public displayCode?: string;
+
   @IsInt()
   @IsOptional()
   @Min(1)
@@ -69,8 +74,9 @@ export class ManageDistributionContextDto {
   @IsUUID('4')
   public parentReference?: string;
 
-  @IsIn(['HOSPITAL', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'])
-  public type!: 'HOSPITAL' | 'DEPARTMENT' | 'CLINIC' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT';
+  @IsIn(['HOSPITAL', 'BUILDING', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'])
+  public type!:
+    'HOSPITAL' | 'BUILDING' | 'DEPARTMENT' | 'CLINIC' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT';
 }
 
 export class VersionPreconditionDto {

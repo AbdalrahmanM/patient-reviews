@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-20 - R1A.1 governed physical hierarchy foundation
+
+- Added `BUILDING` and the finalized new-mutation physical containment matrix with active-ancestor, descendant-deactivation, optimistic-concurrency, and complete cycle protections.
+- Added immutable effective-dated governed-context revisions and an additive migration that backfills exactly one current revision from every existing context without rewriting legacy hierarchy, QR bindings, or responses.
+- Preserved legacy `UNIT`/`LOCATION` read behavior and existing authorization/public-survey contracts while adding safe typed API errors and localized TR/AR/EN administration support. Room ownership, response snapshots, `CONTEXT` authorization, Room landing, `FacilityIssue`, and deployment remain pending.
+
 ## 2026-08-16 - Public submission duplicate prevention
 
 - Kept exact-operation idempotency distinct from a database-backed rolling 24-hour anonymous-browser plus stable-QR-source duplicate window, including concurrency-safe replay/window outcomes across API replicas and public-reference rotation.

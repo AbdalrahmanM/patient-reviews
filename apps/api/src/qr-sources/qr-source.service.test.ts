@@ -23,8 +23,10 @@ const publicReference = `qrs_${'a'.repeat(43)}`;
 interface TestRepository {
   readonly appendQrSourceAudit: MockedFunction<QrSourceRepository['appendQrSourceAudit']>;
   readonly bindSource: MockedFunction<QrSourceRepository['bindSource']>;
+  readonly createGovernedContext: MockedFunction<QrSourceRepository['createGovernedContext']>;
   readonly database: QrSourceRepository;
   readonly transitionSource: MockedFunction<QrSourceRepository['transitionSource']>;
+  readonly updateGovernedContext: MockedFunction<QrSourceRepository['updateGovernedContext']>;
 }
 
 const repository = (): TestRepository => {
@@ -35,12 +37,16 @@ const repository = (): TestRepository => {
   const transitionSource = vi.fn<QrSourceRepository['transitionSource']>(() =>
     Promise.resolve('APPLIED'),
   );
+  const createGovernedContext = vi.fn<QrSourceRepository['createGovernedContext']>(() =>
+    Promise.resolve('APPLIED'),
+  );
+  const updateGovernedContext = vi.fn<QrSourceRepository['updateGovernedContext']>(() =>
+    Promise.resolve('APPLIED'),
+  );
   const database: QrSourceRepository = {
     appendQrSourceAudit,
     bindSource,
-    createGovernedContext: vi.fn<QrSourceRepository['createGovernedContext']>(() =>
-      Promise.resolve('APPLIED'),
-    ),
+    createGovernedContext,
     createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
     findBindingHistory: vi.fn<QrSourceRepository['findBindingHistory']>(() => Promise.resolve([])),
     findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>(() =>
@@ -69,14 +75,19 @@ const repository = (): TestRepository => {
       Promise.resolve('APPLIED'),
     ),
     transitionSource,
-    updateGovernedContext: vi.fn<QrSourceRepository['updateGovernedContext']>(() =>
-      Promise.resolve('APPLIED'),
-    ),
+    updateGovernedContext,
     withdrawSurveyVersion: vi.fn<QrSourceRepository['withdrawSurveyVersion']>(() =>
       Promise.resolve('APPLIED'),
     ),
   };
-  return { appendQrSourceAudit, bindSource, database, transitionSource };
+  return {
+    appendQrSourceAudit,
+    bindSource,
+    createGovernedContext,
+    database,
+    transitionSource,
+    updateGovernedContext,
+  };
 };
 
 const service = (database: QrSourceRepository): QrSourceService =>
@@ -141,5 +152,56 @@ describe('QR source application service', () => {
         reasonCode: 'STALE_WRITE',
       }),
     );
+  });
+
+  it('passes Building context identity and actor evidence to persistence', async () => {
+    const { createGovernedContext, database } = repository();
+    await service(database).createGovernedContext(
+      {
+        active: true,
+        code: 'building_a',
+        nameAr: 'المبنى أ',
+        nameEn: 'Building A',
+        nameTr: 'A Binası',
+        parentReference: '33333333-3333-4333-8333-333333333333',
+        type: 'BUILDING',
+      },
+      context,
+    );
+    expect(createGovernedContext).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: principal.internalUserId,
+        parentReference: '33333333-3333-4333-8333-333333333333',
+        type: 'BUILDING',
+      }),
+    );
+  });
+
+  it.each([
+    ['INVALID_CONTEXT_PARENT_TYPE', 'INVALID_CONTEXT_PARENT_TYPE'],
+    ['CONTEXT_HIERARCHY_CYCLE', 'CONTEXT_HIERARCHY_CYCLE'],
+    ['CONTEXT_HAS_ACTIVE_DESCENDANTS', 'CONTEXT_HAS_ACTIVE_DESCENDANTS'],
+    ['CONTEXT_HAS_ACTIVE_QR', 'CONTEXT_HAS_ACTIVE_QR'],
+    ['CONTEXT_PARENT_INACTIVE', 'CONTEXT_PARENT_INACTIVE'],
+    ['STALE_CONTEXT_VERSION', 'STALE_CONTEXT_VERSION'],
+  ] as const)('returns the safe typed context error for %s', async (result, safeErrorCode) => {
+    const { database, updateGovernedContext } = repository();
+    updateGovernedContext.mockResolvedValue(result);
+    await expect(
+      service(database).updateGovernedContext(
+        sourceReference,
+        {
+          active: true,
+          code: 'building_a',
+          expectedVersion: 1,
+          nameAr: 'المبنى أ',
+          nameEn: 'Building A',
+          nameTr: 'A Binası',
+          parentReference: '33333333-3333-4333-8333-333333333333',
+          type: 'BUILDING',
+        },
+        context,
+      ),
+    ).rejects.toMatchObject({ safeErrorCode });
   });
 });

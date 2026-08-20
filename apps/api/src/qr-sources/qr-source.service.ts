@@ -24,6 +24,7 @@ import QRCode from 'qrcode';
 
 import { QR_SOURCE_REPOSITORY } from '../database/database.constants';
 
+import { ContextConflictException, ContextHierarchyException } from './context.exception';
 import {
   assertDistributionContext,
   assertQrSourceMachineCode,
@@ -85,6 +86,28 @@ const throwForMutation = (result: QrSourceMutationResult): void => {
   throw new ConflictException('QR source state changed; refresh and try again.');
 };
 
+const throwForContextMutation = (result: QrSourceMutationResult): void => {
+  if (result === 'APPLIED') return;
+  if (result === 'NOT_FOUND') throw new NotFoundException('Governed context was not found.');
+  if (result === 'INVALID_CONTEXT_PARENT_TYPE' || result === 'CONTEXT_HIERARCHY_CYCLE') {
+    throw new ContextHierarchyException(result);
+  }
+  if (result === 'DUPLICATE') {
+    throw new ContextConflictException('CONTEXT_MACHINE_CODE_CONFLICT');
+  }
+  if (
+    result === 'CONTEXT_HAS_ACTIVE_DESCENDANTS' ||
+    result === 'CONTEXT_HAS_ACTIVE_QR' ||
+    result === 'CONTEXT_IDENTITY_IMMUTABLE' ||
+    result === 'CONTEXT_PARENT_INACTIVE' ||
+    result === 'CONTEXT_UNAVAILABLE' ||
+    result === 'STALE_CONTEXT_VERSION'
+  ) {
+    throw new ContextConflictException(result);
+  }
+  throw new ContextConflictException('STALE_CONTEXT_VERSION');
+};
+
 @Injectable()
 export class QrSourceService {
   readonly #publicBaseUrl: string;
@@ -136,6 +159,7 @@ export class QrSourceService {
     const reference = randomUUID();
     const result = await this.repository.createGovernedContext({
       active: body.active,
+      actorId: context.principal.internalUserId,
       audit: audit(
         context,
         'ORGANIZATION_CONTEXT_CREATED',
@@ -143,6 +167,7 @@ export class QrSourceService {
         reference,
       ),
       code: body.code,
+      ...(body.displayCode === undefined ? {} : { displayCode: body.displayCode }),
       nameAr: body.nameAr,
       nameEn: body.nameEn,
       nameTr: body.nameTr,
@@ -150,7 +175,7 @@ export class QrSourceService {
       reference,
       type: body.type,
     });
-    throwForMutation(result);
+    throwForContextMutation(result);
     return { reference };
   }
 
@@ -161,6 +186,7 @@ export class QrSourceService {
   ): Promise<void> {
     const result = await this.repository.updateGovernedContext({
       active: body.active,
+      actorId: context.principal.internalUserId,
       audit: audit(
         context,
         body.active ? 'ORGANIZATION_CONTEXT_UPDATED' : 'ORGANIZATION_CONTEXT_DEACTIVATED',
@@ -168,6 +194,7 @@ export class QrSourceService {
         reference,
       ),
       code: body.code,
+      ...(body.displayCode === undefined ? {} : { displayCode: body.displayCode }),
       ...(body.expectedVersion === undefined ? {} : { expectedVersion: body.expectedVersion }),
       nameAr: body.nameAr,
       nameEn: body.nameEn,
@@ -176,7 +203,7 @@ export class QrSourceService {
       reference,
       type: body.type,
     });
-    throwForMutation(result);
+    throwForContextMutation(result);
   }
 
   public async detail(

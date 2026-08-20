@@ -78,13 +78,23 @@ export interface QrSourcePageContract {
 }
 
 export type GovernedContextType =
-  'HOSPITAL' | 'DEPARTMENT' | 'CLINIC' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT' | 'UNIT' | 'LOCATION';
+  | 'HOSPITAL'
+  | 'BUILDING'
+  | 'DEPARTMENT'
+  | 'CLINIC'
+  | 'FLOOR'
+  | 'ROOM'
+  | 'SERVICE_POINT'
+  | 'UNIT'
+  | 'LOCATION';
 
 export interface GovernedDistributionContextContract {
   readonly active: boolean;
   readonly code: string;
   readonly departmentReference?: string;
+  readonly displayCode?: string;
   readonly label: string;
+  readonly legacyHierarchy?: boolean;
   readonly nameAr: string;
   readonly nameEn: string;
   readonly nameTr: string;
@@ -97,8 +107,10 @@ export interface GovernedDistributionContextContract {
 
 export interface ManageDistributionContextPersistenceInput {
   readonly active: boolean;
+  readonly actorId: string;
   readonly audit: SurveyAuditInput;
   readonly code: string;
+  readonly displayCode?: string;
   readonly expectedVersion?: number;
   readonly nameAr: string;
   readonly nameEn: string;
@@ -158,10 +170,17 @@ export interface PublicSurveyBootstrap extends PublicSurveyManifest {
 export type QrSourceMutationResult =
   | 'APPLIED'
   | 'CONFLICT'
+  | 'CONTEXT_HAS_ACTIVE_DESCENDANTS'
+  | 'CONTEXT_HAS_ACTIVE_QR'
+  | 'CONTEXT_HIERARCHY_CYCLE'
+  | 'CONTEXT_IDENTITY_IMMUTABLE'
+  | 'CONTEXT_PARENT_INACTIVE'
   | 'CONTEXT_UNAVAILABLE'
   | 'DUPLICATE'
   | 'INVALID_STATE'
+  | 'INVALID_CONTEXT_PARENT_TYPE'
   | 'NOT_FOUND'
+  | 'STALE_CONTEXT_VERSION'
   | 'VERSION_UNAVAILABLE';
 
 export interface CreateQrSourcePersistenceInput {

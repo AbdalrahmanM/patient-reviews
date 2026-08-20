@@ -5,19 +5,95 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
-const types = ['HOSPITAL', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'] as const;
+const types = [
+  'HOSPITAL',
+  'BUILDING',
+  'DEPARTMENT',
+  'CLINIC',
+  'FLOOR',
+  'ROOM',
+  'SERVICE_POINT',
+] as const;
+
+const typeLabel = (type: GovernedContextType, locale: 'tr' | 'ar' | 'en'): string => {
+  const labels: Record<'tr' | 'ar' | 'en', Partial<Record<GovernedContextType, string>>> = {
+    ar: {
+      BUILDING: 'مبنى',
+      CLINIC: 'عيادة',
+      DEPARTMENT: 'قسم',
+      FLOOR: 'طابق',
+      HOSPITAL: 'مستشفى',
+      ROOM: 'غرفة',
+      SERVICE_POINT: 'نقطة خدمة',
+    },
+    en: {
+      BUILDING: 'Building',
+      CLINIC: 'Clinic',
+      DEPARTMENT: 'Department',
+      FLOOR: 'Floor',
+      HOSPITAL: 'Hospital',
+      ROOM: 'Room',
+      SERVICE_POINT: 'Service point',
+    },
+    tr: {
+      BUILDING: 'Bina',
+      CLINIC: 'Klinik',
+      DEPARTMENT: 'Bölüm',
+      FLOOR: 'Kat',
+      HOSPITAL: 'Hastane',
+      ROOM: 'Oda',
+      SERVICE_POINT: 'Hizmet noktası',
+    },
+  };
+  return labels[locale][type] ?? type;
+};
+
+const mutationError = (error: unknown, locale: 'tr' | 'ar' | 'en', fallback: string): string => {
+  if (!(error instanceof SurveyApiError)) return fallback;
+  const messages: Record<string, Record<'tr' | 'ar' | 'en', string>> = {
+    'context-cycle': {
+      ar: 'سيؤدي هذا التغيير إلى دورة غير صالحة في التسلسل الهرمي.',
+      en: 'This change would create an invalid hierarchy cycle.',
+      tr: 'Bu değişiklik geçersiz bir hiyerarşi döngüsü oluşturur.',
+    },
+    'context-descendants': {
+      ar: 'لا يمكن تعطيل هذا السياق أثناء وجود عناصر فرعية أو رمز QR نشط.',
+      en: 'This context cannot be deactivated while active descendants or QR sources remain.',
+      tr: 'Etkin alt bağlamlar veya QR kaynakları varken bu bağlam devre dışı bırakılamaz.',
+    },
+    'context-identity': {
+      ar: 'لا يمكن تغيير النوع أو رمز الجهاز بعد الإنشاء.',
+      en: 'Type and machine code cannot be changed after creation.',
+      tr: 'Tür ve makine kodu oluşturulduktan sonra değiştirilemez.',
+    },
+    'context-parent': {
+      ar: 'السياق الأصل المحدد غير مسموح به لهذا النوع.',
+      en: 'The selected parent is not allowed for this context type.',
+      tr: 'Seçilen üst bağlama bu bağlam türü için izin verilmiyor.',
+    },
+    'context-parent-inactive': {
+      ar: 'يجب أن يكون السياق الأصل نشطًا.',
+      en: 'The parent context must be active.',
+      tr: 'Üst bağlam etkin olmalıdır.',
+    },
+  };
+  return messages[error.kind]?.[locale] ?? fallback;
+};
 
 export const OrganizationManager = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
   const [items, setItems] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [code, setCode] = useState('');
+  const [displayCode, setDisplayCode] = useState('');
   const [type, setType] = useState<GovernedContextType>('DEPARTMENT');
   const [parentReference, setParentReference] = useState('');
   const [names, setNames] = useState({ ar: '', en: '', tr: '' });
   const [editing, setEditing] = useState<GovernedDistributionContextContract>();
+  const [mutationMessage, setMutationMessage] = useState<string>();
   const title =
     locale === 'tr'
       ? 'Organizasyon / Bölümler'
@@ -68,7 +144,7 @@ export const OrganizationManager = (): ReactElement => {
               {items.map((item) => (
                 <li key={item.reference}>
                   <strong>{item.path}</strong>
-                  <span className="status-pill">{item.type}</span>
+                  <span className="status-pill">{typeLabel(item.type, locale)}</span>
                   {item.active ? null : (
                     <span className="status-pill status-archived">INACTIVE</span>
                   )}
@@ -76,6 +152,7 @@ export const OrganizationManager = (): ReactElement => {
                     onClick={() => {
                       setEditing(item);
                       setCode(item.code);
+                      setDisplayCode(item.displayCode ?? '');
                       setType(item.type);
                       setParentReference(item.parentReference ?? '');
                       setNames({ ar: item.nameAr, en: item.nameEn, tr: item.nameTr });
@@ -112,6 +189,7 @@ export const OrganizationManager = (): ReactElement => {
                   {
                     active: editing?.active ?? true,
                     code,
+                    ...(displayCode === '' ? {} : { displayCode }),
                     nameAr: names.ar,
                     nameEn: names.en,
                     nameTr: names.tr,
@@ -122,13 +200,15 @@ export const OrganizationManager = (): ReactElement => {
                   editing?.reference,
                 )
                 .then(() => {
+                  setMutationMessage(undefined);
                   setEditing(undefined);
                   setCode('');
+                  setDisplayCode('');
                   setNames({ ar: '', en: '', tr: '' });
                   load();
                 })
-                .catch(() => {
-                  setState('error');
+                .catch((error: unknown) => {
+                  setMutationMessage(mutationError(error, locale, messages.error));
                 });
             }}
           >
@@ -144,6 +224,16 @@ export const OrganizationManager = (): ReactElement => {
               />
             </label>
             <label>
+              {locale === 'tr' ? 'Görünen kod' : locale === 'ar' ? 'الرمز المعروض' : 'Display code'}
+              <input
+                maxLength={80}
+                value={displayCode}
+                onChange={(event) => {
+                  setDisplayCode(event.target.value);
+                }}
+              />
+            </label>
+            <label>
               {messages.type}
               <select
                 value={type}
@@ -152,7 +242,9 @@ export const OrganizationManager = (): ReactElement => {
                 }}
               >
                 {types.map((value) => (
-                  <option key={value}>{value}</option>
+                  <option key={value} value={value}>
+                    {typeLabel(value, locale)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -187,6 +279,7 @@ export const OrganizationManager = (): ReactElement => {
                 />
               </label>
             ))}
+            {mutationMessage === undefined ? null : <p role="alert">{mutationMessage}</p>}
             <Button type="submit">{messages.create}</Button>
             {editing && (
               <>
@@ -198,6 +291,7 @@ export const OrganizationManager = (): ReactElement => {
                         {
                           active: false,
                           code,
+                          ...(displayCode === '' ? {} : { displayCode }),
                           expectedVersion: editing.version,
                           nameAr: names.ar,
                           nameEn: names.en,
@@ -211,8 +305,8 @@ export const OrganizationManager = (): ReactElement => {
                         setEditing(undefined);
                         load();
                       })
-                      .catch(() => {
-                        setState('error');
+                      .catch((error: unknown) => {
+                        setMutationMessage(mutationError(error, locale, messages.error));
                       });
                   }}
                   type="button"
@@ -223,6 +317,7 @@ export const OrganizationManager = (): ReactElement => {
                   onClick={() => {
                     setEditing(undefined);
                     setCode('');
+                    setDisplayCode('');
                     setNames({ ar: '', en: '', tr: '' });
                     setParentReference('');
                   }}

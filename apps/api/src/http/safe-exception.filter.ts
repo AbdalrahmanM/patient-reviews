@@ -4,6 +4,10 @@ import { ArgumentsHost, Catch, HttpException, type ExceptionFilter } from '@nest
 import type { Response } from 'express';
 
 import { AuthorizationBoundaryException } from '../authorization/authorization.exception';
+import {
+  ContextConflictException,
+  ContextHierarchyException,
+} from '../qr-sources/context.exception';
 import { PublicSubmissionDuplicateWindowException } from '../responses/response.exception';
 import { SurveyMachineCodeConflictException } from '../surveys/survey.exception';
 import { AdministrationConflictException } from '../users/administration.exception';
@@ -16,6 +20,13 @@ const errorCodeForException = (exception: unknown, status: number): string => {
   }
 
   if (exception instanceof AdministrationConflictException) {
+    return exception.safeErrorCode;
+  }
+
+  if (
+    exception instanceof ContextConflictException ||
+    exception instanceof ContextHierarchyException
+  ) {
     return exception.safeErrorCode;
   }
 

@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R1A DESIGN IN PROGRESS — IMPLEMENTATION NOT STARTED**. The documentation-only recommendation is indexed in `docs/room-qr/README.md`; it does not change the Phase 5 implementation or deployment status.
+> Room QR workstream: **R1A.1 IMPLEMENTED — R1A.2+ PENDING**. The additive foundation supplies `BUILDING`, governed physical containment, cycle prevention, effective-dated context revisions, backfill, and legacy compatibility. It does not implement Room ownership, response context snapshots, `CONTEXT` authorization, Room landing, `FacilityIssue`, or deployment, and it does not change Phase 5 authorization or public-survey behavior.
 
 ## Current state
 

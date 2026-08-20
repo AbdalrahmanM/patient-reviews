@@ -16,6 +16,7 @@ const rawType = value('--type');
 if (
   ![
     'HOSPITAL',
+    'BUILDING',
     'DEPARTMENT',
     'CLINIC',
     'FLOOR',

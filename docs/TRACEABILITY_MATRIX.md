@@ -45,7 +45,7 @@ The authoritative SRS inventory is **171 requirements across 23 families**. Both
 | --- | --- |
 | `FR-QR-001`-`FR-QR-003` | opaque public reference generator, canonical URL builder, public resolver |
 | `FR-QR-004`-`FR-QR-007` | separate `QrSource` and `QrSourceBinding` to exact survey version/context |
-| Room QR R1A design (recommendation; implementation not started) | `docs/room-qr/README.md` and linked R1A specifications; traces opaque location-specific QR sources, immutable submission context (DL-046/DL-051), department/floor scope, and legacy Pilot compatibility into a proposed governed Building/Floor/Room foundation and future test matrix |
+| Room QR R1A.1 governed physical hierarchy (implemented; R1A.2+ pending) | `GovernedContextType.BUILDING`, physical parent matrix, serializable recursive cycle validation plus deferred database trigger, `GovernedContextRevision`, migration `20260820190000_r1a1_governed_physical_hierarchy`, localized administration compatibility, and unit/PostgreSQL regression tests; Room ownership, response snapshots, `CONTEXT` authorization, Room landing, and `FacilityIssue` remain pending |
 | `FR-QR-008`-`FR-QR-011` | protected lifecycle, effective history, rotation, generic unavailability, audit/outbox |
 | `FR-SURVEY-006`, `FR-SURVEY-LC-005`-`007` | withdrawal boundary and immutable localized published manifest |
 | `SEC-DATA-001`, `SEC-DATA-013`-`016` | strict DTO/reference/locale/artifact validation and privacy-safe URLs/responses |

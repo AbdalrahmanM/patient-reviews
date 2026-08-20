@@ -1,6 +1,6 @@
 # Room QR Architecture
 
-**Status:** R1A DESIGN IN PROGRESS — IMPLEMENTATION NOT STARTED
+**Status:** R1A.1 IMPLEMENTED — R1A.2+ PENDING
 
 **Scope:** governed physical context and Room foundation only
 
@@ -24,4 +24,4 @@
 
 ## Scope boundary
 
-R1A specifies future work; it creates no application behavior, Prisma change, migration, database record, QR landing page, `FacilityIssue`, clinical workflow, Azure resource, or deployment. `FacilityIssue` must later be a separate domain from `FollowUpCase`.
+R1A.1 implements only the governed physical hierarchy foundation: `BUILDING`, mutation-time physical containment validation, complete cycle prevention, effective-dated context revisions, initial revision backfill, and legacy read compatibility. R1A.2 and later work remains pending, including Room ownership, immutable response context snapshots, `CONTEXT` authorization, the Room QR landing experience, and `FacilityIssue`. No Azure resource or deployment is part of R1A.1.

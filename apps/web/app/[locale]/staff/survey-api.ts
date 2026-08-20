@@ -23,6 +23,11 @@ import type {
 
 export type SurveyApiErrorKind =
   | 'authentication'
+  | 'context-cycle'
+  | 'context-descendants'
+  | 'context-identity'
+  | 'context-parent'
+  | 'context-parent-inactive'
   | 'csrf'
   | 'denied'
   | 'duplicate'
@@ -245,6 +250,13 @@ const parseSurveySummary = (value: unknown): SurveySummaryContract => {
 
 const errorKind = (status: number, code?: string): SurveyApiErrorKind => {
   if (status === 401) return 'authentication';
+  if (code === 'CONTEXT_HIERARCHY_CYCLE') return 'context-cycle';
+  if (code === 'CONTEXT_HAS_ACTIVE_DESCENDANTS' || code === 'CONTEXT_HAS_ACTIVE_QR')
+    return 'context-descendants';
+  if (code === 'CONTEXT_IDENTITY_IMMUTABLE') return 'context-identity';
+  if (code === 'CONTEXT_PARENT_INACTIVE') return 'context-parent-inactive';
+  if (code === 'INVALID_CONTEXT_PARENT_TYPE' || code === 'CONTEXT_UNAVAILABLE')
+    return 'context-parent';
   if (code === 'SURVEY_MACHINE_CODE_CONFLICT') return 'duplicate';
   if (code === 'STEP_UP_AUTHENTICATION_REQUIRED' || code === 'STEP_UP_REQUIRED') return 'step-up';
   if (code === 'CSRF_INVALID' || code === 'CSRF_REQUIRED') return 'csrf';
@@ -557,7 +569,11 @@ export class SurveyAdministrationApi {
           ...(optionalString(row['departmentReference']) === undefined
             ? {}
             : { departmentReference: reference(row['departmentReference']) }),
+          ...(optionalString(row['displayCode']) === undefined
+            ? {}
+            : { displayCode: string(row['displayCode']) }),
           label: string(row['label']),
+          ...(row['legacyHierarchy'] === true ? { legacyHierarchy: true } : {}),
           nameAr: string(row['nameAr']),
           nameEn: string(row['nameEn']),
           nameTr: string(row['nameTr']),
@@ -568,6 +584,7 @@ export class SurveyAdministrationApi {
           reference: reference(row['reference']),
           type: choice(row['type'], [
             'HOSPITAL',
+            'BUILDING',
             'DEPARTMENT',
             'CLINIC',
             'FLOOR',
@@ -593,7 +610,11 @@ export class SurveyAdministrationApi {
           ...(optionalString(row['departmentReference']) === undefined
             ? {}
             : { departmentReference: reference(row['departmentReference']) }),
+          ...(optionalString(row['displayCode']) === undefined
+            ? {}
+            : { displayCode: string(row['displayCode']) }),
           label: string(row['label']),
+          ...(row['legacyHierarchy'] === true ? { legacyHierarchy: true } : {}),
           nameAr: string(row['nameAr']),
           nameEn: string(row['nameEn']),
           nameTr: string(row['nameTr']),
@@ -604,6 +625,7 @@ export class SurveyAdministrationApi {
           reference: reference(row['reference']),
           type: choice(row['type'], [
             'HOSPITAL',
+            'BUILDING',
             'DEPARTMENT',
             'CLINIC',
             'FLOOR',

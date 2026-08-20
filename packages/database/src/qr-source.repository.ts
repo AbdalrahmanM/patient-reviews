@@ -20,10 +20,20 @@ import type {
 } from '@medar/types';
 
 import { appendAuditEvent } from './authorization.repository';
-import { type Prisma, type PrismaClient } from './generated/prisma/client';
+import {
+  isAllowedNewContextParent,
+  isGrandfatheredHierarchy,
+  isPhysicalContextType,
+} from './context-hierarchy';
+import type { Prisma, PrismaClient } from './generated/prisma/client';
 
 const isPrismaCode = (error: unknown, code: string): boolean =>
   error instanceof Error && 'code' in error && error.code === code;
+
+const isSerializationFailure = (error: unknown): boolean =>
+  isPrismaCode(error, 'P2034') ||
+  (error instanceof Error &&
+    (error.message.includes('TransactionWriteConflict') || error.message.includes('40001')));
 
 class QrSourceAuditPersistenceError extends Error {
   public constructor(cause: unknown) {
@@ -42,6 +52,151 @@ const appendRequiredAudit = async (
   } catch (error: unknown) {
     throw new QrSourceAuditPersistenceError(error);
   }
+};
+
+const serializableContextMutation = async <T>(
+  client: PrismaClient,
+  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> => {
+  const maximumAttempts = 5;
+  for (let attempt = 0; attempt < maximumAttempts; attempt += 1) {
+    try {
+      return await client.$transaction(operation, { isolationLevel: 'Serializable' });
+    } catch (error: unknown) {
+      if (attempt < maximumAttempts - 1 && isSerializationFailure(error)) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error('Unreachable serializable context mutation state.');
+};
+
+const lockContextIds = async (
+  transaction: Prisma.TransactionClient,
+  ids: readonly string[],
+): Promise<void> => {
+  const ordered = [...new Set(ids)].sort();
+  if (ordered.length === 0) return;
+  if (ordered.length === 1) {
+    await transaction.$queryRaw`
+      SELECT "id" FROM "governed_distribution_context"
+      WHERE "id" = ${ordered[0]}::uuid
+      FOR UPDATE
+    `;
+    return;
+  }
+  await transaction.$queryRaw`
+    SELECT "id" FROM "governed_distribution_context"
+    WHERE "id" = ${ordered[0]}::uuid OR "id" = ${ordered[1]}::uuid
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+};
+
+const createsHierarchyCycle = async (
+  transaction: Prisma.TransactionClient,
+  contextId: string,
+  parentId: string,
+): Promise<boolean> => {
+  const rows = await transaction.$queryRaw<readonly { invalid: boolean }[]>`
+    WITH RECURSIVE ancestry AS (
+      SELECT "id", "parent_id", ARRAY["id"] AS path, false AS repeated
+      FROM "governed_distribution_context" WHERE "id" = ${parentId}::uuid
+      UNION
+      SELECT parent."id", parent."parent_id", ancestry.path || parent."id",
+             parent."id" = ANY(ancestry.path)
+      FROM "governed_distribution_context" AS parent
+      JOIN ancestry ON parent."id" = ancestry."parent_id"
+      WHERE NOT ancestry.repeated
+    )
+    SELECT EXISTS(
+      SELECT 1 FROM ancestry WHERE "id" = ${contextId}::uuid OR repeated
+    ) AS invalid
+  `;
+  return rows[0]?.invalid ?? true;
+};
+
+const hasActivePhysicalDescendants = async (
+  transaction: Prisma.TransactionClient,
+  contextId: string,
+): Promise<boolean> => {
+  const rows = await transaction.$queryRaw<readonly { found: boolean }[]>`
+    WITH RECURSIVE descendants AS (
+      SELECT "id", "type", "active" FROM "governed_distribution_context"
+      WHERE "parent_id" = ${contextId}::uuid
+      UNION
+      SELECT child."id", child."type", child."active"
+      FROM "governed_distribution_context" AS child
+      JOIN descendants ON child."parent_id" = descendants."id"
+    )
+    SELECT EXISTS(
+      SELECT 1 FROM descendants
+      WHERE "active" = true
+        AND "type"::text IN ('HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT')
+    ) AS found
+  `;
+  return rows[0]?.found ?? true;
+};
+
+const hasOperationalQrInPhysicalTree = async (
+  transaction: Prisma.TransactionClient,
+  contextId: string,
+): Promise<boolean> => {
+  const rows = await transaction.$queryRaw<readonly { found: boolean }[]>`
+    WITH RECURSIVE physical_tree AS (
+      SELECT "id" FROM "governed_distribution_context" WHERE "id" = ${contextId}::uuid
+      UNION
+      SELECT child."id"
+      FROM "governed_distribution_context" AS child
+      JOIN physical_tree ON child."parent_id" = physical_tree."id"
+      WHERE child."type"::text IN ('HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT')
+    )
+    SELECT EXISTS(
+      SELECT 1
+      FROM "qr_source_binding" AS binding
+      JOIN "qr_source" AS source ON source."id" = binding."qr_source_id"
+      WHERE binding."context_id" IN (SELECT "id" FROM physical_tree)
+        AND binding."ended_at" IS NULL
+        AND source."removed_at" IS NULL
+        AND source."status"::text IN ('ACTIVE', 'SUSPENDED')
+    ) AS found
+  `;
+  return rows[0]?.found ?? true;
+};
+
+const appendContextRevision = async (
+  transaction: Prisma.TransactionClient,
+  input: ManageDistributionContextPersistenceInput,
+  contextId: string,
+  physicalParentContextId: string | null,
+): Promise<void> => {
+  const current = await transaction.governedContextRevision.findFirst({
+    orderBy: { revision: 'desc' },
+    where: { contextId, effectiveTo: null },
+  });
+  const effectiveFrom = new Date(Math.max(Date.now(), (current?.effectiveFrom.getTime() ?? 0) + 1));
+  if (current !== null) {
+    await transaction.governedContextRevision.update({
+      data: { effectiveTo: effectiveFrom },
+      where: { id: current.id },
+    });
+  }
+  await transaction.governedContextRevision.create({
+    data: {
+      changeReason: current === null ? 'CONTEXT_CREATED' : 'CONTEXT_CONFIGURATION_CHANGED',
+      contextId,
+      createdById: input.actorId,
+      ...(input.displayCode === undefined ? {} : { displayCode: input.displayCode }),
+      effectiveFrom,
+      nameAr: input.nameAr,
+      nameEn: input.nameEn,
+      nameTr: input.nameTr,
+      ...(physicalParentContextId === null ? {} : { physicalParentContextId }),
+      revision: (current?.revision ?? 0) + 1,
+    },
+  });
 };
 
 const lockSource = async (
@@ -246,7 +401,9 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
         ...(row.departmentReference === null
           ? {}
           : { departmentReference: row.departmentReference }),
+        ...(row.displayCode === null ? {} : { displayCode: row.displayCode }),
         label: locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn,
+        ...(isGrandfatheredHierarchy(row.type, row.parent?.type) ? { legacyHierarchy: true } : {}),
         nameAr: row.nameAr,
         nameEn: row.nameEn,
         nameTr: row.nameTr,
@@ -262,18 +419,24 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     input: ManageDistributionContextPersistenceInput,
   ): Promise<QrSourceMutationResult> {
     try {
-      return await this.client.$transaction(async (transaction) => {
+      return await serializableContextMutation(this.client, async (transaction) => {
         const parent =
           input.parentReference === undefined
             ? null
-            : await transaction.governedDistributionContext.findFirst({
-                where: { active: true, administrationReference: input.parentReference },
+            : await transaction.governedDistributionContext.findUnique({
+                where: { administrationReference: input.parentReference },
               });
         if (input.parentReference !== undefined && parent === null) return 'CONTEXT_UNAVAILABLE';
-        await transaction.governedDistributionContext.create({
+        if (parent !== null && !parent.active) return 'CONTEXT_PARENT_INACTIVE';
+        if (!isAllowedNewContextParent(input.type, parent?.type)) {
+          return 'INVALID_CONTEXT_PARENT_TYPE';
+        }
+        if (parent !== null) await lockContextIds(transaction, [parent.id]);
+        const created = await transaction.governedDistributionContext.create({
           data: {
             active: input.active,
             administrationReference: input.reference,
+            ...(input.displayCode === undefined ? {} : { displayCode: input.displayCode }),
             machineCode: input.code,
             nameAr: input.nameAr,
             nameEn: input.nameEn,
@@ -282,6 +445,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             type: input.type,
           },
         });
+        await appendContextRevision(transaction, input, created.id, parent?.id ?? null);
         await appendRequiredAudit(transaction, input.audit);
         return 'APPLIED';
       });
@@ -294,40 +458,71 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
   public async updateGovernedContext(
     input: ManageDistributionContextPersistenceInput,
   ): Promise<QrSourceMutationResult> {
-    return this.client.$transaction(async (transaction) => {
-      const current = await transaction.governedDistributionContext.findUnique({
+    return serializableContextMutation(this.client, async (transaction) => {
+      const found = await transaction.governedDistributionContext.findUnique({
         where: { administrationReference: input.reference },
       });
-      if (current === null) return 'NOT_FOUND';
-      if (input.expectedVersion === undefined || current.version !== input.expectedVersion)
-        return 'CONFLICT';
+      if (found === null) return 'NOT_FOUND';
       const parent =
         input.parentReference === undefined
           ? null
-          : await transaction.governedDistributionContext.findFirst({
-              where: { active: true, administrationReference: input.parentReference },
+          : await transaction.governedDistributionContext.findUnique({
+              where: { administrationReference: input.parentReference },
             });
-      if (input.parentReference !== undefined && (parent === null || parent.id === current.id))
-        return 'CONTEXT_UNAVAILABLE';
-      if (!input.active) {
-        const activeBinding = await transaction.qrSourceBinding.count({
-          where: { contextId: current.id, endedAt: null, qrSource: { status: 'ACTIVE' } },
-        });
-        if (activeBinding > 0) return 'INVALID_STATE';
+      if (input.parentReference !== undefined && parent === null) return 'CONTEXT_UNAVAILABLE';
+      await lockContextIds(transaction, [found.id, ...(parent === null ? [] : [parent.id])]);
+      const current = await transaction.governedDistributionContext.findUniqueOrThrow({
+        where: { id: found.id },
+      });
+      if (input.expectedVersion === undefined || current.version !== input.expectedVersion) {
+        return 'STALE_CONTEXT_VERSION';
       }
+      if (current.machineCode !== input.code || current.type !== input.type) {
+        return 'CONTEXT_IDENTITY_IMMUTABLE';
+      }
+      const parentChanged = current.parentId !== (parent?.id ?? null);
+      if (parent !== null && !parent.active) return 'CONTEXT_PARENT_INACTIVE';
+      if (
+        parent !== null &&
+        (parent.id === current.id ||
+          (await createsHierarchyCycle(transaction, current.id, parent.id)))
+      ) {
+        return 'CONTEXT_HIERARCHY_CYCLE';
+      }
+      if (parentChanged && !isAllowedNewContextParent(input.type, parent?.type)) {
+        return 'INVALID_CONTEXT_PARENT_TYPE';
+      }
+      if (!input.active && current.active && isPhysicalContextType(current.type)) {
+        if (await hasActivePhysicalDescendants(transaction, current.id)) {
+          return 'CONTEXT_HAS_ACTIVE_DESCENDANTS';
+        }
+      }
+      if (!input.active && current.active) {
+        if (await hasOperationalQrInPhysicalTree(transaction, current.id)) {
+          return 'CONTEXT_HAS_ACTIVE_QR';
+        }
+      }
+      const revisionChanged =
+        current.displayCode !== (input.displayCode ?? null) ||
+        current.nameAr !== input.nameAr ||
+        current.nameEn !== input.nameEn ||
+        current.nameTr !== input.nameTr ||
+        parentChanged;
       await transaction.governedDistributionContext.update({
         data: {
           active: input.active,
-          machineCode: input.code,
+          displayCode: input.displayCode ?? null,
           nameAr: input.nameAr,
           nameEn: input.nameEn,
           nameTr: input.nameTr,
           parentId: parent?.id ?? null,
-          type: input.type,
           version: { increment: 1 },
         },
         where: { id: current.id },
       });
+      if (revisionChanged) {
+        await appendContextRevision(transaction, input, current.id, parent?.id ?? null);
+      }
       await appendRequiredAudit(transaction, input.audit);
       return 'APPLIED';
     });

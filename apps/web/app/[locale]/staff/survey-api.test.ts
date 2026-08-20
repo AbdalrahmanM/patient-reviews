@@ -208,7 +208,15 @@ describe('typed survey administration API client', () => {
   });
 
   it('does not filter supported hierarchical context types', async () => {
-    const types = ['HOSPITAL', 'DEPARTMENT', 'CLINIC', 'FLOOR', 'ROOM', 'SERVICE_POINT'] as const;
+    const types = [
+      'HOSPITAL',
+      'BUILDING',
+      'DEPARTMENT',
+      'CLINIC',
+      'FLOOR',
+      'ROOM',
+      'SERVICE_POINT',
+    ] as const;
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       response(200, {
         data: types.map((type, index) => ({

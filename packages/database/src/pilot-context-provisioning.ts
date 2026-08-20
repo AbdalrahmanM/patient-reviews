@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { GovernedContextType } from '@medar/types';
 
 import { appendAuditEvent } from './authorization.repository';
+import { isAllowedNewContextParent } from './context-hierarchy';
 import { createPrismaClient } from './prisma-client';
 
 export interface PilotContextProvisioningInput {
@@ -59,6 +60,9 @@ export const provisionPilotContext = async (
             });
       if (input.parentReference !== undefined && parent === null)
         throw new Error('Parent context was not found.');
+      if (!isAllowedNewContextParent(input.type, parent?.type)) {
+        throw new Error('INVALID_CONTEXT_PARENT_TYPE');
+      }
       const created = await transaction.governedDistributionContext.create({
         data: {
           administrationReference: reference,
@@ -71,6 +75,18 @@ export const provisionPilotContext = async (
           nameTr: input.nameTr,
           ...(parent === null ? {} : { parentId: parent.id }),
           type: input.type,
+        },
+      });
+      await transaction.governedContextRevision.create({
+        data: {
+          changeReason: 'PILOT_CONTEXT_BOOTSTRAP',
+          contextId: created.id,
+          effectiveFrom: created.createdAt,
+          nameAr: created.nameAr,
+          nameEn: created.nameEn,
+          nameTr: created.nameTr,
+          ...(parent === null ? {} : { physicalParentContextId: parent.id }),
+          revision: 1,
         },
       });
       const eventId = randomUUID();
