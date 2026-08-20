@@ -51,6 +51,7 @@ export const authorizationScopeTypes = [
   'UNIT',
   'FLOOR',
   'LOCATION',
+  'CONTEXT',
   'QR_SOURCE',
   'OBJECT',
 ] as const;
@@ -62,6 +63,7 @@ export interface ScopeReference {
 }
 
 export interface AuthorizationResourceScope {
+  readonly contextIds?: readonly string[];
   readonly departmentId?: string;
   readonly floorId?: string;
   readonly global?: boolean;

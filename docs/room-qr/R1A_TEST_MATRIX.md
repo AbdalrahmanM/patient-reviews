@@ -1,6 +1,6 @@
-# R1A Future Test Matrix
+# R1A Test Matrix
 
-No tests are implemented by this design task. The later R1A implementation is incomplete until the following matrix passes, including negative paths.
+R1A.1–R1A.3 foundation coverage is implemented, including negative authorization paths. R1B/R2/R3 scenarios remain pending with their feature increments.
 
 | ID    | Level             | Scenario                                               | Required assertion                                                                                           |
 | ----- | ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |

@@ -1,5 +1,7 @@
 # R1A Authorization and Data Scope
 
+**Implementation status:** R1A.3 IMPLEMENTED. Existing legacy scopes remain exact; only explicit `CONTEXT` assignments use governed descendant semantics.
+
 ## 1. Decision
 
 Use a hybrid model:

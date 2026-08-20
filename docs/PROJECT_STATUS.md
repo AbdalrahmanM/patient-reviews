@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R1A.2 IMPLEMENTED — R1A.3+ PENDING**. The additive foundation supplies `BUILDING`, governed physical containment and revisions, effective-dated single-primary Room ownership, and normalized immutable submission context snapshots. It performs no ownership or response-snapshot backfill and preserves legacy response reads. It does not implement `CONTEXT` authorization, Department Manager Room visibility, Room landing, `FacilityIssue`, or deployment, and it does not change Phase 5 authorization or the public survey manifest.
+> Room QR workstream: **R1A FOUNDATION IMPLEMENTED — R1B/R2/R3 PENDING**. R1A.3 adds explicit `CONTEXT` authorization, immutable snapshot ancestry/primary-owner evaluation, and deny-closed legacy compatibility without assignment backfill. Room landing, `FacilityIssue`, bulk QR, and deployment remain pending; the public survey manifest is unchanged.
 
 ## Current state
 

@@ -201,6 +201,16 @@ Phase 1C maps patient, dashboard, authorization, accessibility, localization, re
 
 Phase 2 is approved for project setup and implementation foundations only. Phase 2A contained no business implementation; identity and authorization had not started at its approval checkpoint. Phase 3 evidence is recorded below. Survey, QR, patient-response, case, reporting, notification, integration, privacy-production, Azure, and pilot controls remain unchanged, and synthetic data remains mandatory.
 
+## Room QR R1A.3 context authorization evidence
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Opt-in governed context scope without migration | `ScopeType.CONTEXT`, opaque active physical-context validation, and additive `20260821010000_r1a3_context_authorization`; no assignment rows created |
+| Immutable historical owner authorization | `snapshot-authorization.ts`, response/case repositories, and PostgreSQL owner-reassignment regression use `PRIMARY_OWNER` snapshot nodes rather than current ownership |
+| Physical descendant authorization | Explicit `CONTEXT` assignments match server-derived snapshot ancestry; sibling/ancestor escalation/unrelated-context unit tests deny |
+| Legacy compatibility | Snapshot-null rows continue exact department/unit/floor/location binding predicates; legacy `FLOOR` is not reinterpreted as `CONTEXT` |
+| Deny by default | Unsupported schema, malformed sequence/role chain, ambiguous owner, inactive/invalid target, and missing safe attribution deny |
+
 ## Phase 3B1 authentication/session evidence
 
 | Concern | Evidence |

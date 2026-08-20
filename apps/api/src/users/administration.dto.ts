@@ -22,6 +22,7 @@ const scopeTypes = [
   'UNIT',
   'FLOOR',
   'LOCATION',
+  'CONTEXT',
   'QR_SOURCE',
   'OBJECT',
 ] as const;

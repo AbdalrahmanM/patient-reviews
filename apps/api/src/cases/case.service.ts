@@ -82,6 +82,7 @@ export class CaseService {
         if (scope.type === 'UNIT') scopes.push({ unitId: scope.referenceId });
         if (scope.type === 'FLOOR') scopes.push({ floorId: scope.referenceId });
         if (scope.type === 'LOCATION') scopes.push({ locationId: scope.referenceId });
+        if (scope.type === 'CONTEXT') scopes.push({ contextIds: [scope.referenceId] });
       }
     const eligibleRole = assignments.some((assignment) =>
       ['SUPER_ADMIN', 'GENERAL_MANAGER', 'CHIEF_MEDICAL_OFFICER'].includes(assignment.roleCode),

@@ -12,6 +12,7 @@ export type CasePriority = 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type CaseCategory = 'DOCTORS' | 'NURSING' | 'DEPARTMENT' | 'SERVICE';
 
 export interface CaseScope {
+  readonly contextIds?: readonly string[];
   readonly departmentId?: string;
   readonly floorId?: string;
   readonly locationId?: string;

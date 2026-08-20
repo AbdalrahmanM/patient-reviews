@@ -95,6 +95,7 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
 
   public async grantAssignment(input: GrantAssignmentPersistenceInput): Promise<void> {
     await this.client.$transaction(async (transaction) => {
+      await validateContextTargets(transaction, input.scopes);
       const role = await transaction.role.findUniqueOrThrow({ where: { code: input.roleCode } });
       const permissions = await transaction.permission.findMany({
         where: { code: { in: [...input.directPermissionCodes] }, status: 'ACTIVE' },
@@ -191,6 +192,7 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
 
   public async createExplicitDeny(input: CreateExplicitDenyPersistenceInput): Promise<void> {
     await this.client.$transaction(async (transaction) => {
+      await validateContextTargets(transaction, [input.scope]);
       const permission = await transaction.permission.findUniqueOrThrow({
         where: { code: input.permissionCode },
       });
@@ -288,6 +290,24 @@ export class PrismaAuthorizationRepository implements AuthorizationAdministratio
     });
   }
 }
+
+const validateContextTargets = async (
+  transaction: Prisma.TransactionClient,
+  scopes: readonly ScopeReference[],
+): Promise<void> => {
+  const references = scopes.flatMap((scope) =>
+    scope.type === 'CONTEXT' && scope.referenceId !== undefined ? [scope.referenceId] : [],
+  );
+  if (references.length === 0) return;
+  const count = await transaction.governedDistributionContext.count({
+    where: {
+      active: true,
+      administrationReference: { in: references },
+      type: { in: ['HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT'] },
+    },
+  });
+  if (count !== new Set(references).size) throw new Error('INVALID_CONTEXT_SCOPE_TARGET');
+};
 
 const freshnessAudit = (
   source: AuthorizationAuditInput,

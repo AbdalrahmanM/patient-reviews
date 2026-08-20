@@ -64,6 +64,25 @@ const toScope = (value: {
     ? { type: value.scopeType }
     : { referenceId: value.scopeReferenceId, type: value.scopeType };
 
+const contextTargetsValid = async (
+  transaction: Prisma.TransactionClient,
+  scopes: readonly ScopeReference[],
+): Promise<boolean> => {
+  const references = scopes.flatMap((scope) =>
+    scope.type === 'CONTEXT' && scope.referenceId !== undefined ? [scope.referenceId] : [],
+  );
+  if (references.length === 0) return true;
+  return (
+    (await transaction.governedDistributionContext.count({
+      where: {
+        active: true,
+        administrationReference: { in: references },
+        type: { in: ['HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT'] },
+      },
+    })) === new Set(references).size
+  );
+};
+
 const activeInterval = (
   now: Date,
 ): {
@@ -630,6 +649,7 @@ export class PrismaAdministrationRepository implements AdministrationRepository 
   ): Promise<AdministrationMutationResult> {
     return administrationTransaction(this.client, async (transaction) => {
       await lockAdministration(transaction);
+      if (!(await contextTargetsValid(transaction, input.scopes))) return 'INVALID_STATE';
       const user = await transaction.internalUser.findUnique({
         where: { administrationReference: input.userReference },
       });
@@ -731,6 +751,7 @@ export class PrismaAdministrationRepository implements AdministrationRepository 
   ): Promise<AdministrationMutationResult> {
     return administrationTransaction(this.client, async (transaction) => {
       await lockAdministration(transaction);
+      if (!(await contextTargetsValid(transaction, input.scopes))) return 'INVALID_STATE';
       const assignment = await transaction.userAssignment.findUnique({
         include: { role: true },
         where: { administrationReference: input.assignmentReference },
@@ -809,6 +830,7 @@ export class PrismaAdministrationRepository implements AdministrationRepository 
   public async createAdminDeny(input: CreateAdminDenyInput): Promise<AdministrationMutationResult> {
     return administrationTransaction(this.client, async (transaction) => {
       await lockAdministration(transaction);
+      if (!(await contextTargetsValid(transaction, [input.scope]))) return 'INVALID_STATE';
       const user = await transaction.internalUser.findUnique({
         where: { administrationReference: input.userReference },
       });

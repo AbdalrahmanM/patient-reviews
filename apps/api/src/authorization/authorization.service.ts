@@ -41,6 +41,7 @@ const primaryScope = (scope: AuthorizationResourceScope): ScopeReference => {
     ['OBJECT', scope.objectId],
     ['QR_SOURCE', scope.qrSourceId],
     ['LOCATION', scope.locationId],
+    ['CONTEXT', scope.contextIds?.at(-1)],
     ['FLOOR', scope.floorId],
     ['UNIT', scope.unitId],
     ['DEPARTMENT', scope.departmentId],

@@ -1,6 +1,6 @@
 # R1A Implementation Plan
 
-**Implementation status:** R1A.2 IMPLEMENTED. `CONTEXT` authorization and later Room landing/issue work remain pending.
+**Implementation status:** R1A FOUNDATION IMPLEMENTED (R1A.1–R1A.3). Room landing/issue work remains pending.
 
 ## 1. Approval gate
 
@@ -11,7 +11,7 @@ The finalized R1A architecture package authorizes the implemented R1A.1 and R1A.
 1. **Contracts and domain rules:** add `BUILDING`, context revision/ownership/snapshot contracts, matrix validation, typed errors, and no-`any` unit tests.
 2. **Additive migration:** add enum value, revision/ownership/snapshot tables, indexes, restrictive foreign keys, range/exclusion constraints, and deferred cycle trigger. Seed initial revision rows from existing contexts without retyping data.
 3. **Repository transaction layer:** implement effective/as-of reads, deterministic aggregate locks, serializable cycle traversal, revision commands, ownership commands, lifecycle guards, snapshot capture, audit/outbox atomicity, and optimistic concurrency. Do not add a root advisory lock unless a concrete uncovered race is first demonstrated and the architecture decision is updated.
-4. **Authorization:** add generic `CONTEXT` scope while retaining legacy types; apply current versus snapshot-time resolution consistently to evaluations, cases, exports, jobs, and future consumers.
+4. **Authorization — IMPLEMENTED:** generic opt-in `CONTEXT` retains legacy types; evaluation and FollowUpCase reads use immutable snapshot owner/ancestry attribution, while legacy rows retain pinned binding fields.
 5. **Administration API:** extend generic endpoints and add explicit reparent/ownership/lifecycle commands plus optional hierarchy projection.
 6. **R1B UI (separate approved task):** implement accessible responsive TR/AR/EN/RTL tree and detail management. R1A backend can ship before R1B only if old clients tolerate additive fields/types.
 7. **Compatibility verification:** compare legacy and new query results for Pilot Bölümü, legacy Unit/Location, QR history, responses, and evaluation authorization.

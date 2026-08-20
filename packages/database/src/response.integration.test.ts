@@ -237,7 +237,11 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     const createContext = async (
       type: 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM' | 'DEPARTMENT',
       parentId?: string,
-    ): Promise<{ readonly id: string }> => {
+    ): Promise<{
+      readonly administrationReference: string;
+      readonly id: string;
+      readonly version: number;
+    }> => {
       const code = `snap_${randomUUID().replaceAll('-', '')}`;
       return client.governedDistributionContext.create({
         data: {
@@ -348,6 +352,69 @@ describe('PostgreSQL Phase 5A response persistence', () => {
         })
       ).nameEn,
     ).not.toBe('Renamed later');
+
+    const ownerB = await createContext('DEPARTMENT');
+    const changedAt = new Date(receivedAt.getTime() + 1_000);
+    await expect(
+      qrRepository.assignRoomOwner({
+        actorId,
+        audit: {
+          action: 'ROOM_OWNERSHIP_TEST_REASSIGNMENT',
+          actorId,
+          actorType: 'STAFF',
+          authenticationStrength: 'STEP_UP_VERIFIED',
+          correlationId: randomUUID(),
+          eventId: randomUUID(),
+          occurredAtUtc: changedAt,
+          outcome: 'SUCCESS',
+          requestId: randomUUID(),
+          safeMetadata: { state: 'APPLIED' },
+          sourceChannel: 'API',
+          targetId: room.administrationReference,
+          targetType: 'GovernedDistributionContext',
+        },
+        changedAt,
+        expectedContextVersion: room.version,
+        ownerReference: ownerB.administrationReference,
+        reason: 'TEST_REASSIGNMENT',
+        roomReference: room.administrationReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    const ownerAPage = await repository.listEvaluations(
+      { limit: 100 },
+      [{ departmentId: owner.administrationReference }],
+      false,
+      true,
+      'en',
+    );
+    const ownerBPage = await repository.listEvaluations(
+      { limit: 100 },
+      [{ departmentId: ownerB.administrationReference }],
+      false,
+      true,
+      'en',
+    );
+    const floorContextPage = await repository.listEvaluations(
+      { limit: 100 },
+      [{ contextIds: [floor.administrationReference] }],
+      false,
+      true,
+      'en',
+    );
+    expect(ownerAPage.items.map((item) => item.reference)).toContain(result.publicReference);
+    expect(ownerBPage.items.map((item) => item.reference)).not.toContain(result.publicReference);
+    expect(floorContextPage.items.map((item) => item.reference)).toContain(result.publicReference);
+    await expect(repository.findEvaluation(result.publicReference, 'en')).resolves.toMatchObject({
+      scope: {
+        contextIds: [
+          hospital.administrationReference,
+          building.administrationReference,
+          floor.administrationReference,
+          room.administrationReference,
+        ],
+        departmentId: owner.administrationReference,
+      },
+    });
   });
 
   it('enforces the configurable browser and stable QR-source cooldown durably and concurrently', async () => {

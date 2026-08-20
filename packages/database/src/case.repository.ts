@@ -9,6 +9,7 @@ import type {
 } from '@medar/types';
 
 import type { Prisma, PrismaClient } from './generated/prisma/client';
+import { isValidLegacyContextSnapshot, snapshotAuthorizationScope } from './snapshot-authorization';
 
 const scopeContract = (value: {
   departmentReference: string | null;
@@ -98,6 +99,7 @@ export class PrismaCaseRepository implements CaseRepository {
           select: {
             locale: true,
             publicReference: true,
+            contextSnapshot: { include: { nodes: true } },
             surveyVersion: { select: { surveyTemplate: { select: { removedAt: true } } } },
           },
         },
@@ -117,7 +119,11 @@ export class PrismaCaseRepository implements CaseRepository {
       ...(item.resolvedAt === null ? {} : { resolvedAt: item.resolvedAt }),
       responseReference: item.response.publicReference,
       sourceSurveyRemoved: item.response.surveyVersion.surveyTemplate.removedAt !== null,
-      scope: scopeContract(item),
+      scope:
+        item.response.contextSnapshot === null ||
+        isValidLegacyContextSnapshot(item.response.contextSnapshot)
+          ? scopeContract(item)
+          : snapshotAuthorizationScope(item.response.contextSnapshot),
       status: item.status,
       submittedLocale: item.response.locale,
       triggerAnswers: item.triggers.map((trigger) => ({
@@ -135,11 +141,59 @@ export class PrismaCaseRepository implements CaseRepository {
     global: boolean,
     doctorData: boolean,
   ): Promise<CasePage> {
+    const snapshotOwner = (
+      reference: string,
+      contextType: 'DEPARTMENT' | 'UNIT',
+    ): Prisma.FollowUpCaseWhereInput => ({
+      response: {
+        is: {
+          contextSnapshot: {
+            is: {
+              ownershipAssignmentId: { not: null },
+              schemaVersion: 1,
+              nodes: { some: { contextReference: reference, contextType, role: 'PRIMARY_OWNER' } },
+            },
+          },
+        },
+      },
+    });
     const scopeFilters: Prisma.FollowUpCaseWhereInput[] = scopes.flatMap((scope) => [
-      ...(scope.departmentId === undefined ? [] : [{ departmentReference: scope.departmentId }]),
-      ...(scope.unitId === undefined ? [] : [{ unitReference: scope.unitId }]),
+      ...(scope.departmentId === undefined
+        ? []
+        : [
+            {
+              OR: [
+                { departmentReference: scope.departmentId },
+                snapshotOwner(scope.departmentId, 'DEPARTMENT'),
+              ],
+            },
+          ]),
+      ...(scope.unitId === undefined
+        ? []
+        : [
+            {
+              OR: [{ unitReference: scope.unitId }, snapshotOwner(scope.unitId, 'UNIT')],
+            },
+          ]),
       ...(scope.floorId === undefined ? [] : [{ floorReference: scope.floorId }]),
       ...(scope.locationId === undefined ? [] : [{ locationReference: scope.locationId }]),
+      ...(scope.contextIds ?? []).map((reference): Prisma.FollowUpCaseWhereInput => ({
+        response: {
+          is: {
+            contextSnapshot: {
+              is: {
+                schemaVersion: 1,
+                nodes: {
+                  some: {
+                    contextReference: reference,
+                    role: { in: ['HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      })),
     ]);
     const where: Prisma.FollowUpCaseWhereInput = {
       ...(doctorData ? {} : { category: { not: 'DOCTORS' } }),
@@ -155,6 +209,7 @@ export class PrismaCaseRepository implements CaseRepository {
           }),
     };
     const rows = await this.client.followUpCase.findMany({
+      include: { response: { select: { contextSnapshot: { include: { nodes: true } } } } },
       orderBy: [{ createdAt: 'desc' }, { administrationReference: 'desc' }],
       take: query.limit + 1,
       where,
@@ -170,7 +225,11 @@ export class PrismaCaseRepository implements CaseRepository {
         createdAt: item.createdAt,
         priority: item.priority,
         reference: item.administrationReference,
-        scope: scopeContract(item),
+        scope:
+          item.response.contextSnapshot === null ||
+          isValidLegacyContextSnapshot(item.response.contextSnapshot)
+            ? scopeContract(item)
+            : snapshotAuthorizationScope(item.response.contextSnapshot),
         status: item.status,
         updatedAt: item.updatedAt,
         version: item.version,

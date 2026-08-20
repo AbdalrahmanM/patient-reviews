@@ -22,6 +22,11 @@ const matchesReference = (
       return scope.referenceId === resourceScope.floorId;
     case 'LOCATION':
       return scope.referenceId === resourceScope.locationId;
+    case 'CONTEXT':
+      return (
+        scope.referenceId !== undefined &&
+        resourceScope.contextIds?.includes(scope.referenceId) === true
+      );
     case 'QR_SOURCE':
       return scope.referenceId === resourceScope.qrSourceId;
     case 'OBJECT':
@@ -60,7 +65,7 @@ export class ScopePolicy {
     }
 
     const exactObjectScopes = assignment.scopes.filter((scope) =>
-      ['OBJECT', 'QR_SOURCE'].includes(scope.type),
+      ['OBJECT', 'QR_SOURCE', 'CONTEXT'].includes(scope.type),
     );
     if (exactObjectScopes.some((scope) => matchesReference(scope, resourceScope))) {
       return true;

@@ -40,6 +40,7 @@ enum ScopeType {
   UNIT
   FLOOR
   LOCATION
+  CONTEXT
   QR_SOURCE
   OBJECT
 }

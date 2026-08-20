@@ -13,6 +13,7 @@ import type {
 } from '@medar/types';
 
 import type { Prisma, PrismaClient } from './generated/prisma/client';
+import { isValidLegacyContextSnapshot, snapshotAuthorizationScope } from './snapshot-authorization';
 
 const contextInclude = {
   conditionalPolicy: { include: { targetQuestion: { select: { code: true } } } },
@@ -330,6 +331,7 @@ export class PrismaResponseRepository implements ResponseRepository {
           orderBy: { question: { displayOrder: 'asc' } },
         },
         followUpCase: true,
+        contextSnapshot: { include: { nodes: true } },
         qrSourceBinding: true,
         surveyVersion: { include: { surveyTemplate: true, translations: true } },
       },
@@ -371,11 +373,61 @@ export class PrismaResponseRepository implements ResponseRepository {
     locale: Locale,
     historical = false,
   ): Promise<EvaluationPage> {
-    const scopeFilters: Prisma.QrSourceBindingWhereInput[] = scopes.flatMap((scope) => [
-      ...(scope.departmentId === undefined ? [] : [{ departmentReference: scope.departmentId }]),
-      ...(scope.unitId === undefined ? [] : [{ unitReference: scope.unitId }]),
-      ...(scope.floorId === undefined ? [] : [{ floorReference: scope.floorId }]),
-      ...(scope.locationId === undefined ? [] : [{ locationReference: scope.locationId }]),
+    const snapshotOwner = (
+      reference: string,
+      contextType: 'DEPARTMENT' | 'UNIT',
+    ): Prisma.SurveyResponseWhereInput => ({
+      contextSnapshot: {
+        is: {
+          ownershipAssignmentId: { not: null },
+          schemaVersion: 1,
+          nodes: { some: { contextReference: reference, contextType, role: 'PRIMARY_OWNER' } },
+        },
+      },
+    });
+    const snapshotContext = (reference: string): Prisma.SurveyResponseWhereInput => ({
+      contextSnapshot: {
+        is: {
+          schemaVersion: 1,
+          nodes: {
+            some: {
+              contextReference: reference,
+              role: { in: ['HOSPITAL', 'BUILDING', 'FLOOR', 'ROOM', 'SERVICE_POINT'] },
+            },
+          },
+        },
+      },
+    });
+    const scopeFilters: Prisma.SurveyResponseWhereInput[] = scopes.flatMap((scope) => [
+      ...(scope.departmentId === undefined
+        ? []
+        : [
+            {
+              OR: [
+                {
+                  qrSourceBinding: { departmentReference: scope.departmentId },
+                },
+                snapshotOwner(scope.departmentId, 'DEPARTMENT'),
+              ],
+            },
+          ]),
+      ...(scope.unitId === undefined
+        ? []
+        : [
+            {
+              OR: [
+                { qrSourceBinding: { unitReference: scope.unitId } },
+                snapshotOwner(scope.unitId, 'UNIT'),
+              ],
+            },
+          ]),
+      ...(scope.floorId === undefined
+        ? []
+        : [{ qrSourceBinding: { floorReference: scope.floorId } }]),
+      ...(scope.locationId === undefined
+        ? []
+        : [{ qrSourceBinding: { locationReference: scope.locationId } }]),
+      ...(scope.contextIds ?? []).map(snapshotContext),
     ]);
     const where: Prisma.SurveyResponseWhereInput = {
       surveyVersion: {
@@ -398,18 +450,17 @@ export class PrismaResponseRepository implements ResponseRepository {
       ...(global
         ? {}
         : {
-            qrSourceBinding: {
-              OR:
-                scopeFilters.length === 0
-                  ? [{ id: { equals: '00000000-0000-0000-0000-000000000000' } }]
-                  : scopeFilters,
-            },
+            OR:
+              scopeFilters.length === 0
+                ? [{ id: { equals: '00000000-0000-0000-0000-000000000000' } }]
+                : scopeFilters,
           }),
     };
     const rows = await this.client.surveyResponse.findMany({
       include: {
         answers: { select: { ratingValue: true }, where: { answerType: 'RATING' } },
         followUpCase: true,
+        contextSnapshot: { include: { nodes: true } },
         qrSourceBinding: true,
         surveyVersion: { include: { surveyTemplate: true, translations: true } },
       },
@@ -453,6 +504,7 @@ export class PrismaResponseRepository implements ResponseRepository {
         floorReference: string | null;
         locationReference: string | null;
       };
+      contextSnapshot: Parameters<typeof snapshotAuthorizationScope>[0];
       surveyVersion: {
         versionNumber: number;
         translations: readonly { locale: Locale; title: string }[];
@@ -475,20 +527,23 @@ export class PrismaResponseRepository implements ResponseRepository {
       category: item.surveyVersion.surveyTemplate.category,
       classification: item.followUpCase === null ? ('NORMAL' as const) : ('LOW_SCORE' as const),
       receivedAt: item.receivedAt,
-      scope: {
-        ...(item.qrSourceBinding.departmentReference === null
-          ? {}
-          : { departmentId: item.qrSourceBinding.departmentReference }),
-        ...(item.qrSourceBinding.unitReference === null
-          ? {}
-          : { unitId: item.qrSourceBinding.unitReference }),
-        ...(item.qrSourceBinding.floorReference === null
-          ? {}
-          : { floorId: item.qrSourceBinding.floorReference }),
-        ...(item.qrSourceBinding.locationReference === null
-          ? {}
-          : { locationId: item.qrSourceBinding.locationReference }),
-      },
+      scope:
+        item.contextSnapshot === null || isValidLegacyContextSnapshot(item.contextSnapshot)
+          ? {
+              ...(item.qrSourceBinding.departmentReference === null
+                ? {}
+                : { departmentId: item.qrSourceBinding.departmentReference }),
+              ...(item.qrSourceBinding.unitReference === null
+                ? {}
+                : { unitId: item.qrSourceBinding.unitReference }),
+              ...(item.qrSourceBinding.floorReference === null
+                ? {}
+                : { floorId: item.qrSourceBinding.floorReference }),
+              ...(item.qrSourceBinding.locationReference === null
+                ? {}
+                : { locationId: item.qrSourceBinding.locationReference }),
+            }
+          : snapshotAuthorizationScope(item.contextSnapshot),
       surveyMachineCode: item.surveyVersion.surveyTemplate.machineCode,
       surveyTitle: translation?.title ?? item.surveyVersion.surveyTemplate.machineCode,
       surveyVersion: item.surveyVersion.versionNumber,

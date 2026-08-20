@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-21 - Room QR R1A.3 context-aware authorization
+
+- Added opt-in `CONTEXT` assignment/deny scope with opaque active physical-context validation and no automatic assignment or role migration.
+- Added server-derived immutable snapshot ancestry and primary-owner authorization for response/evaluation and FollowUpCase reads; later Room owner changes do not rewrite historical Department Manager access.
+- Preserved `GLOBAL` and exact legacy department/unit/floor/location behavior, structural/ownership/QR mutation permissions, public routes, CSRF, step-up, TLS, and duplicate-response behavior.
+- Added additive migration `20260821010000_r1a3_context_authorization`, default-deny malformed-attribution tests, descendant boundary tests, and PostgreSQL 18.3 historical-owner-change regression. Room landing, `FacilityIssue`, bulk QR, and Azure deployment remain pending.
+
 ## 2026-08-20 - Room QR R1A.2 ownership and historical response attribution
 
 - Added effective-dated, non-overlapping single-primary Room ownership for active `DEPARTMENT`, `CLINIC`, or `UNIT` contexts, with optimistic Room aggregate concurrency, audited assign/replace/end commands, restrictive deactivation behavior, and no ownership backfill.
