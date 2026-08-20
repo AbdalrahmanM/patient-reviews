@@ -4,23 +4,26 @@ import { Button, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useState } from 'react';
 
+import { SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 const categories = ['DOCTORS', 'NURSING', 'DEPARTMENT', 'SERVICE'] as const;
 export default function Page(): ReactElement {
   const { api, locale, messages } = useSurveyContext();
   const [machineCode, setMachineCode] = useState('');
   const [category, setCategory] = useState<SurveyCategory>('SERVICE');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'duplicate' | 'generic' | undefined>();
   const [busy, setBusy] = useState(false);
   const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setBusy(true);
-    setError(false);
+    setError(undefined);
     try {
       const created = await api.createSurvey(machineCode, category);
       window.location.assign(`/${locale}/staff/surveys/${created.reference}`);
-    } catch {
-      setError(true);
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof SurveyApiError && caught.kind === 'duplicate' ? 'duplicate' : 'generic',
+      );
       setBusy(false);
     }
   };
@@ -62,7 +65,11 @@ export default function Page(): ReactElement {
           <Button disabled={busy} type="submit">
             {messages.create}
           </Button>
-          {error ? <p role="alert">{messages.error}</p> : null}
+          {error === undefined ? null : (
+            <p role="alert">
+              {error === 'duplicate' ? messages.machineCodeConflict : messages.error}
+            </p>
+          )}
         </form>
       </Surface>
     </>

@@ -38,6 +38,7 @@ export interface SurveyUiMessages {
   readonly loading: string;
   readonly lowRatingValidationMessage: string;
   readonly machineCode: string;
+  readonly machineCodeConflict: string;
   readonly moveDown: string;
   readonly moveUp: string;
   readonly noActiveSurveys: string;
@@ -121,6 +122,7 @@ const en: SurveyUiMessages = {
   loading: 'Loading current information',
   lowRatingValidationMessage: 'Low-rating validation message',
   machineCode: 'Machine code',
+  machineCodeConflict: 'This machine code is already in use.',
   moveDown: 'Move down',
   moveUp: 'Move up',
   noActiveSurveys: 'No active surveys match these filters.',
@@ -218,6 +220,7 @@ const tr: SurveyUiMessages = {
   loading: 'Güncel bilgiler yükleniyor',
   lowRatingValidationMessage: 'Düşük puan doğrulama mesajı',
   machineCode: 'Makine kodu',
+  machineCodeConflict: 'Bu makine kodu zaten kullanılıyor.',
   moveDown: 'Aşağı taşı',
   moveUp: 'Yukarı taşı',
   noActiveSurveys: 'Bu filtrelere uyan aktif anket yok.',
@@ -313,6 +316,7 @@ const ar: SurveyUiMessages = {
   loading: 'جارٍ تحميل المعلومات',
   lowRatingValidationMessage: 'رسالة التحقق من التقييم المنخفض',
   machineCode: 'رمز الجهاز',
+  machineCodeConflict: 'رمز الجهاز هذا مستخدم بالفعل.',
   moveDown: 'نقل لأسفل',
   moveUp: 'نقل لأعلى',
   noActiveSurveys: 'لا توجد استبيانات نشطة تطابق عوامل التصفية.',

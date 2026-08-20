@@ -11,8 +11,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { QrDetail } from './qr-sources/[sourceReference]/qr-detail';
 import { QrList } from './qr-sources/qr-list';
-import type { SurveyAdministrationApi } from './survey-api';
+import { SurveyApiError, type SurveyAdministrationApi } from './survey-api';
 import { SurveyEditor } from './surveys/[surveyReference]/survey-editor';
+import NewSurveyPage from './surveys/new/page';
 import { SurveyList } from './surveys/survey-list';
 
 const context: {
@@ -132,6 +133,21 @@ afterEach(() => {
 });
 
 describe('survey administration components', () => {
+  it('shows a specific safe message when the survey machine code is already used', async () => {
+    context.api = {
+      createSurvey: vi.fn().mockRejectedValue(new SurveyApiError('duplicate', 409)),
+    };
+    render(<NewSurveyPage />);
+
+    fireEvent.change(screen.getByLabelText('Machine code'), { target: { value: 'test01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This machine code is already in use.',
+    );
+    expect(screen.queryByText('The requested information could not be loaded safely.')).toBeNull();
+  });
+
   it('renders bounded survey results, filters locally, and exposes create', async () => {
     const archived = {
       ...survey,

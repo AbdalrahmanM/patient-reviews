@@ -25,6 +25,7 @@ export type SurveyApiErrorKind =
   | 'authentication'
   | 'csrf'
   | 'denied'
+  | 'duplicate'
   | 'invalid'
   | 'network'
   | 'not-found'
@@ -244,6 +245,7 @@ const parseSurveySummary = (value: unknown): SurveySummaryContract => {
 
 const errorKind = (status: number, code?: string): SurveyApiErrorKind => {
   if (status === 401) return 'authentication';
+  if (code === 'SURVEY_MACHINE_CODE_CONFLICT') return 'duplicate';
   if (code === 'STEP_UP_AUTHENTICATION_REQUIRED' || code === 'STEP_UP_REQUIRED') return 'step-up';
   if (code === 'CSRF_INVALID' || code === 'CSRF_REQUIRED') return 'csrf';
   if (status === 403) return 'denied';

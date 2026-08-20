@@ -2,13 +2,21 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 
 import { SurveyDomainError } from './survey.domain';
 
+export class SurveyMachineCodeConflictException extends ConflictException {
+  public readonly safeErrorCode = 'SURVEY_MACHINE_CODE_CONFLICT';
+
+  public constructor() {
+    super('The survey machine code is already in use.');
+  }
+}
+
 export const throwForSurveyMutation = (
   result: 'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND',
 ): void => {
   if (result === 'APPLIED') return;
   if (result === 'NOT_FOUND') throw new NotFoundException('Survey resource was not found.');
   if (result === 'CONFLICT') throw new ConflictException('Survey version conflict.');
-  if (result === 'DUPLICATE') throw new ConflictException('Survey resource already exists.');
+  if (result === 'DUPLICATE') throw new SurveyMachineCodeConflictException();
   throw new ConflictException('Survey state does not permit this operation.');
 };
 

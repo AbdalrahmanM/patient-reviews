@@ -42,6 +42,16 @@ describe('typed survey administration API client', () => {
     ).rejects.toMatchObject({ kind: 'csrf' });
   });
 
+  it('maps a survey machine-code conflict without exposing server details', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(response(200, { data: { csrfToken: 'synthetic-csrf' } }))
+      .mockResolvedValueOnce(response(409, { error: { code: 'SURVEY_MACHINE_CODE_CONFLICT' } }));
+
+    await expect(
+      new SurveyAdministrationApi('https://api.example').createSurvey('test01', 'SERVICE'),
+    ).rejects.toMatchObject({ kind: 'duplicate', status: 409 });
+  });
+
   it('gets a fresh CSRF value for an unsafe request and includes credentials', async () => {
     const request = vi
       .spyOn(globalThis, 'fetch')

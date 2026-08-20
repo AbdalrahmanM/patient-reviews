@@ -85,6 +85,7 @@ const openApplications: NestExpressApplication[] = [];
 const createApplication = async (input?: {
   readonly permissions?: readonly string[];
   readonly setUserStatusResult?: 'APPLIED' | 'CONFLICT';
+  readonly surveyCreateResult?: 'APPLIED' | 'DUPLICATE';
 }): Promise<NestExpressApplication> => {
   const database: DatabasePort = {
     connect: () => Promise.resolve(),
@@ -213,7 +214,9 @@ const createApplication = async (input?: {
     createDraftFromPublished: vi.fn<SurveyRepository['createDraftFromPublished']>(() =>
       Promise.resolve('APPLIED'),
     ),
-    createSurvey: vi.fn<SurveyRepository['createSurvey']>(() => Promise.resolve('APPLIED')),
+    createSurvey: vi.fn<SurveyRepository['createSurvey']>(() =>
+      Promise.resolve(input?.surveyCreateResult ?? 'APPLIED'),
+    ),
     findSurvey: vi.fn<SurveyRepository['findSurvey']>(() => Promise.resolve(undefined)),
     findVersion: vi.fn<SurveyRepository['findVersion']>(() => Promise.resolve(undefined)),
     listSurveys: vi.fn<SurveyRepository['listSurveys']>(() => Promise.resolve({ items: [] })),
@@ -583,6 +586,24 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ expectedVersion: 2 })
       .expect(200, { data: { status: 'REMOVED' } });
+  });
+
+  it('returns a safe specific conflict for a duplicate survey machine code', async () => {
+    const application = await createApplication({
+      permissions: ['survey.create'],
+      surveyCreateResult: 'DUPLICATE',
+    });
+    const result = await request(application.getHttpServer())
+      .post('/api/v1/admin/surveys')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ category: 'SERVICE', machineCode: 'test01' })
+      .expect(409);
+
+    expect(result.body).toMatchObject({
+      error: { code: 'SURVEY_MACHINE_CODE_CONFLICT' },
+    });
+    expect(JSON.stringify(result.body)).not.toMatch(/Prisma|P2002|stack/iu);
   });
 
   it('enforces QR-source authentication, permission, step-up, CSRF, and strict DTOs', async () => {

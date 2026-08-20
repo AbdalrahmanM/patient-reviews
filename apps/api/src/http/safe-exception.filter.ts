@@ -5,6 +5,7 @@ import type { Response } from 'express';
 
 import { AuthorizationBoundaryException } from '../authorization/authorization.exception';
 import { PublicSubmissionDuplicateWindowException } from '../responses/response.exception';
+import { SurveyMachineCodeConflictException } from '../surveys/survey.exception';
 import { AdministrationConflictException } from '../users/administration.exception';
 
 import type { CorrelatedRequest } from './request-context';
@@ -19,6 +20,10 @@ const errorCodeForException = (exception: unknown, status: number): string => {
   }
 
   if (exception instanceof PublicSubmissionDuplicateWindowException) {
+    return exception.safeErrorCode;
+  }
+
+  if (exception instanceof SurveyMachineCodeConflictException) {
     return exception.safeErrorCode;
   }
 
