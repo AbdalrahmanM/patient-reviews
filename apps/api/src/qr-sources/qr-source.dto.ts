@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -83,6 +84,19 @@ export class VersionPreconditionDto {
   @IsInt()
   @Min(1)
   public expectedVersion!: number;
+}
+
+export class AssignRoomOwnerDto {
+  @IsInt() @Min(1) public expectedVersion!: number;
+  @IsUUID('4') public ownerReference!: string;
+  @IsString() @MaxLength(200) public reason!: string;
+  @IsISO8601({ strict: true }) public effectiveFrom!: string;
+}
+
+export class EndRoomOwnerDto {
+  @IsInt() @Min(1) public expectedVersion!: number;
+  @IsString() @MaxLength(200) public reason!: string;
+  @IsISO8601({ strict: true }) public effectiveTo!: string;
 }
 
 export class RemoveQrSourceItemDto extends VersionPreconditionDto {

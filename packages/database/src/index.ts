@@ -70,6 +70,8 @@ import type {
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
   ManageDistributionContextPersistenceInput,
+  MutateRoomOwnershipPersistenceInput,
+  RoomOwnershipContract,
   RemoveQrSourcesPersistenceInput,
   BindQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
@@ -242,6 +244,25 @@ export class DatabaseClient
     input: ManageDistributionContextPersistenceInput,
   ): Promise<QrSourceMutationResult> {
     return this.#qrSourceRepository.updateGovernedContext(input);
+  }
+
+  public async findCurrentRoomOwner(
+    reference: string,
+    locale: Locale,
+  ): Promise<RoomOwnershipContract | undefined> {
+    return this.#qrSourceRepository.findCurrentRoomOwner(reference, locale);
+  }
+
+  public async assignRoomOwner(
+    input: MutateRoomOwnershipPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.assignRoomOwner(input);
+  }
+
+  public async endRoomOwner(
+    input: MutateRoomOwnershipPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.endRoomOwner(input);
   }
 
   public async findSource(reference: string): Promise<QrSourceDetailContract | undefined> {

@@ -103,6 +103,31 @@ export interface GovernedDistributionContextContract {
   readonly reference: string;
   readonly type: GovernedContextType;
   readonly version: number;
+  readonly currentOwner?: RoomOwnershipContract;
+}
+
+export type RoomOwnerType = 'DEPARTMENT' | 'CLINIC' | 'UNIT';
+
+export interface RoomOwnershipContract {
+  readonly assignmentReference: string;
+  readonly effectiveFrom: Date;
+  readonly effectiveTo?: Date;
+  readonly owner: {
+    readonly label: string;
+    readonly reference: string;
+    readonly type: RoomOwnerType;
+  };
+  readonly version: number;
+}
+
+export interface MutateRoomOwnershipPersistenceInput {
+  readonly actorId: string;
+  readonly audit: SurveyAuditInput;
+  readonly changedAt: Date;
+  readonly expectedContextVersion: number;
+  readonly reason: string;
+  readonly roomReference: string;
+  readonly ownerReference?: string;
 }
 
 export interface ManageDistributionContextPersistenceInput {
@@ -172,6 +197,7 @@ export type QrSourceMutationResult =
   | 'CONFLICT'
   | 'CONTEXT_HAS_ACTIVE_DESCENDANTS'
   | 'CONTEXT_HAS_ACTIVE_QR'
+  | 'ROOM_HAS_ACTIVE_OWNERSHIP'
   | 'CONTEXT_HIERARCHY_CYCLE'
   | 'CONTEXT_IDENTITY_IMMUTABLE'
   | 'CONTEXT_PARENT_INACTIVE'
@@ -179,8 +205,14 @@ export type QrSourceMutationResult =
   | 'DUPLICATE'
   | 'INVALID_STATE'
   | 'INVALID_CONTEXT_PARENT_TYPE'
+  | 'INVALID_ROOM_OWNER_TYPE'
   | 'NOT_FOUND'
   | 'STALE_CONTEXT_VERSION'
+  | 'ROOM_OWNER_INACTIVE'
+  | 'ROOM_OWNER_REQUIRED'
+  | 'ROOM_OWNERSHIP_NOT_FOUND'
+  | 'ROOM_OWNERSHIP_OVERLAP'
+  | 'OWNERSHIP_SUBJECT_NOT_ROOM'
   | 'VERSION_UNAVAILABLE';
 
 export interface CreateQrSourcePersistenceInput {
@@ -251,6 +283,12 @@ export interface QrSourceRepository {
   updateGovernedContext(
     input: ManageDistributionContextPersistenceInput,
   ): Promise<QrSourceMutationResult>;
+  findCurrentRoomOwner(
+    reference: string,
+    locale: Locale,
+  ): Promise<RoomOwnershipContract | undefined>;
+  assignRoomOwner(input: MutateRoomOwnershipPersistenceInput): Promise<QrSourceMutationResult>;
+  endRoomOwner(input: MutateRoomOwnershipPersistenceInput): Promise<QrSourceMutationResult>;
   rotatePublicReference(
     input: RotateQrSourceReferencePersistenceInput,
   ): Promise<QrSourceMutationResult>;

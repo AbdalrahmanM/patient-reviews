@@ -1,6 +1,10 @@
 'use client';
 
-import type { GovernedContextType, GovernedDistributionContextContract } from '@medar/types';
+import type {
+  GovernedContextType,
+  GovernedDistributionContextContract,
+  RoomOwnershipContract,
+} from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useState } from 'react';
@@ -94,6 +98,9 @@ export const OrganizationManager = (): ReactElement => {
   const [names, setNames] = useState({ ar: '', en: '', tr: '' });
   const [editing, setEditing] = useState<GovernedDistributionContextContract>();
   const [mutationMessage, setMutationMessage] = useState<string>();
+  const [currentOwner, setCurrentOwner] = useState<RoomOwnershipContract | null>();
+  const [ownerReference, setOwnerReference] = useState('');
+  const [ownershipReason, setOwnershipReason] = useState('ADMINISTRATIVE_CHANGE');
   const title =
     locale === 'tr'
       ? 'Organizasyon / Bölümler'
@@ -156,6 +163,18 @@ export const OrganizationManager = (): ReactElement => {
                       setType(item.type);
                       setParentReference(item.parentReference ?? '');
                       setNames({ ar: item.nameAr, en: item.nameEn, tr: item.nameTr });
+                      setCurrentOwner(undefined);
+                      setOwnerReference('');
+                      if (item.type === 'ROOM') {
+                        void api
+                          .currentRoomOwner(item.reference, locale)
+                          .then((owner) => {
+                            setCurrentOwner(owner);
+                          })
+                          .catch(() => {
+                            setCurrentOwner(null);
+                          });
+                      }
                     }}
                     type="button"
                   >
@@ -279,6 +298,126 @@ export const OrganizationManager = (): ReactElement => {
                 />
               </label>
             ))}
+            {editing?.type === 'ROOM' ? (
+              <fieldset>
+                <legend>
+                  {locale === 'tr'
+                    ? 'Mevcut organizasyon sahibi'
+                    : locale === 'ar'
+                      ? 'المالك التنظيمي الحالي'
+                      : 'Current organizational owner'}
+                </legend>
+                <p>
+                  {currentOwner === undefined
+                    ? messages.loading
+                    : (currentOwner?.owner.label ??
+                      (locale === 'tr'
+                        ? 'Atanmamış'
+                        : locale === 'ar'
+                          ? 'غير معيّن'
+                          : 'Unassigned'))}
+                </p>
+                <label>
+                  {locale === 'tr' ? 'Yeni sahip' : locale === 'ar' ? 'المالك الجديد' : 'New owner'}
+                  <select
+                    value={ownerReference}
+                    onChange={(event) => {
+                      setOwnerReference(event.target.value);
+                    }}
+                  >
+                    <option value="">—</option>
+                    {items
+                      .filter(
+                        (item) =>
+                          item.active &&
+                          (item.type === 'DEPARTMENT' ||
+                            item.type === 'CLINIC' ||
+                            item.type === 'UNIT'),
+                      )
+                      .map((item) => (
+                        <option key={item.reference} value={item.reference}>
+                          {item.label} ({typeLabel(item.type, locale)})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  {locale === 'tr'
+                    ? 'Değişiklik nedeni'
+                    : locale === 'ar'
+                      ? 'سبب التغيير'
+                      : 'Change reason'}
+                  <input
+                    required
+                    maxLength={200}
+                    value={ownershipReason}
+                    onChange={(event) => {
+                      setOwnershipReason(event.target.value);
+                    }}
+                  />
+                </label>
+                <Button
+                  disabled={ownerReference === ''}
+                  onClick={() => {
+                    void api
+                      .assignRoomOwner(editing.reference, {
+                        effectiveFrom: new Date().toISOString(),
+                        expectedVersion: editing.version,
+                        ownerReference,
+                        reason: ownershipReason,
+                      })
+                      .then(() => {
+                        setEditing({ ...editing, version: editing.version + 1 });
+                        return api.currentRoomOwner(editing.reference, locale);
+                      })
+                      .then((owner) => {
+                        setCurrentOwner(owner);
+                      })
+                      .catch((error: unknown) => {
+                        setMutationMessage(mutationError(error, locale, messages.error));
+                      });
+                  }}
+                  type="button"
+                >
+                  {currentOwner === null
+                    ? locale === 'tr'
+                      ? 'Sahip ata'
+                      : locale === 'ar'
+                        ? 'تعيين المالك'
+                        : 'Assign owner'
+                    : locale === 'tr'
+                      ? 'Sahibi değiştir'
+                      : locale === 'ar'
+                        ? 'استبدال المالك'
+                        : 'Replace owner'}
+                </Button>
+                <Button
+                  disabled={currentOwner == null}
+                  onClick={() => {
+                    void api
+                      .endRoomOwner(editing.reference, {
+                        effectiveTo: new Date().toISOString(),
+                        expectedVersion: editing.version,
+                        reason: ownershipReason,
+                      })
+                      .then(() => {
+                        setCurrentOwner(null);
+                        setEditing({ ...editing, version: editing.version + 1 });
+                      })
+                      .catch((error: unknown) => {
+                        setMutationMessage(mutationError(error, locale, messages.error));
+                      });
+                  }}
+                  type="button"
+                >
+                  {locale === 'tr'
+                    ? 'Sahipliği sonlandır'
+                    : locale === 'ar'
+                      ? 'إنهاء الملكية'
+                      : 'End ownership'}
+                </Button>
+              </fieldset>
+            ) : null}
             {mutationMessage === undefined ? null : <p role="alert">{mutationMessage}</p>}
             <Button type="submit">{messages.create}</Button>
             {editing && (

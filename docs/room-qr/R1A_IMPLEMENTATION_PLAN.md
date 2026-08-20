@@ -1,8 +1,10 @@
-# R1A Future Implementation Plan
+# R1A Implementation Plan
+
+**Implementation status:** R1A.2 IMPLEMENTED. `CONTEXT` authorization and later Room landing/issue work remain pending.
 
 ## 1. Approval gate
 
-This package is a recommendation, not an approved implementation decision. Before code, the project owner must approve the R1A model (or record changes) in governance. Any change to the approved architecture/security model requires the appropriate ADR/decision record. `WARD`, shared ownership, landing UX, and `FacilityIssue` remain outside approval.
+The finalized R1A architecture package authorizes the implemented R1A.1 and R1A.2 slices. Any change to the approved architecture/security model still requires the appropriate ADR/decision record. `WARD`, shared ownership, landing UX, `CONTEXT` authorization, and `FacilityIssue` remain outside R1A.2.
 
 ## 2. Ordered implementation
 

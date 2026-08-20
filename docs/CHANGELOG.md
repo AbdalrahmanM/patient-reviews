@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-20 - Room QR R1A.2 ownership and historical response attribution
+
+- Added effective-dated, non-overlapping single-primary Room ownership for active `DEPARTMENT`, `CLINIC`, or `UNIT` contexts, with optimistic Room aggregate concurrency, audited assign/replace/end commands, restrictive deactivation behavior, and no ownership backfill.
+- Added normalized one-to-one response context snapshots with ordered physical/legacy/owner nodes, effective revision and ownership references, minimal localized historical identity, database immutability triggers, and atomic capture inside the existing response/answer/duplicate-guard transaction.
+- Preserved public QR references/routes/manifests, legacy non-Room submission behavior, nullable snapshots for pre-R1A.2 responses, existing authorization/role visibility, TLS, CSRF, step-up, and duplicate-response semantics.
+- Added protected generic organization ownership endpoints, minimal TR/AR/EN/RTL Room-owner administration, additive migration `20260820220000_r1a2_room_ownership_response_snapshot`, and isolated PostgreSQL 18.3 fresh/upgrade tests. `CONTEXT` authorization, Room landing, `FacilityIssue`, and Azure deployment remain pending.
+
 ## 2026-08-20 - R1A.1 governed physical hierarchy foundation
 
 - Added `BUILDING` and the finalized new-mutation physical containment matrix with active-ancestor, descendant-deactivation, optimistic-concurrency, and complete cycle protections.

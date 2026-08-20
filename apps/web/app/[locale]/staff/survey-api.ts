@@ -10,6 +10,7 @@ import type {
   QrSourceDetailContract,
   QrSourcePageContract,
   QrSourceSummaryContract,
+  RoomOwnershipContract,
   SurveyCategory,
   SurveyDetailContract,
   SurveyPageContract,
@@ -649,6 +650,52 @@ export class SurveyAdministrationApi {
         : `/api/v1/admin/organization-contexts/${encodeURIComponent(reference(contextReference))}`,
       (value) => value,
       { body: JSON.stringify(body), method: contextReference === undefined ? 'POST' : 'PUT' },
+    );
+  }
+  public currentRoomOwner(
+    contextReference: string,
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<RoomOwnershipContract | null> {
+    return this.request(
+      `/api/v1/admin/organization-contexts/${encodeURIComponent(reference(contextReference))}/ownership?locale=${locale}`,
+      (value) => {
+        if (value === null) return null;
+        const row = object(value);
+        const owner = object(row['owner']);
+        return {
+          assignmentReference: reference(row['assignmentReference']),
+          effectiveFrom: new Date(string(row['effectiveFrom'])),
+          ...(row['effectiveTo'] === undefined
+            ? {}
+            : { effectiveTo: new Date(string(row['effectiveTo'])) }),
+          owner: {
+            label: string(owner['label']),
+            reference: reference(owner['reference']),
+            type: choice(owner['type'], ['DEPARTMENT', 'CLINIC', 'UNIT']),
+          },
+          version: number(row['version']),
+        };
+      },
+    );
+  }
+  public assignRoomOwner(
+    contextReference: string,
+    body: Readonly<Record<string, unknown>>,
+  ): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/organization-contexts/${encodeURIComponent(reference(contextReference))}/ownership`,
+      (value) => value,
+      { body: JSON.stringify(body), method: 'POST' },
+    );
+  }
+  public endRoomOwner(
+    contextReference: string,
+    body: Readonly<Record<string, unknown>>,
+  ): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/organization-contexts/${encodeURIComponent(reference(contextReference))}/ownership/end`,
+      (value) => value,
+      { body: JSON.stringify(body), method: 'POST' },
     );
   }
   public qrSource(sourceReference: string): Promise<CanonicalQrSourceDetail> {

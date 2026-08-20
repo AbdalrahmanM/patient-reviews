@@ -5,6 +5,7 @@ import type {
   GovernedDistributionContextContract,
   Locale,
   ManageDistributionContextPersistenceInput,
+  MutateRoomOwnershipPersistenceInput,
   PublicSurveyManifest,
   QrSourceBindingContract,
   QrSourceDetailContract,
@@ -12,6 +13,7 @@ import type {
   QrSourcePageContract,
   QrSourcePageQuery,
   QrSourceRepository,
+  RoomOwnershipContract,
   RemoveQrSourcesPersistenceInput,
   RotateQrSourceReferencePersistenceInput,
   SurveyAuditInput,
@@ -33,7 +35,9 @@ const isPrismaCode = (error: unknown, code: string): boolean =>
 const isSerializationFailure = (error: unknown): boolean =>
   isPrismaCode(error, 'P2034') ||
   (error instanceof Error &&
-    (error.message.includes('TransactionWriteConflict') || error.message.includes('40001')));
+    (error.message.includes('TransactionWriteConflict') ||
+      error.message.includes('40001') ||
+      isSerializationFailure(error.cause)));
 
 class QrSourceAuditPersistenceError extends Error {
   public constructor(cause: unknown) {
@@ -497,6 +501,12 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           return 'CONTEXT_HAS_ACTIVE_DESCENDANTS';
         }
       }
+      if (!input.active && current.active && current.type === 'ROOM') {
+        const activeOwnership = await transaction.contextOwnershipAssignment.findFirst({
+          where: { roomContextId: current.id, effectiveTo: null },
+        });
+        if (activeOwnership !== null) return 'ROOM_HAS_ACTIVE_OWNERSHIP';
+      }
       if (!input.active && current.active) {
         if (await hasOperationalQrInPhysicalTree(transaction, current.id)) {
           return 'CONTEXT_HAS_ACTIVE_QR';
@@ -523,6 +533,137 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
       if (revisionChanged) {
         await appendContextRevision(transaction, input, current.id, parent?.id ?? null);
       }
+      await appendRequiredAudit(transaction, input.audit);
+      return 'APPLIED';
+    });
+  }
+
+  public async findCurrentRoomOwner(
+    reference: string,
+    locale: Locale,
+  ): Promise<RoomOwnershipContract | undefined> {
+    const assignment = await this.client.contextOwnershipAssignment.findFirst({
+      include: { ownerContext: true },
+      where: {
+        effectiveFrom: { lte: new Date() },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+        roomContext: { administrationReference: reference, type: 'ROOM' },
+      },
+      orderBy: { effectiveFrom: 'desc' },
+    });
+    if (assignment === null) return undefined;
+    const owner = assignment.ownerContext;
+    if (owner.type !== 'DEPARTMENT' && owner.type !== 'CLINIC' && owner.type !== 'UNIT') {
+      return undefined;
+    }
+    return {
+      assignmentReference: assignment.administrationReference,
+      effectiveFrom: assignment.effectiveFrom,
+      ...(assignment.effectiveTo === null ? {} : { effectiveTo: assignment.effectiveTo }),
+      owner: {
+        label: locale === 'tr' ? owner.nameTr : locale === 'ar' ? owner.nameAr : owner.nameEn,
+        reference: owner.administrationReference,
+        type: owner.type,
+      },
+      version: assignment.version,
+    };
+  }
+
+  public async assignRoomOwner(
+    input: MutateRoomOwnershipPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    try {
+      return await serializableContextMutation(this.client, async (transaction) => {
+        const room = await transaction.governedDistributionContext.findUnique({
+          where: { administrationReference: input.roomReference },
+        });
+        if (room === null) return 'NOT_FOUND';
+        const owner =
+          input.ownerReference === undefined
+            ? null
+            : await transaction.governedDistributionContext.findUnique({
+                where: { administrationReference: input.ownerReference },
+              });
+        if (owner === null) return 'CONTEXT_UNAVAILABLE';
+        await lockContextIds(transaction, [room.id, owner.id]);
+        const currentRoom = await transaction.governedDistributionContext.findUniqueOrThrow({
+          where: { id: room.id },
+        });
+        if (currentRoom.version !== input.expectedContextVersion) return 'STALE_CONTEXT_VERSION';
+        if (currentRoom.type !== 'ROOM') return 'OWNERSHIP_SUBJECT_NOT_ROOM';
+        if (!currentRoom.active) return 'CONTEXT_UNAVAILABLE';
+        if (owner.type !== 'DEPARTMENT' && owner.type !== 'CLINIC' && owner.type !== 'UNIT') {
+          return 'INVALID_ROOM_OWNER_TYPE';
+        }
+        if (!owner.active) return 'ROOM_OWNER_INACTIVE';
+        const existing = await transaction.contextOwnershipAssignment.findFirst({
+          where: { roomContextId: room.id, effectiveTo: null },
+        });
+        if (existing !== null) {
+          if (input.changedAt.getTime() <= existing.effectiveFrom.getTime()) {
+            return 'ROOM_OWNERSHIP_OVERLAP';
+          }
+          await transaction.contextOwnershipAssignment.update({
+            data: { effectiveTo: input.changedAt, version: { increment: 1 } },
+            where: { id: existing.id },
+          });
+        }
+        await transaction.contextOwnershipAssignment.create({
+          data: {
+            changeReason: input.reason,
+            createdById: input.actorId,
+            effectiveFrom: input.changedAt,
+            ownerContextId: owner.id,
+            roomContextId: room.id,
+          },
+        });
+        await transaction.governedDistributionContext.update({
+          data: { version: { increment: 1 } },
+          where: { id: room.id },
+        });
+        await appendRequiredAudit(transaction, input.audit);
+        return 'APPLIED';
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof Error &&
+        error.message.includes('context_ownership_assignment_no_overlap')
+      ) {
+        return 'ROOM_OWNERSHIP_OVERLAP';
+      }
+      throw error;
+    }
+  }
+
+  public async endRoomOwner(
+    input: MutateRoomOwnershipPersistenceInput,
+  ): Promise<QrSourceMutationResult> {
+    return serializableContextMutation(this.client, async (transaction) => {
+      const room = await transaction.governedDistributionContext.findUnique({
+        where: { administrationReference: input.roomReference },
+      });
+      if (room === null) return 'NOT_FOUND';
+      await lockContextIds(transaction, [room.id]);
+      const currentRoom = await transaction.governedDistributionContext.findUniqueOrThrow({
+        where: { id: room.id },
+      });
+      if (currentRoom.version !== input.expectedContextVersion) return 'STALE_CONTEXT_VERSION';
+      if (currentRoom.type !== 'ROOM') return 'OWNERSHIP_SUBJECT_NOT_ROOM';
+      const existing = await transaction.contextOwnershipAssignment.findFirst({
+        where: { roomContextId: room.id, effectiveTo: null },
+      });
+      if (existing === null) return 'ROOM_OWNERSHIP_NOT_FOUND';
+      if (input.changedAt.getTime() <= existing.effectiveFrom.getTime()) {
+        return 'ROOM_OWNERSHIP_OVERLAP';
+      }
+      await transaction.contextOwnershipAssignment.update({
+        data: { effectiveTo: input.changedAt, version: { increment: 1 } },
+        where: { id: existing.id },
+      });
+      await transaction.governedDistributionContext.update({
+        data: { version: { increment: 1 } },
+        where: { id: room.id },
+      });
       await appendRequiredAudit(transaction, input.audit);
       return 'APPLIED';
     });
@@ -644,6 +785,16 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             },
           });
           if (governedContext === null) return 'CONTEXT_UNAVAILABLE';
+          if (governedContext.type === 'ROOM') {
+            const owner = await transaction.contextOwnershipAssignment.findFirst({
+              where: {
+                effectiveFrom: { lte: input.effectiveFrom },
+                OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.effectiveFrom } }],
+                roomContextId: governedContext.id,
+              },
+            });
+            if (owner === null) return 'ROOM_OWNER_REQUIRED';
+          }
           await transaction.$queryRaw<readonly { acquired: number }[]>`
             SELECT 1::integer AS acquired
             FROM (SELECT pg_advisory_xact_lock(hashtextextended(

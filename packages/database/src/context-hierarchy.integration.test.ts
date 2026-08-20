@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   GovernedContextType,
   ManageDistributionContextPersistenceInput,
+  MutateRoomOwnershipPersistenceInput,
   SurveyAuditInput,
 } from '@medar/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -149,7 +150,26 @@ const currentInput = async (
   };
 };
 
-describe('R1A.1 governed physical context persistence', () => {
+const ownershipInput = async (
+  roomReference: string,
+  ownerReference: string | undefined,
+  changedAt: Date,
+): Promise<MutateRoomOwnershipPersistenceInput> => {
+  const room = await client.governedDistributionContext.findUniqueOrThrow({
+    where: { administrationReference: roomReference },
+  });
+  return {
+    actorId,
+    audit: audit(roomReference),
+    changedAt,
+    expectedContextVersion: room.version,
+    ...(ownerReference === undefined ? {} : { ownerReference }),
+    reason: 'R1A2_TEST',
+    roomReference,
+  };
+};
+
+describe('R1A governed physical context and Room ownership persistence', () => {
   beforeAll(async () => {
     await client.$connect();
     actorId = randomUUID();
@@ -172,6 +192,85 @@ describe('R1A.1 governed physical context persistence', () => {
     });
     expect(listedBuilding?.label).toContain('en');
     expect(listed.find((item) => item.reference === servicePoint)?.path).toContain('/');
+  });
+
+  it('assigns allowed owners, preserves replacement/end history, and protects Room deactivation', async () => {
+    const hospital = await create('HOSPITAL');
+    const building = await create('BUILDING', hospital);
+    const floor = await create('FLOOR', building);
+    const room = await create('ROOM', floor);
+    const department = await create('DEPARTMENT');
+    const clinic = await create('CLINIC');
+    const assignedAt = new Date(Date.now() - 10_000);
+    await expect(
+      repository.assignRoomOwner(await ownershipInput(room, department, assignedAt)),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findCurrentRoomOwner(room, 'en')).resolves.toMatchObject({
+      owner: { reference: department, type: 'DEPARTMENT' },
+    });
+    await expect(
+      repository.updateGovernedContext(await currentInput(room, { active: false })),
+    ).resolves.toBe('ROOM_HAS_ACTIVE_OWNERSHIP');
+    const replacedAt = new Date(assignedAt.getTime() + 1000);
+    await expect(
+      repository.assignRoomOwner(await ownershipInput(room, clinic, replacedAt)),
+    ).resolves.toBe('APPLIED');
+    const history = await client.contextOwnershipAssignment.findMany({
+      orderBy: { effectiveFrom: 'asc' },
+      where: { roomContext: { administrationReference: room } },
+    });
+    expect(history).toHaveLength(2);
+    expect(history[0]?.effectiveTo).toEqual(replacedAt);
+    await expect(
+      repository.assignRoomOwner({
+        ...(await ownershipInput(room, floor, new Date(replacedAt.getTime() + 1000))),
+        expectedContextVersion: (
+          await client.governedDistributionContext.findUniqueOrThrow({
+            where: { administrationReference: room },
+          })
+        ).version,
+      }),
+    ).resolves.toBe('INVALID_ROOM_OWNER_TYPE');
+    const unit = await create('UNIT');
+    const unitAt = new Date(replacedAt.getTime() + 2000);
+    await expect(
+      repository.assignRoomOwner(await ownershipInput(room, unit, unitAt)),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findCurrentRoomOwner(room, 'en')).resolves.toMatchObject({
+      owner: { reference: unit, type: 'UNIT' },
+    });
+    const endedAt = new Date(unitAt.getTime() + 1000);
+    await expect(
+      repository.endRoomOwner(await ownershipInput(room, undefined, endedAt)),
+    ).resolves.toBe('APPLIED');
+    await expect(repository.findCurrentRoomOwner(room, 'en')).resolves.toBeUndefined();
+    expect(
+      await client.contextOwnershipAssignment.count({
+        where: { roomContext: { administrationReference: room } },
+      }),
+    ).toBe(3);
+  });
+
+  it('rejects inactive owners, non-Room subjects, stale versions, and overlapping periods', async () => {
+    const hospital = await create('HOSPITAL');
+    const building = await create('BUILDING', hospital);
+    const floor = await create('FLOOR', building);
+    const room = await create('ROOM', floor);
+    const owner = await create('UNIT');
+    await expect(
+      repository.updateGovernedContext(await currentInput(owner, { active: false })),
+    ).resolves.toBe('APPLIED');
+    await expect(
+      repository.assignRoomOwner(await ownershipInput(room, owner, new Date())),
+    ).resolves.toBe('ROOM_OWNER_INACTIVE');
+    const department = await create('DEPARTMENT');
+    await expect(
+      repository.assignRoomOwner(await ownershipInput(floor, department, new Date())),
+    ).resolves.toBe('OWNERSHIP_SUBJECT_NOT_ROOM');
+    const stale = await ownershipInput(room, department, new Date(Date.now() + 5000));
+    await expect(
+      repository.assignRoomOwner({ ...stale, expectedContextVersion: 999 }),
+    ).resolves.toBe('STALE_CONTEXT_VERSION');
   });
 
   it.each([

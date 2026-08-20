@@ -26,6 +26,206 @@ const contextInclude = {
   },
 } satisfies Prisma.SurveyVersionInclude;
 
+const snapshotRole = (
+  type: string,
+): 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM' | 'SERVICE_POINT' | 'LEGACY_CONTEXT' =>
+  type === 'HOSPITAL' ||
+  type === 'BUILDING' ||
+  type === 'FLOOR' ||
+  type === 'ROOM' ||
+  type === 'SERVICE_POINT'
+    ? type
+    : 'LEGACY_CONTEXT';
+
+const captureResponseContextSnapshot = async (
+  transaction: Prisma.TransactionClient,
+  responseId: string,
+  binding: {
+    readonly contextId: string | null;
+    readonly departmentReference: string | null;
+    readonly floorReference: string | null;
+    readonly locationReference: string | null;
+    readonly unitReference: string | null;
+  },
+  capturedAt: Date,
+): Promise<void> => {
+  const nodes: {
+    contextId?: string;
+    contextRevisionId?: string;
+    contextReference: string;
+    contextType:
+      | 'HOSPITAL'
+      | 'BUILDING'
+      | 'DEPARTMENT'
+      | 'CLINIC'
+      | 'FLOOR'
+      | 'ROOM'
+      | 'SERVICE_POINT'
+      | 'UNIT'
+      | 'LOCATION';
+    displayCode?: string;
+    machineCode: string;
+    nameAr?: string;
+    nameEn?: string;
+    nameTr?: string;
+    role:
+      | 'HOSPITAL'
+      | 'BUILDING'
+      | 'FLOOR'
+      | 'ROOM'
+      | 'SERVICE_POINT'
+      | 'PRIMARY_OWNER'
+      | 'LEGACY_CONTEXT';
+    sequence: number;
+  }[] = [];
+  let ownershipAssignmentId: string | undefined;
+  if (binding.contextId !== null) {
+    const chain: {
+      context: {
+        id: string;
+        administrationReference: string;
+        machineCode: string;
+        type: (typeof nodes)[number]['contextType'];
+      };
+      revision: {
+        id: string;
+        displayCode: string | null;
+        nameAr: string;
+        nameEn: string;
+        nameTr: string;
+        physicalParentContextId: string | null;
+      };
+    }[] = [];
+    let currentId: string | null = binding.contextId;
+    const visited = new Set<string>();
+    while (currentId !== null) {
+      if (visited.has(currentId)) throw new Error('Context snapshot ancestry is cyclic.');
+      visited.add(currentId);
+      const context = await transaction.governedDistributionContext.findUnique({
+        select: { administrationReference: true, id: true, machineCode: true, type: true },
+        where: { id: currentId },
+      });
+      const revision: {
+        id: string;
+        displayCode: string | null;
+        nameAr: string;
+        nameEn: string;
+        nameTr: string;
+        physicalParentContextId: string | null;
+      } | null = await transaction.governedContextRevision.findFirst({
+        orderBy: { effectiveFrom: 'desc' },
+        where: {
+          contextId: currentId,
+          effectiveFrom: { lte: capturedAt },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: capturedAt } }],
+        },
+      });
+      if (context === null || revision === null)
+        throw new Error('Effective context snapshot state is unavailable.');
+      chain.push({ context, revision });
+      currentId = revision.physicalParentContextId;
+    }
+    chain.reverse().forEach(({ context, revision }, sequence) => {
+      nodes.push({
+        contextId: context.id,
+        contextReference: context.administrationReference,
+        contextRevisionId: revision.id,
+        contextType: context.type,
+        ...(revision.displayCode === null ? {} : { displayCode: revision.displayCode }),
+        machineCode: context.machineCode,
+        nameAr: revision.nameAr,
+        nameEn: revision.nameEn,
+        nameTr: revision.nameTr,
+        role: snapshotRole(context.type),
+        sequence,
+      });
+    });
+    const target = chain.at(-1)?.context;
+    if (target?.type === 'ROOM') {
+      const assignment = await transaction.contextOwnershipAssignment.findFirst({
+        include: { ownerContext: true },
+        orderBy: { effectiveFrom: 'desc' },
+        where: {
+          roomContextId: target.id,
+          effectiveFrom: { lte: capturedAt },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: capturedAt } }],
+        },
+      });
+      if (assignment !== null) {
+        const revision = await transaction.governedContextRevision.findFirst({
+          orderBy: { effectiveFrom: 'desc' },
+          where: {
+            contextId: assignment.ownerContextId,
+            effectiveFrom: { lte: capturedAt },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: capturedAt } }],
+          },
+        });
+        if (revision === null) throw new Error('Effective owner snapshot state is unavailable.');
+        ownershipAssignmentId = assignment.id;
+        nodes.push({
+          contextId: assignment.ownerContext.id,
+          contextReference: assignment.ownerContext.administrationReference,
+          contextRevisionId: revision.id,
+          contextType: assignment.ownerContext.type,
+          ...(revision.displayCode === null ? {} : { displayCode: revision.displayCode }),
+          machineCode: assignment.ownerContext.machineCode,
+          nameAr: revision.nameAr,
+          nameEn: revision.nameEn,
+          nameTr: revision.nameTr,
+          role: 'PRIMARY_OWNER',
+          sequence: nodes.length,
+        });
+      }
+    }
+  } else {
+    const references = [
+      binding.departmentReference,
+      binding.unitReference,
+      binding.floorReference,
+      binding.locationReference,
+    ].filter((reference): reference is string => reference !== null);
+    for (const reference of references) {
+      const context = await transaction.governedDistributionContext.findUnique({
+        where: { administrationReference: reference },
+      });
+      if (context === null) continue;
+      const role = snapshotRole(context.type);
+      if (nodes.some((node) => node.role === role)) continue;
+      const revision = await transaction.governedContextRevision.findFirst({
+        orderBy: { effectiveFrom: 'desc' },
+        where: {
+          contextId: context.id,
+          effectiveFrom: { lte: capturedAt },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: capturedAt } }],
+        },
+      });
+      const displayCode = revision?.displayCode ?? context.displayCode;
+      nodes.push({
+        contextId: context.id,
+        contextReference: context.administrationReference,
+        ...(revision === null ? {} : { contextRevisionId: revision.id }),
+        contextType: context.type,
+        ...(displayCode === null ? {} : { displayCode }),
+        machineCode: context.machineCode,
+        nameAr: revision?.nameAr ?? context.nameAr,
+        nameEn: revision?.nameEn ?? context.nameEn,
+        nameTr: revision?.nameTr ?? context.nameTr,
+        role,
+        sequence: nodes.length,
+      });
+    }
+  }
+  await transaction.surveyResponseContextSnapshot.create({
+    data: {
+      capturedAt,
+      nodes: { create: nodes },
+      ...(ownershipAssignmentId === undefined ? {} : { ownershipAssignmentId }),
+      schemaVersion: 1,
+      surveyResponseId: responseId,
+    },
+  });
+};
+
 export class PrismaResponseRepository implements ResponseRepository {
   public constructor(private readonly client: PrismaClient) {}
 
@@ -332,7 +532,15 @@ export class PrismaResponseRepository implements ResponseRepository {
             select: {
               id: true,
               bindings: {
-                select: { id: true, surveyVersion: { include: contextInclude } },
+                select: {
+                  contextId: true,
+                  departmentReference: true,
+                  floorReference: true,
+                  id: true,
+                  locationReference: true,
+                  surveyVersion: { include: contextInclude },
+                  unitReference: true,
+                },
                 where: {
                   endedAt: null,
                   surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
@@ -347,7 +555,15 @@ export class PrismaResponseRepository implements ResponseRepository {
             select: {
               id: true,
               bindings: {
-                select: { id: true, surveyVersion: { include: contextInclude } },
+                select: {
+                  contextId: true,
+                  departmentReference: true,
+                  floorReference: true,
+                  id: true,
+                  locationReference: true,
+                  surveyVersion: { include: contextInclude },
+                  unitReference: true,
+                },
                 where: {
                   endedAt: null,
                   surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
@@ -419,6 +635,7 @@ export class PrismaResponseRepository implements ResponseRepository {
               surveyVersionId: binding.surveyVersion.id,
             },
           });
+          await captureResponseContextSnapshot(transaction, created.id, binding, input.receivedAt);
           const cooldownExpiresAt = new Date(
             input.receivedAt.getTime() + input.cooldownSeconds * 1000,
           );

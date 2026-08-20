@@ -29,9 +29,11 @@ import { ResponseService } from '../responses/response.service';
 import { isPublicSourceReference } from './qr-source.domain';
 import {
   BindQrSourceDto,
+  AssignRoomOwnerDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
+  EndRoomOwnerDto,
   PublicManifestQueryDto,
   QrArtifactQueryDto,
   QrSourceListDto,
@@ -85,6 +87,37 @@ export class QrSourceAdminController {
   ): Promise<ApiSuccess<unknown>> {
     await this.sources.updateGovernedContext(contextReference, body, this.context(request));
     return success({ status: 'UPDATED' });
+  }
+
+  @Get('organization-contexts/:contextReference/ownership')
+  @RequirePermission('department.manage')
+  public async currentRoomOwner(
+    @Param('contextReference', new ParseUUIDPipe({ version: '4' })) contextReference: string,
+    @Query() query: PublicManifestQueryDto,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.currentRoomOwner(contextReference, query.locale));
+  }
+
+  @Post('organization-contexts/:contextReference/ownership')
+  @RequirePermission('department.manage')
+  public async assignRoomOwner(
+    @Param('contextReference', new ParseUUIDPipe({ version: '4' })) contextReference: string,
+    @Body() body: AssignRoomOwnerDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.sources.assignRoomOwner(contextReference, body, this.context(request));
+    return success({ status: 'ASSIGNED' });
+  }
+
+  @Post('organization-contexts/:contextReference/ownership/end')
+  @RequirePermission('department.manage')
+  public async endRoomOwner(
+    @Param('contextReference', new ParseUUIDPipe({ version: '4' })) contextReference: string,
+    @Body() body: EndRoomOwnerDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.sources.endRoomOwner(contextReference, body, this.context(request));
+    return success({ status: 'ENDED' });
   }
 
   @Get('qr-sources')

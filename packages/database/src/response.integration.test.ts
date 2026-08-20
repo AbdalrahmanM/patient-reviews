@@ -182,11 +182,16 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     expect(created.outcome).toBe('CREATED');
     expect(replay).toMatchObject({ outcome: 'REPLAY', publicReference: input.publicReference });
     const stored = await client.surveyResponse.findUniqueOrThrow({
-      include: { answers: true, qrSourceBinding: true },
+      include: {
+        answers: true,
+        contextSnapshot: { include: { nodes: true } },
+        qrSourceBinding: true,
+      },
       where: { publicReference: input.publicReference },
     });
     expect(stored.answers).toHaveLength(2);
     expect(stored.surveyVersionId).toBe(stored.qrSourceBinding.surveyVersionId);
+    expect(stored.contextSnapshot).not.toBeNull();
     await expect(
       repository.persistResponse({
         ...input,
@@ -218,6 +223,131 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     await expect(
       client.surveyResponseAnswer.delete({ where: { id: storedAnswer.id } }),
     ).rejects.toThrow();
+    if (stored.contextSnapshot === null) throw new Error('Expected a response context snapshot.');
+    await expect(
+      client.surveyResponseContextSnapshot.update({
+        data: { schemaVersion: 2 },
+        where: { id: stored.contextSnapshot.id },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('captures immutable Room ancestry, effective revisions, and primary owner at submission', async () => {
+    const createdAt = new Date(Date.now() - 60_000);
+    const createContext = async (
+      type: 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM' | 'DEPARTMENT',
+      parentId?: string,
+    ): Promise<{ readonly id: string }> => {
+      const code = `snap_${randomUUID().replaceAll('-', '')}`;
+      return client.governedDistributionContext.create({
+        data: {
+          machineCode: code,
+          nameAr: `${code} ar`,
+          nameEn: `${code} en`,
+          nameTr: `${code} tr`,
+          ...(parentId === undefined ? {} : { parentId }),
+          revisions: {
+            create: {
+              changeReason: 'TEST',
+              createdById: actorId,
+              effectiveFrom: createdAt,
+              nameAr: `${code} ar`,
+              nameEn: `${code} en`,
+              nameTr: `${code} tr`,
+              ...(parentId === undefined ? {} : { physicalParentContextId: parentId }),
+              revision: 1,
+            },
+          },
+          type,
+        },
+      });
+    };
+    const hospital = await createContext('HOSPITAL');
+    const building = await createContext('BUILDING', hospital.id);
+    const floor = await createContext('FLOOR', building.id);
+    const room = await createContext('ROOM', floor.id);
+    const owner = await createContext('DEPARTMENT');
+    const assignment = await client.contextOwnershipAssignment.create({
+      data: {
+        changeReason: 'TEST',
+        createdById: actorId,
+        effectiveFrom: createdAt,
+        ownerContextId: owner.id,
+        roomContextId: room.id,
+      },
+    });
+    const version = await client.surveyVersion.findUniqueOrThrow({
+      where: { publicReference: versionPublicReference },
+    });
+    const source = await client.qrSource.create({
+      data: {
+        activatedAt: createdAt,
+        createdAt,
+        createdById: actorId,
+        lastModifiedById: actorId,
+        machineCode: `snapshot_source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 's')}`,
+        status: 'ACTIVE',
+        updatedAt: createdAt,
+      },
+    });
+    await client.qrSourceBinding.create({
+      data: {
+        contextId: room.id,
+        createdById: actorId,
+        effectiveFrom: createdAt,
+        qrSourceId: source.id,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionId: version.id,
+      },
+    });
+    const context = await repository.findSubmissionContext(source.publicReference);
+    const receivedAt = new Date();
+    const result = await repository.persistResponse({
+      anonymousClientHash: randomUUID().replaceAll('-', '').repeat(2),
+      answers: [
+        { questionCode: 'rating', ratingValue: 5, type: 'RATING' },
+        { optionCode: 'yes', questionCode: 'choice', type: 'SINGLE_CHOICE' },
+      ],
+      cooldownSeconds: 86_400,
+      idempotencyKeyHash: randomUUID().replaceAll('-', '').repeat(2),
+      locale: 'en',
+      publicReference: randomUUID(),
+      publicSourceReference: source.publicReference,
+      receivedAt,
+      requestPayloadHash: randomUUID().replaceAll('-', '').repeat(2),
+      surveyVersionReference: context?.surveyVersionReference ?? '',
+    });
+    expect(result.outcome).toBe('CREATED');
+    if (result.outcome !== 'CREATED') throw new Error('Expected response creation.');
+    const response = await client.surveyResponse.findUniqueOrThrow({
+      include: { contextSnapshot: { include: { nodes: { orderBy: { sequence: 'asc' } } } } },
+      where: { publicReference: result.publicReference },
+    });
+    expect(response.contextSnapshot?.capturedAt).toEqual(receivedAt);
+    expect(response.contextSnapshot?.ownershipAssignmentId).toBe(assignment.id);
+    expect(response.contextSnapshot?.nodes.map((node) => node.role)).toEqual([
+      'HOSPITAL',
+      'BUILDING',
+      'FLOOR',
+      'ROOM',
+      'PRIMARY_OWNER',
+    ]);
+    expect(response.contextSnapshot?.nodes.every((node) => node.contextRevisionId !== null)).toBe(
+      true,
+    );
+    await client.governedDistributionContext.update({
+      data: { nameEn: 'Renamed later' },
+      where: { id: room.id },
+    });
+    if (response.contextSnapshot === null) throw new Error('Expected Room snapshot.');
+    expect(
+      (
+        await client.surveyResponseContextSnapshotNode.findFirstOrThrow({
+          where: { snapshotId: response.contextSnapshot.id, role: 'ROOM' },
+        })
+      ).nameEn,
+    ).not.toBe('Renamed later');
   });
 
   it('enforces the configurable browser and stable QR-source cooldown durably and concurrently', async () => {

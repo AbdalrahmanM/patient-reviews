@@ -166,6 +166,16 @@ enum GovernedContextType {
   LOCATION
 }
 
+enum ResponseContextSnapshotRole {
+  HOSPITAL
+  BUILDING
+  FLOOR
+  ROOM
+  SERVICE_POINT
+  PRIMARY_OWNER
+  LEGACY_CONTEXT
+}
+
 enum QrBindingReason {
   INITIAL_ASSIGNMENT
   SURVEY_VERSION_CHANGE
@@ -223,39 +233,40 @@ enum IntegrationOutboxState {
 }
 
 model InternalUser {
-  id                       String                    @id @default(uuid()) @db.Uuid
-  administrationReference  String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
-  status                   InternalUserStatus        @default(ACTIVE)
-  createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  disabledAt               DateTime?                 @map("disabled_at") @db.Timestamptz(6)
-  disabledReasonCode       String?                   @map("disabled_reason_code") @db.VarChar(80)
-  version                  Int                       @default(1)
-  authorizationVersion     Int                       @default(1) @map("authorization_version")
-  securityStamp            Int                       @default(1) @map("security_stamp")
-  sessionsValidAfter       DateTime                  @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamptz")) @map("sessions_valid_after") @db.Timestamptz(6)
+  id                       String                       @id @default(uuid()) @db.Uuid
+  administrationReference  String                       @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  status                   InternalUserStatus           @default(ACTIVE)
+  createdAt                DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  disabledAt               DateTime?                    @map("disabled_at") @db.Timestamptz(6)
+  disabledReasonCode       String?                      @map("disabled_reason_code") @db.VarChar(80)
+  version                  Int                          @default(1)
+  authorizationVersion     Int                          @default(1) @map("authorization_version")
+  securityStamp            Int                          @default(1) @map("security_stamp")
+  sessionsValidAfter       DateTime                     @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamptz")) @map("sessions_valid_after") @db.Timestamptz(6)
   externalIdentities       ExternalIdentity[]
   authSessions             AuthSession[]
   stepUpTransactions       StepUpTransaction[]
-  assignments              UserAssignment[]          @relation("AssignmentUser")
-  assignmentsCreated       UserAssignment[]          @relation("AssignmentCreator")
-  assignmentsRevoked       UserAssignment[]          @relation("AssignmentRevoker")
-  permissionGrantsCreated  AssignmentPermission[]    @relation("PermissionGrantCreator")
-  explicitDenies           ExplicitDeny[]            @relation("DeniedUser")
-  explicitDeniesCreated    ExplicitDeny[]            @relation("DenyCreator")
-  explicitDeniesRevoked    ExplicitDeny[]            @relation("DenyRevoker")
-  doctorEligibility        DoctorDataEligibility[]   @relation("EligibleUser")
-  doctorEligibilityCreated DoctorDataEligibility[]   @relation("EligibilityCreator")
-  doctorEligibilityRevoked DoctorDataEligibility[]   @relation("EligibilityRevoker")
-  surveysCreated           SurveyTemplate[]          @relation("SurveyCreator")
-  surveyVersionsCreated    SurveyVersion[]           @relation("SurveyVersionCreator")
-  surveyVersionsPublished  SurveyVersion[]           @relation("SurveyVersionPublisher")
-  qrSourcesCreated         QrSource[]                @relation("QrSourceCreator")
-  qrSourcesModified        QrSource[]                @relation("QrSourceModifier")
-  qrBindingsCreated        QrSourceBinding[]         @relation("QrBindingCreator")
-  caseActivities           CaseActivity[]            @relation("CaseActivityActor")
-  assignedCases            FollowUpCase[]            @relation("CaseAssignee")
-  contextRevisionsCreated  GovernedContextRevision[] @relation("ContextRevisionCreator")
+  assignments              UserAssignment[]             @relation("AssignmentUser")
+  assignmentsCreated       UserAssignment[]             @relation("AssignmentCreator")
+  assignmentsRevoked       UserAssignment[]             @relation("AssignmentRevoker")
+  permissionGrantsCreated  AssignmentPermission[]       @relation("PermissionGrantCreator")
+  explicitDenies           ExplicitDeny[]               @relation("DeniedUser")
+  explicitDeniesCreated    ExplicitDeny[]               @relation("DenyCreator")
+  explicitDeniesRevoked    ExplicitDeny[]               @relation("DenyRevoker")
+  doctorEligibility        DoctorDataEligibility[]      @relation("EligibleUser")
+  doctorEligibilityCreated DoctorDataEligibility[]      @relation("EligibilityCreator")
+  doctorEligibilityRevoked DoctorDataEligibility[]      @relation("EligibilityRevoker")
+  surveysCreated           SurveyTemplate[]             @relation("SurveyCreator")
+  surveyVersionsCreated    SurveyVersion[]              @relation("SurveyVersionCreator")
+  surveyVersionsPublished  SurveyVersion[]              @relation("SurveyVersionPublisher")
+  qrSourcesCreated         QrSource[]                   @relation("QrSourceCreator")
+  qrSourcesModified        QrSource[]                   @relation("QrSourceModifier")
+  qrBindingsCreated        QrSourceBinding[]            @relation("QrBindingCreator")
+  caseActivities           CaseActivity[]               @relation("CaseActivityActor")
+  contextOwnershipsCreated ContextOwnershipAssignment[] @relation("ContextOwnershipCreator")
+  assignedCases            FollowUpCase[]               @relation("CaseAssignee")
+  contextRevisionsCreated  GovernedContextRevision[]    @relation("ContextRevisionCreator")
 
   @@index([status])
   @@index([status, administrationReference])
@@ -346,25 +357,28 @@ model QrSource {
 }
 
 model GovernedDistributionContext {
-  id                      String                        @id @default(uuid()) @db.Uuid
-  administrationReference String                        @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  id                      String                              @id @default(uuid()) @db.Uuid
+  administrationReference String                              @unique @default(uuid()) @map("administration_reference") @db.Uuid
   type                    GovernedContextType
-  machineCode             String                        @unique @map("machine_code") @db.VarChar(80)
-  displayCode             String?                       @map("display_code") @db.VarChar(80)
-  nameTr                  String                        @map("name_tr") @db.VarChar(200)
-  nameAr                  String                        @map("name_ar") @db.VarChar(200)
-  nameEn                  String                        @map("name_en") @db.VarChar(200)
-  departmentReference     String?                       @map("department_reference") @db.Uuid
-  parentId                String?                       @map("parent_id") @db.Uuid
-  active                  Boolean                       @default(true)
-  version                 Int                           @default(1)
-  createdAt               DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  parent                  GovernedDistributionContext?  @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children                GovernedDistributionContext[] @relation("ContextHierarchy")
+  machineCode             String                              @unique @map("machine_code") @db.VarChar(80)
+  displayCode             String?                             @map("display_code") @db.VarChar(80)
+  nameTr                  String                              @map("name_tr") @db.VarChar(200)
+  nameAr                  String                              @map("name_ar") @db.VarChar(200)
+  nameEn                  String                              @map("name_en") @db.VarChar(200)
+  departmentReference     String?                             @map("department_reference") @db.Uuid
+  parentId                String?                             @map("parent_id") @db.Uuid
+  active                  Boolean                             @default(true)
+  version                 Int                                 @default(1)
+  createdAt               DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent                  GovernedDistributionContext?        @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children                GovernedDistributionContext[]       @relation("ContextHierarchy")
   qrBindings              QrSourceBinding[]
-  revisions               GovernedContextRevision[]     @relation("ContextRevisions")
-  childRevisions          GovernedContextRevision[]     @relation("ContextRevisionPhysicalParent")
+  revisions               GovernedContextRevision[]           @relation("ContextRevisions")
+  childRevisions          GovernedContextRevision[]           @relation("ContextRevisionPhysicalParent")
+  roomOwnerships          ContextOwnershipAssignment[]        @relation("OwnedRoom")
+  ownerAssignments        ContextOwnershipAssignment[]        @relation("OrganizationalOwner")
+  snapshotNodes           SurveyResponseContextSnapshotNode[]
 
   @@index([active, type, administrationReference])
   @@index([departmentReference, active])
@@ -372,23 +386,46 @@ model GovernedDistributionContext {
   @@map("governed_distribution_context")
 }
 
+model ContextOwnershipAssignment {
+  id                      String                          @id @default(uuid()) @db.Uuid
+  administrationReference String                          @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  roomContextId           String                          @map("room_context_id") @db.Uuid
+  ownerContextId          String                          @map("owner_context_id") @db.Uuid
+  effectiveFrom           DateTime                        @map("effective_from") @db.Timestamptz(6)
+  effectiveTo             DateTime?                       @map("effective_to") @db.Timestamptz(6)
+  changeReason            String                          @map("change_reason") @db.VarChar(200)
+  createdById             String                          @map("created_by_id") @db.Uuid
+  version                 Int                             @default(1)
+  createdAt               DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roomContext             GovernedDistributionContext     @relation("OwnedRoom", fields: [roomContextId], references: [id], onDelete: Restrict)
+  ownerContext            GovernedDistributionContext     @relation("OrganizationalOwner", fields: [ownerContextId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser                    @relation("ContextOwnershipCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  snapshots               SurveyResponseContextSnapshot[]
+
+  @@index([roomContextId, effectiveFrom, effectiveTo])
+  @@index([ownerContextId, effectiveFrom, effectiveTo])
+  @@map("context_ownership_assignment")
+}
+
 model GovernedContextRevision {
-  id                      String                       @id @default(uuid()) @db.Uuid
-  contextId               String                       @map("context_id") @db.Uuid
+  id                      String                              @id @default(uuid()) @db.Uuid
+  contextId               String                              @map("context_id") @db.Uuid
   revision                Int
-  displayCode             String?                      @map("display_code") @db.VarChar(80)
-  nameTr                  String                       @map("name_tr") @db.VarChar(200)
-  nameAr                  String                       @map("name_ar") @db.VarChar(200)
-  nameEn                  String                       @map("name_en") @db.VarChar(200)
-  physicalParentContextId String?                      @map("physical_parent_context_id") @db.Uuid
-  effectiveFrom           DateTime                     @map("effective_from") @db.Timestamptz(6)
-  effectiveTo             DateTime?                    @map("effective_to") @db.Timestamptz(6)
-  changeReason            String                       @map("change_reason") @db.VarChar(80)
-  createdById             String?                      @map("created_by_id") @db.Uuid
-  createdAt               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  context                 GovernedDistributionContext  @relation("ContextRevisions", fields: [contextId], references: [id], onDelete: Restrict)
-  physicalParentContext   GovernedDistributionContext? @relation("ContextRevisionPhysicalParent", fields: [physicalParentContextId], references: [id], onDelete: Restrict)
-  createdBy               InternalUser?                @relation("ContextRevisionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  displayCode             String?                             @map("display_code") @db.VarChar(80)
+  nameTr                  String                              @map("name_tr") @db.VarChar(200)
+  nameAr                  String                              @map("name_ar") @db.VarChar(200)
+  nameEn                  String                              @map("name_en") @db.VarChar(200)
+  physicalParentContextId String?                             @map("physical_parent_context_id") @db.Uuid
+  effectiveFrom           DateTime                            @map("effective_from") @db.Timestamptz(6)
+  effectiveTo             DateTime?                           @map("effective_to") @db.Timestamptz(6)
+  changeReason            String                              @map("change_reason") @db.VarChar(80)
+  createdById             String?                             @map("created_by_id") @db.Uuid
+  createdAt               DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  context                 GovernedDistributionContext         @relation("ContextRevisions", fields: [contextId], references: [id], onDelete: Restrict)
+  physicalParentContext   GovernedDistributionContext?        @relation("ContextRevisionPhysicalParent", fields: [physicalParentContextId], references: [id], onDelete: Restrict)
+  createdBy               InternalUser?                       @relation("ContextRevisionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  snapshotNodes           SurveyResponseContextSnapshotNode[]
 
   @@unique([contextId, revision])
   @@index([contextId, effectiveFrom, effectiveTo])
@@ -518,28 +555,67 @@ model QuestionOption {
 }
 
 model SurveyResponse {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  publicReference       String                 @unique @map("public_reference") @db.Uuid
-  surveyVersionId       String                 @map("survey_version_id") @db.Uuid
-  qrSourceId            String                 @map("qr_source_id") @db.Uuid
-  qrSourceBindingId     String                 @map("qr_source_binding_id") @db.Uuid
+  id                    String                         @id @default(uuid()) @db.Uuid
+  publicReference       String                         @unique @map("public_reference") @db.Uuid
+  surveyVersionId       String                         @map("survey_version_id") @db.Uuid
+  qrSourceId            String                         @map("qr_source_id") @db.Uuid
+  qrSourceBindingId     String                         @map("qr_source_binding_id") @db.Uuid
   locale                SurveyLocale
-  idempotencyKeyHash    String                 @unique @map("idempotency_key_hash") @db.Char(64)
-  requestPayloadHash    String                 @map("request_payload_hash") @db.Char(64)
-  receivedAt            DateTime               @map("received_at") @db.Timestamptz(6)
-  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  surveyVersion         SurveyVersion          @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
-  qrSource              QrSource               @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
-  qrSourceBinding       QrSourceBinding        @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
+  idempotencyKeyHash    String                         @unique @map("idempotency_key_hash") @db.Char(64)
+  requestPayloadHash    String                         @map("request_payload_hash") @db.Char(64)
+  receivedAt            DateTime                       @map("received_at") @db.Timestamptz(6)
+  createdAt             DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  surveyVersion         SurveyVersion                  @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  qrSource              QrSource                       @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  qrSourceBinding       QrSourceBinding                @relation(fields: [qrSourceBindingId], references: [id], onDelete: Restrict)
   answers               SurveyResponseAnswer[]
   followUpCase          FollowUpCase?
   publicSubmissionGuard PublicSubmissionGuard?
+  contextSnapshot       SurveyResponseContextSnapshot?
 
   @@index([surveyVersionId, receivedAt])
   @@index([qrSourceId, receivedAt])
   @@index([qrSourceBindingId])
   @@index([receivedAt])
   @@map("survey_response")
+}
+
+model SurveyResponseContextSnapshot {
+  id                    String                              @id @default(uuid()) @db.Uuid
+  surveyResponseId      String                              @unique @map("survey_response_id") @db.Uuid
+  ownershipAssignmentId String?                             @map("ownership_assignment_id") @db.Uuid
+  schemaVersion         Int                                 @map("schema_version")
+  capturedAt            DateTime                            @map("captured_at") @db.Timestamptz(6)
+  surveyResponse        SurveyResponse                      @relation(fields: [surveyResponseId], references: [id], onDelete: Restrict)
+  ownershipAssignment   ContextOwnershipAssignment?         @relation(fields: [ownershipAssignmentId], references: [id], onDelete: Restrict)
+  nodes                 SurveyResponseContextSnapshotNode[]
+
+  @@index([ownershipAssignmentId])
+  @@map("survey_response_context_snapshot")
+}
+
+model SurveyResponseContextSnapshotNode {
+  id                String                        @id @default(uuid()) @db.Uuid
+  snapshotId        String                        @map("snapshot_id") @db.Uuid
+  role              ResponseContextSnapshotRole
+  sequence          Int
+  contextId         String?                       @map("context_id") @db.Uuid
+  contextRevisionId String?                       @map("context_revision_id") @db.Uuid
+  contextReference  String                        @map("context_reference") @db.Uuid
+  contextType       GovernedContextType           @map("context_type")
+  machineCode       String                        @map("machine_code") @db.VarChar(80)
+  displayCode       String?                       @map("display_code") @db.VarChar(80)
+  nameTr            String?                       @map("name_tr") @db.VarChar(200)
+  nameAr            String?                       @map("name_ar") @db.VarChar(200)
+  nameEn            String?                       @map("name_en") @db.VarChar(200)
+  snapshot          SurveyResponseContextSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+  context           GovernedDistributionContext?  @relation(fields: [contextId], references: [id], onDelete: Restrict)
+  contextRevision   GovernedContextRevision?      @relation(fields: [contextRevisionId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, role])
+  @@unique([snapshotId, sequence])
+  @@index([contextType, contextReference])
+  @@map("survey_response_context_snapshot_node")
 }
 
 model PublicSubmissionGuard {

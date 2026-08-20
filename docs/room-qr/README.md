@@ -1,8 +1,8 @@
 # Room QR Architecture
 
-**Status:** R1A.1 IMPLEMENTED — R1A.2+ PENDING
+**Status:** R1A.2 IMPLEMENTED — R1A.3+ PENDING
 
-**Scope:** governed physical context and Room foundation only
+**Scope:** governed physical context, Room ownership, and historical response attribution
 
 **Baseline:** `feature/room-qr` at `cc473d2607920800a0b49955160e201e95452cec`
 
@@ -24,4 +24,4 @@
 
 ## Scope boundary
 
-R1A.1 implements only the governed physical hierarchy foundation: `BUILDING`, mutation-time physical containment validation, complete cycle prevention, effective-dated context revisions, initial revision backfill, and legacy read compatibility. R1A.2 and later work remains pending, including Room ownership, immutable response context snapshots, `CONTEXT` authorization, the Room QR landing experience, and `FacilityIssue`. No Azure resource or deployment is part of R1A.1.
+R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership (`DEPARTMENT`, `CLINIC`, or `UNIT`) and normalized immutable response context snapshots captured atomically with new submissions. Historical responses remain readable without fabricated snapshots, and no ownership is backfilled. R1A.3 and later work remains pending, including `CONTEXT` authorization, Department Manager Room visibility, the Room QR landing experience, and `FacilityIssue`. No Azure resource or deployment is part of R1A.2.

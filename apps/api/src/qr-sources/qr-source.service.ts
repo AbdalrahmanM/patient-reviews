@@ -11,6 +11,7 @@ import type {
   QrSourceRepository,
   SurveyAuditInput,
   VerifiedRequestPrincipal,
+  RoomOwnershipContract,
 } from '@medar/types';
 import {
   ConflictException,
@@ -33,9 +34,11 @@ import {
 } from './qr-source.domain';
 import type {
   BindQrSourceDto,
+  AssignRoomOwnerDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
+  EndRoomOwnerDto,
   QrArtifactQueryDto,
   QrSourceListDto,
   RemoveQrSourcesDto,
@@ -82,6 +85,7 @@ const throwForMutation = (result: QrSourceMutationResult): void => {
   if (result === 'CONTEXT_UNAVAILABLE') {
     throw new ConflictException('The requested governed distribution context is unavailable.');
   }
+  if (result === 'ROOM_OWNER_REQUIRED') throw new ContextConflictException(result);
   if (result === 'DUPLICATE') throw new ConflictException('QR source already exists.');
   throw new ConflictException('QR source state changed; refresh and try again.');
 };
@@ -98,6 +102,7 @@ const throwForContextMutation = (result: QrSourceMutationResult): void => {
   if (
     result === 'CONTEXT_HAS_ACTIVE_DESCENDANTS' ||
     result === 'CONTEXT_HAS_ACTIVE_QR' ||
+    result === 'ROOM_HAS_ACTIVE_OWNERSHIP' ||
     result === 'CONTEXT_IDENTITY_IMMUTABLE' ||
     result === 'CONTEXT_PARENT_INACTIVE' ||
     result === 'CONTEXT_UNAVAILABLE' ||
@@ -105,6 +110,24 @@ const throwForContextMutation = (result: QrSourceMutationResult): void => {
   ) {
     throw new ContextConflictException(result);
   }
+  throw new ContextConflictException('STALE_CONTEXT_VERSION');
+};
+
+const throwForOwnershipMutation = (result: QrSourceMutationResult): void => {
+  if (result === 'APPLIED') return;
+  if (result === 'NOT_FOUND') throw new NotFoundException('Governed Room was not found.');
+  if (result === 'INVALID_ROOM_OWNER_TYPE' || result === 'OWNERSHIP_SUBJECT_NOT_ROOM') {
+    throw new ContextHierarchyException(result);
+  }
+  if (
+    result === 'CONTEXT_UNAVAILABLE' ||
+    result === 'ROOM_OWNER_INACTIVE' ||
+    result === 'ROOM_OWNER_REQUIRED' ||
+    result === 'ROOM_OWNERSHIP_NOT_FOUND' ||
+    result === 'ROOM_OWNERSHIP_OVERLAP' ||
+    result === 'STALE_CONTEXT_VERSION'
+  )
+    throw new ContextConflictException(result);
   throw new ContextConflictException('STALE_CONTEXT_VERSION');
 };
 
@@ -204,6 +227,46 @@ export class QrSourceService {
       type: body.type,
     });
     throwForContextMutation(result);
+  }
+
+  public async currentRoomOwner(
+    reference: string,
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<RoomOwnershipContract | null> {
+    return (await this.repository.findCurrentRoomOwner(reference, locale)) ?? null;
+  }
+
+  public async assignRoomOwner(
+    reference: string,
+    body: AssignRoomOwnerDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.assignRoomOwner({
+      actorId: context.principal.internalUserId,
+      audit: audit(context, 'ROOM_OWNERSHIP_ASSIGNED', 'GovernedDistributionContext', reference),
+      changedAt: new Date(body.effectiveFrom),
+      expectedContextVersion: body.expectedVersion,
+      ownerReference: body.ownerReference,
+      reason: body.reason,
+      roomReference: reference,
+    });
+    throwForOwnershipMutation(result);
+  }
+
+  public async endRoomOwner(
+    reference: string,
+    body: EndRoomOwnerDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.endRoomOwner({
+      actorId: context.principal.internalUserId,
+      audit: audit(context, 'ROOM_OWNERSHIP_ENDED', 'GovernedDistributionContext', reference),
+      changedAt: new Date(body.effectiveTo),
+      expectedContextVersion: body.expectedVersion,
+      reason: body.reason,
+      roomReference: reference,
+    });
+    throwForOwnershipMutation(result);
   }
 
   public async detail(
