@@ -78,7 +78,9 @@ const translations = {
     active: 'Active',
     inactive: 'Inactive',
     loading: 'Loading hierarchy',
-    empty: 'No buildings yet.',
+    emptyHospital: 'No hospital yet.',
+    emptyBuildings: 'No buildings yet.',
+    addHospital: 'Add hospital',
     choose: 'Select a location to view its details.',
     back: 'Back to hierarchy',
     display: 'Display code',
@@ -127,7 +129,9 @@ const translations = {
     active: 'Etkin',
     inactive: 'Etkin değil',
     loading: 'Hiyerarşi yükleniyor',
-    empty: 'Henüz bina yok.',
+    emptyHospital: 'Henüz hastane yok.',
+    emptyBuildings: 'Henüz bina yok.',
+    addHospital: 'Hastane ekle',
     choose: 'Ayrıntıları görmek için bir konum seçin.',
     back: 'Hiyerarşiye dön',
     display: 'Görünen kod',
@@ -176,7 +180,9 @@ const translations = {
     active: 'نشط',
     inactive: 'غير نشط',
     loading: 'جارٍ تحميل التسلسل الهرمي',
-    empty: 'لا توجد مبانٍ بعد.',
+    emptyHospital: 'لا يوجد مستشفى بعد.',
+    emptyBuildings: 'لا توجد مبانٍ بعد.',
+    addHospital: 'إضافة مستشفى',
     choose: 'اختر موقعًا لعرض التفاصيل.',
     back: 'العودة إلى التسلسل الهرمي',
     display: 'الرمز المعروض',
@@ -385,7 +391,7 @@ export const OrganizationManager = (): ReactElement => {
     }
   };
   const startForm = (nextMode: 'create' | 'edit', type?: PhysicalType): void => {
-    if (nextMode === 'create' && selected && type)
+    if (nextMode === 'create' && type)
       setForm({
         active: true,
         code: '',
@@ -393,7 +399,7 @@ export const OrganizationManager = (): ReactElement => {
         nameAr: '',
         nameEn: '',
         nameTr: '',
-        parentReference: selected.reference,
+        parentReference: selected?.reference ?? '',
         type,
       });
     else if (selected)
@@ -546,7 +552,16 @@ export const OrganizationManager = (): ReactElement => {
           ) : state === 'error' ? (
             <p role="alert">{messages.error}</p>
           ) : physical.length === 0 ? (
-            <p>{t.empty}</p>
+            <div className="context-empty-state">
+              <p>{t.emptyHospital}</p>
+              <Button
+                onClick={() => {
+                  startForm('create', 'HOSPITAL');
+                }}
+              >
+                {t.addHospital}
+              </Button>
+            </div>
           ) : (
             <div onKeyDown={onTreeKey} ref={treeRef}>
               <ul className="context-tree" role="tree">
@@ -565,14 +580,12 @@ export const OrganizationManager = (): ReactElement => {
           >
             ← {t.back}
           </button>
-          {!selected ? (
-            <p>{t.choose}</p>
-          ) : mode === 'create' || mode === 'edit' ? (
+          {mode === 'create' || (mode === 'edit' && selected) ? (
             <>
               <h2>
                 {mode === 'create'
                   ? `${t.add} ${labels[locale][form.type]}`
-                  : `${t.edit}: ${itemLabel(selected)}`}
+                  : `${t.edit}: ${selected ? itemLabel(selected) : ''}`}
               </h2>
               <form
                 className="editor-form"
@@ -608,24 +621,28 @@ export const OrganizationManager = (): ReactElement => {
                     }}
                   />
                 </label>
-                <label>
-                  {t.parent}
-                  <select
-                    required={form.type !== 'HOSPITAL'}
-                    value={form.parentReference}
-                    onChange={(event) => {
-                      setForm({ ...form, parentReference: event.target.value });
-                    }}
-                  >
-                    <option value="">—</option>
-                    {validParents.map((item) => (
-                      <option key={item.reference} value={item.reference}>
-                        {item.path}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {mode === 'edit' && selected.parentReference !== form.parentReference ? (
+                {form.type === 'HOSPITAL' ? null : (
+                  <label>
+                    {t.parent}
+                    <select
+                      required
+                      value={form.parentReference}
+                      onChange={(event) => {
+                        setForm({ ...form, parentReference: event.target.value });
+                      }}
+                    >
+                      <option value="">—</option>
+                      {validParents.map((item) => (
+                        <option key={item.reference} value={item.reference}>
+                          {item.path}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {mode === 'edit' &&
+                selected &&
+                selected.parentReference !== form.parentReference ? (
                   <div className="reparent-preview">
                     <p>
                       <strong>{t.oldPath}</strong>
@@ -688,6 +705,8 @@ export const OrganizationManager = (): ReactElement => {
                 </div>
               </form>
             </>
+          ) : !selected ? (
+            <p>{t.choose}</p>
           ) : mode === 'owner' ? (
             <>
               <h2>{t.selectOwner}</h2>
@@ -1085,6 +1104,10 @@ export const OrganizationManager = (): ReactElement => {
               {childTypes[selected.type as PhysicalType].length ? (
                 <div className="context-create-actions">
                   <h3>{t.add}</h3>
+                  {selected.type === 'HOSPITAL' &&
+                  (children.get(selected.reference)?.length ?? 0) === 0 ? (
+                    <p>{t.emptyBuildings}</p>
+                  ) : null}
                   {childTypes[selected.type as PhysicalType].map((type) => (
                     <Button
                       key={type}

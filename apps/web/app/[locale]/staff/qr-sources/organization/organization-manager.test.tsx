@@ -123,6 +123,75 @@ describe('R1B room and physical context administration', () => {
     api.endRoomOwner.mockReset().mockResolvedValue({});
   });
 
+  it('shows the localized root empty state and opens a parentless Hospital form', async () => {
+    api.organizationContexts.mockResolvedValue([]);
+    render(<OrganizationManager />);
+    expect(await screen.findByText('No hospital yet.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Add hospital' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Hospital');
+    expect(screen.getByLabelText('Type')).toBeDisabled();
+    expect(screen.queryByLabelText('Physical parent')).toBeNull();
+  });
+
+  it('creates the root Hospital through the existing API and enables Building creation', async () => {
+    const hospital = data.find((item) => item.type === 'HOSPITAL');
+    if (hospital === undefined) throw new Error('Hospital fixture is missing.');
+    api.organizationContexts.mockResolvedValueOnce([]).mockResolvedValue([hospital]);
+    render(<OrganizationManager />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add hospital' }));
+    fireEvent.change(screen.getByLabelText(/Machine code/), {
+      target: { value: 'hospital_medar' },
+    });
+    fireEvent.change(screen.getByLabelText('Display code'), { target: { value: 'MED' } });
+    fireEvent.change(screen.getByLabelText('Turkish name'), {
+      target: { value: 'Medar Hastanesi' },
+    });
+    fireEvent.change(screen.getByLabelText('Arabic name'), {
+      target: { value: 'مستشفى ميدار' },
+    });
+    fireEvent.change(screen.getByLabelText('English name'), {
+      target: { value: 'Medar Hospital' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(api.saveOrganizationContext).toHaveBeenCalledWith(
+        {
+          active: true,
+          code: 'hospital_medar',
+          displayCode: 'MED',
+          nameAr: 'مستشفى ميدار',
+          nameEn: 'Medar Hospital',
+          nameTr: 'Medar Hastanesi',
+          type: 'HOSPITAL',
+        },
+        undefined,
+      );
+    });
+    expect(await screen.findByRole('treeitem', { name: /Medar Hospital/ })).toBeVisible();
+    expect(screen.getByText('No buildings yet.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Building' })).toBeVisible();
+  });
+
+  it('does not expose the root mutation action when protected hierarchy access is denied', async () => {
+    api.organizationContexts.mockRejectedValue(new Error('Forbidden'));
+    render(<OrganizationManager />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Safe error');
+    expect(screen.queryByRole('button', { name: 'Add hospital' })).toBeNull();
+  });
+
+  it('localizes the root empty state and action in Turkish and Arabic', async () => {
+    api.organizationContexts.mockResolvedValue([]);
+    context.locale = 'tr';
+    render(<OrganizationManager />);
+    expect(await screen.findByText('Henüz hastane yok.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hastane ekle' })).toBeVisible();
+    cleanup();
+    context.locale = 'ar';
+    render(<OrganizationManager />);
+    expect(await screen.findByText('لا يوجد مستشفى بعد.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'إضافة مستشفى' })).toBeVisible();
+  });
+
   it('renders Hospital, Building, Floor, Room and Service Point in a collapsed keyboard tree', async () => {
     await renderReady();
     expect(screen.getByRole('treeitem', { name: /Medar Hospital/ })).toBeVisible();
