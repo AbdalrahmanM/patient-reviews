@@ -32,6 +32,7 @@ import {
   AssignRoomOwnerDto,
   BulkRoomDto,
   BulkRoomQrDto,
+  BulkRoomSurveyBindingDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
@@ -188,6 +189,25 @@ export class QrSourceAdminController {
     @Req() request: AuthorizedRequest,
   ): Promise<ApiSuccess<unknown>> {
     return success(await this.sources.provisionBulkRoomQr(body, this.context(request)));
+  }
+
+  @Post('qr-sources/room-survey-binding-preview')
+  @RequirePermission('qr_source.manage')
+  public async previewBulkRoomSurveyBinding(
+    @Body() body: BulkRoomSurveyBindingDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.previewBulkRoomSurveyBinding(body, this.context(request)));
+  }
+
+  @Post('qr-sources/room-survey-binding')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('qr_source.manage')
+  public async bindBulkRoomSurvey(
+    @Body() body: BulkRoomSurveyBindingDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.bindBulkRoomSurvey(body, this.context(request)));
   }
 
   @Get('qr-sources/:sourceReference')

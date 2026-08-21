@@ -29,3 +29,11 @@ export class ContextHierarchyException extends UnprocessableEntityException {
     super('The governed context hierarchy is invalid.');
   }
 }
+
+export class RoomQrAlreadyExistsException extends ConflictException {
+  public readonly safeErrorCode = 'ROOM_QR_ALREADY_EXISTS';
+
+  public constructor() {
+    super('An operational QR code already exists for this room.');
+  }
+}

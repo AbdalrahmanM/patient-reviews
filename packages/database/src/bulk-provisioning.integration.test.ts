@@ -200,6 +200,11 @@ describe('R4 bulk Room and QR provisioning', () => {
         where: { contextId: { in: rooms.map((room) => room.id) }, endedAt: null },
       }),
     ).toBe(2);
+    await expect(
+      repository.previewBulkRoomQr(rooms.map((room) => room.administrationReference)),
+    ).resolves.toMatchObject({
+      rows: [{ qrState: 'ALREADY_HAS_QR' }, { qrState: 'ALREADY_HAS_QR' }],
+    });
     expect(
       (await repository.findPublicRoomLanding(appliedPublicReferences[0] ?? '', 'en'))
         ?.capabilities,
@@ -297,5 +302,160 @@ describe('R4 bulk Room and QR provisioning', () => {
         },
       }),
     ).toBe(2);
+    await expect(
+      repository.previewBulkRoomSurveyBinding(
+        rooms.map((room) => room.administrationReference),
+        version.administrationReference,
+      ),
+    ).resolves.toMatchObject({
+      rows: [{ state: 'ALREADY_BOUND' }, { state: 'ALREADY_BOUND' }],
+      survey: 'AVAILABLE',
+    });
+
+    const replacementTemplate = await client.surveyTemplate.create({
+      data: {
+        category: 'SERVICE',
+        createdById: actorId,
+        machineCode: `replacement_survey_${randomUUID().replaceAll('-', '')}`,
+      },
+    });
+    const nextVersion = await client.surveyVersion.create({
+      data: {
+        contentHash: 'e'.repeat(64),
+        createdById: actorId,
+        publishedAt: new Date(),
+        publishedById: actorId,
+        status: 'PUBLISHED',
+        surveyTemplateId: replacementTemplate.id,
+        versionNumber: 1,
+      },
+    });
+    const preview = await repository.previewBulkRoomSurveyBinding(
+      rooms.map((room) => room.administrationReference),
+      nextVersion.administrationReference,
+    );
+    expect(preview.rows).toMatchObject([{ state: 'WILL_REPLACE' }, { state: 'WILL_REPLACE' }]);
+    const boundSources = await client.qrSource.findMany({
+      include: { bindings: { where: { endedAt: null } }, placements: { where: { endedAt: null } } },
+      where: { administrationReference: { in: replacements } },
+    });
+    for (const [index, source] of boundSources.entries()) {
+      const binding = source.bindings[0];
+      const placement = source.placements[0];
+      if (binding === undefined || placement === undefined)
+        throw new Error('Bound Room QR fixture is incomplete.');
+      await client.surveyResponse.create({
+        data: {
+          idempotencyKeyHash: randomUUID().replaceAll('-', '').padEnd(64, 'a'),
+          locale: 'en',
+          publicReference: randomUUID(),
+          qrSourceBindingId: binding.id,
+          qrSourceId: source.id,
+          receivedAt: new Date(),
+          requestPayloadHash: randomUUID().replaceAll('-', '').padEnd(64, 'b'),
+          surveyVersionId: version.id,
+          contextSnapshot: {
+            create: {
+              capturedAt: new Date(),
+              schemaVersion: 1,
+              nodes: {
+                create: {
+                  contextId: placement.contextId,
+                  contextReference: rooms[index]?.administrationReference ?? randomUUID(),
+                  contextType: 'ROOM',
+                  machineCode: rooms[index]?.machineCode ?? 'missing_room',
+                  role: 'ROOM',
+                  sequence: 1,
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+    await expect(
+      repository.bindBulkRoomSurvey({
+        actorId,
+        audits: rooms.map((room) => audit('ROOM_SURVEY_BOUND', room.administrationReference)),
+        confirmReplacements: false,
+        effectiveFrom: new Date(),
+        roomReferences: rooms.map((room) => room.administrationReference),
+        surveyVersionReference: nextVersion.administrationReference,
+      }),
+    ).resolves.toBe('CONFLICT');
+    await expect(
+      repository.bindBulkRoomSurvey({
+        actorId,
+        audits: rooms.map((room) => audit('ROOM_SURVEY_BOUND', room.administrationReference)),
+        confirmReplacements: true,
+        effectiveFrom: new Date(),
+        roomReferences: rooms.map((room) => room.administrationReference),
+        surveyVersionReference: nextVersion.administrationReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    expect(
+      await client.qrSourceBinding.count({
+        where: {
+          endedAt: null,
+          qrSource: { administrationReference: { in: replacements } },
+          surveyVersionId: nextVersion.id,
+        },
+      }),
+    ).toBe(2);
+    const historicalResponses = await client.surveyResponse.findMany({
+      include: { contextSnapshot: { include: { nodes: true } } },
+      where: { qrSource: { administrationReference: { in: replacements } } },
+    });
+    expect(historicalResponses).toHaveLength(2);
+    expect(historicalResponses.every((response) => response.surveyVersionId === version.id)).toBe(
+      true,
+    );
+    expect(
+      new Set(
+        historicalResponses.map((response) => response.contextSnapshot?.nodes[0]?.contextReference),
+      ).size,
+    ).toBe(2);
+
+    await expect(
+      repository.withdrawSurveyVersion({
+        audit: audit('SURVEY_VERSION_WITHDRAWN', version.administrationReference),
+        bindingsAudit: audit(
+          'QR_BINDINGS_UNAVAILABLE_AFTER_WITHDRAWAL',
+          version.administrationReference,
+        ),
+        expectedVersion: version.version,
+        versionReference: version.administrationReference,
+        withdrawnAt: new Date(),
+      }),
+    ).resolves.toBe('APPLIED');
+    const versionTwo = await client.surveyVersion.create({
+      data: {
+        contentHash: 'f'.repeat(64),
+        createdById: actorId,
+        publishedAt: new Date(),
+        publishedById: actorId,
+        sourceVersionId: version.id,
+        status: 'PUBLISHED',
+        surveyTemplateId: template.id,
+        versionNumber: 2,
+      },
+    });
+    await expect(
+      repository.bindBulkRoomSurvey({
+        actorId,
+        audits: rooms.map((room) => audit('ROOM_SURVEY_BOUND', room.administrationReference)),
+        confirmReplacements: true,
+        effectiveFrom: new Date(),
+        roomReferences: rooms.map((room) => room.administrationReference),
+        surveyVersionReference: versionTwo.administrationReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    expect(
+      await client.qrSource.findMany({
+        select: { publicReference: true },
+        where: { administrationReference: { in: replacements } },
+      }),
+    ).toHaveLength(2);
+    expect(await client.surveyResponse.count({ where: { surveyVersionId: version.id } })).toBe(2);
   });
 });

@@ -7,6 +7,8 @@ import type {
   BulkQrPreview,
   BulkRoomCommandInput,
   BulkRoomPreview,
+  BulkRoomSurveyBindingCommandInput,
+  BulkRoomSurveyBindingPreview,
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
   Locale,
@@ -275,6 +277,13 @@ const sourceInclude = {
     orderBy: { effectiveFrom: 'desc' as const },
     where: { endedAt: null },
   },
+  placements: {
+    include: {
+      context: { select: { administrationReference: true, type: true } },
+    },
+    orderBy: { effectiveFrom: 'desc' as const },
+    where: { endedAt: null },
+  },
 } satisfies Prisma.QrSourceInclude;
 
 type SourceRow = Prisma.QrSourceGetPayload<{ include: typeof sourceInclude }>;
@@ -284,6 +293,14 @@ const toSource = (source: SourceRow): QrSourceDetailContract => ({
   ...(source.bindings[0] === undefined ? {} : { currentBinding: toBinding(source.bindings[0]) }),
   createdAt: source.createdAt,
   ...(source.lifecycleReason === null ? {} : { lifecycleReason: source.lifecycleReason }),
+  ...(source.placements[0] === undefined
+    ? {}
+    : {
+        currentPlacement: {
+          contextReference: source.placements[0].context.administrationReference,
+          contextType: source.placements[0].context.type,
+        },
+      }),
   machineCode: source.machineCode,
   publicReference: source.publicReference,
   reference: source.administrationReference,
@@ -1003,11 +1020,9 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           ? room?.active === false
             ? 'INACTIVE_ROOM'
             : 'INVALID_ANCESTRY'
-          : source?.status === 'ACTIVE' || source?.status === 'INACTIVE'
-            ? 'ACTIVE_QR_EXISTS'
-            : source?.status === 'SUSPENDED'
-              ? 'SUSPENDED_QR_EXISTS'
-              : 'ELIGIBLE';
+          : source?.status === 'ACTIVE' || source?.status === 'SUSPENDED'
+            ? 'ALREADY_HAS_QR'
+            : 'ELIGIBLE';
         return {
           facilityIssue: 'AVAILABLE',
           qrState,
@@ -1016,6 +1031,190 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
         };
       }),
     };
+  }
+
+  public async previewBulkRoomSurveyBinding(
+    roomReferences: readonly string[],
+    surveyVersionReference: string,
+  ): Promise<BulkRoomSurveyBindingPreview> {
+    const [rooms, surveyAvailable] = await Promise.all([
+      this.client.governedDistributionContext.findMany({
+        include: {
+          parent: { include: { parent: { include: { parent: true } } } },
+          qrPlacements: {
+            include: {
+              qrSource: {
+                include: {
+                  bindings: {
+                    include: { surveyVersion: { select: { administrationReference: true } } },
+                    where: { endedAt: null },
+                  },
+                },
+              },
+            },
+            where: {
+              endedAt: null,
+              qrSource: { removedAt: null, status: { in: ['ACTIVE', 'SUSPENDED'] } },
+            },
+          },
+        },
+        where: { administrationReference: { in: [...roomReferences] }, type: 'ROOM' },
+      }),
+      this.client.surveyVersion.count({
+        where: {
+          administrationReference: surveyVersionReference,
+          status: 'PUBLISHED',
+          surveyTemplate: { removedAt: null, status: 'ACTIVE' },
+        },
+      }),
+    ]);
+    return {
+      rows: roomReferences.map((roomReference) => {
+        const room = rooms.find((candidate) => candidate.administrationReference === roomReference);
+        const ancestryValid =
+          room?.parent?.active === true &&
+          room.parent.type === 'FLOOR' &&
+          room.parent.parent?.active === true &&
+          room.parent.parent.type === 'BUILDING' &&
+          room.parent.parent.parent?.active === true &&
+          room.parent.parent.parent.type === 'HOSPITAL';
+        const source = room?.qrPlacements[0]?.qrSource;
+        const currentSurveyVersionReference =
+          source?.bindings[0]?.surveyVersion.administrationReference;
+        const state =
+          room?.active === false
+            ? 'INACTIVE_ROOM'
+            : !ancestryValid
+              ? 'INVALID_ANCESTRY'
+              : source === undefined
+                ? 'NO_OPERATIONAL_QR'
+                : currentSurveyVersionReference === surveyVersionReference
+                  ? 'ALREADY_BOUND'
+                  : currentSurveyVersionReference === undefined
+                    ? 'READY'
+                    : 'WILL_REPLACE';
+        return {
+          ...(currentSurveyVersionReference === undefined ? {} : { currentSurveyVersionReference }),
+          ...(source === undefined
+            ? {}
+            : {
+                publicSourceReference: source.publicReference,
+                qrSourceReference: source.administrationReference,
+              }),
+          roomLabel: room?.displayCode ?? room?.nameEn ?? '',
+          roomReference,
+          state,
+        };
+      }),
+      survey: surveyAvailable === 1 ? 'AVAILABLE' : 'INVALID',
+      surveyVersionReference,
+    };
+  }
+
+  public async bindBulkRoomSurvey(
+    input: BulkRoomSurveyBindingCommandInput,
+  ): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const surveyVersion = await transaction.surveyVersion.findFirst({
+            include: { surveyTemplate: true },
+            where: { administrationReference: input.surveyVersionReference },
+          });
+          if (
+            surveyVersion?.status !== 'PUBLISHED' ||
+            surveyVersion.surveyTemplate.status !== 'ACTIVE' ||
+            surveyVersion.surveyTemplate.removedAt !== null
+          )
+            return 'VERSION_UNAVAILABLE';
+          const rooms = await transaction.governedDistributionContext.findMany({
+            include: {
+              parent: { include: { parent: { include: { parent: true } } } },
+              qrPlacements: {
+                include: {
+                  qrSource: { include: { bindings: { where: { endedAt: null } } } },
+                },
+                where: {
+                  endedAt: null,
+                  qrSource: { removedAt: null, status: { in: ['ACTIVE', 'SUSPENDED'] } },
+                },
+              },
+            },
+            where: { administrationReference: { in: [...input.roomReferences] }, type: 'ROOM' },
+          });
+          if (rooms.length !== input.roomReferences.length) return 'CONTEXT_UNAVAILABLE';
+          const sources = [];
+          for (const roomReference of input.roomReferences) {
+            const room = rooms.find(
+              (candidate) => candidate.administrationReference === roomReference,
+            );
+            if (
+              room === undefined ||
+              !room.active ||
+              !room.parent?.active ||
+              room.parent.type !== 'FLOOR' ||
+              !room.parent.parent?.active ||
+              room.parent.parent.type !== 'BUILDING' ||
+              !room.parent.parent.parent?.active ||
+              room.parent.parent.parent.type !== 'HOSPITAL'
+            )
+              return 'CONTEXT_UNAVAILABLE';
+            const source = room.qrPlacements[0]?.qrSource;
+            if (source === undefined) return 'CONTEXT_UNAVAILABLE';
+            if (
+              source.bindings[0] !== undefined &&
+              source.bindings[0].surveyVersionId !== surveyVersion.id &&
+              !input.confirmReplacements
+            )
+              return 'CONFLICT';
+            sources.push({ room, source });
+          }
+          for (const item of sources.toSorted((left, right) =>
+            left.source.id.localeCompare(right.source.id),
+          ))
+            await lockSource(transaction, item.source.id);
+          for (const [index, item] of sources.entries()) {
+            const itemAudit = input.audits[index];
+            if (itemAudit === undefined)
+              throw new Error('Bulk binding audit evidence is incomplete.');
+            const currentBinding = await transaction.qrSourceBinding.findFirst({
+              where: { endedAt: null, qrSourceId: item.source.id },
+            });
+            if (currentBinding?.surveyVersionId !== surveyVersion.id) {
+              if (currentBinding !== null && !input.confirmReplacements) return 'CONFLICT';
+              await transaction.qrSourceBinding.updateMany({
+                data: { endedAt: input.effectiveFrom },
+                where: { endedAt: null, qrSourceId: item.source.id },
+              });
+              await transaction.qrSourceBinding.create({
+                data: {
+                  contextId: item.room.id,
+                  createdById: input.actorId,
+                  effectiveFrom: input.effectiveFrom,
+                  qrSourceId: item.source.id,
+                  reason: currentBinding === null ? 'INITIAL_ASSIGNMENT' : 'SURVEY_VERSION_CHANGE',
+                  surveyVersionId: surveyVersion.id,
+                },
+              });
+              await transaction.qrSource.update({
+                data: {
+                  lastModifiedById: input.actorId,
+                  updatedAt: input.effectiveFrom,
+                  version: { increment: 1 },
+                },
+                where: { id: item.source.id },
+              });
+            }
+            await appendRequiredAudit(transaction, itemAudit);
+          }
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
   }
 
   public async bulkProvisionRoomQr(input: BulkQrCommandInput): Promise<QrSourceMutationResult> {

@@ -5,6 +5,7 @@ import type {
   PublicSurveyManifest,
   BulkQrPreview,
   BulkRoomPreview,
+  BulkRoomSurveyBindingPreview,
   PublicRoomLandingDescriptor,
   GovernedDistributionContextContract,
   QrSourceBindingContract,
@@ -28,7 +29,11 @@ import QRCode from 'qrcode';
 
 import { QR_SOURCE_REPOSITORY } from '../database/database.constants';
 
-import { ContextConflictException, ContextHierarchyException } from './context.exception';
+import {
+  ContextConflictException,
+  ContextHierarchyException,
+  RoomQrAlreadyExistsException,
+} from './context.exception';
 import {
   assertDistributionContext,
   assertQrSourceMachineCode,
@@ -40,6 +45,7 @@ import type {
   AssignRoomOwnerDto,
   BulkRoomDto,
   BulkRoomQrDto,
+  BulkRoomSurveyBindingDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
@@ -278,6 +284,7 @@ export class QrSourceService {
         ? {}
         : { surveyVersionReference: body.surveyVersionReference }),
     });
+    if (result === 'DUPLICATE') throw new RoomQrAlreadyExistsException();
     throwForMutation(result);
     return {
       created: sourceReferences.length,
@@ -294,6 +301,38 @@ export class QrSourceService {
         };
       }),
     };
+  }
+
+  public async previewBulkRoomSurveyBinding(
+    body: BulkRoomSurveyBindingDto,
+    context: QrSourceRequestContext,
+  ): Promise<BulkRoomSurveyBindingPreview> {
+    const preview = await this.repository.previewBulkRoomSurveyBinding(
+      body.roomReferences,
+      body.surveyVersionReference,
+    );
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'BULK_ROOM_SURVEY_BINDING_PREVIEWED', 'QrSourceBinding'),
+    );
+    return preview;
+  }
+
+  public async bindBulkRoomSurvey(
+    body: BulkRoomSurveyBindingDto,
+    context: QrSourceRequestContext,
+  ): Promise<{ readonly status: 'APPLIED' }> {
+    const result = await this.repository.bindBulkRoomSurvey({
+      actorId: context.principal.internalUserId,
+      audits: body.roomReferences.map((roomReference) =>
+        audit(context, 'ROOM_SURVEY_BOUND', 'GovernedDistributionContext', roomReference),
+      ),
+      confirmReplacements: body.confirmReplacements,
+      effectiveFrom: new Date(),
+      roomReferences: body.roomReferences,
+      surveyVersionReference: body.surveyVersionReference,
+    });
+    throwForMutation(result);
+    return { status: 'APPLIED' };
   }
 
   public async updateGovernedContext(
@@ -374,7 +413,11 @@ export class QrSourceService {
     );
     return {
       ...source,
-      canonicalUrl: canonicalPublicSurveyUrl(this.#publicBaseUrl, source.publicReference),
+      canonicalUrl: canonicalPublicSurveyUrl(
+        this.#publicBaseUrl,
+        source.publicReference,
+        source.currentPlacement?.contextType === 'ROOM',
+      ),
     };
   }
 
@@ -528,7 +571,11 @@ export class QrSourceService {
   ): Promise<{ readonly body: Buffer | string; readonly filename: string; readonly type: string }> {
     const source = await this.repository.findSource(reference);
     if (source === undefined) throw new NotFoundException('QR source was not found.');
-    const url = canonicalPublicSurveyUrl(this.#publicBaseUrl, source.publicReference);
+    const url = canonicalPublicSurveyUrl(
+      this.#publicBaseUrl,
+      source.publicReference,
+      source.currentPlacement?.contextType === 'ROOM',
+    );
     const options = { errorCorrectionLevel: 'M' as const, margin: query.margin, width: query.size };
     const body =
       format === 'svg'

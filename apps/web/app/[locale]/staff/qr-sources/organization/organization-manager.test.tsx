@@ -17,6 +17,8 @@ const refs = {
   service: '10000000-0000-4000-8000-000000000005',
   department: '10000000-0000-4000-8000-000000000006',
   qr: '10000000-0000-4000-8000-000000000007',
+  survey: '10000000-0000-4000-8000-000000000009',
+  version: '10000000-0000-4000-8000-000000000010',
 } as const;
 const row = (
   input: Partial<GovernedDistributionContextContract> &
@@ -86,11 +88,13 @@ const data: readonly GovernedDistributionContextContract[] = [
 const api = {
   assignRoomOwner: vi.fn(),
   bulkRoomQr: vi.fn(),
+  bulkRoomSurveyBinding: vi.fn(),
   bulkRooms: vi.fn(),
   currentRoomOwner: vi.fn(),
   endRoomOwner: vi.fn(),
   organizationContexts: vi.fn(),
   saveOrganizationContext: vi.fn(),
+  surveys: vi.fn(),
 };
 const context = {
   api,
@@ -129,7 +133,34 @@ describe('R1B room and physical context administration', () => {
     api.assignRoomOwner.mockReset().mockResolvedValue({});
     api.endRoomOwner.mockReset().mockResolvedValue({});
     api.bulkRoomQr.mockReset().mockResolvedValue({ rows: [], survey: 'NONE' });
+    api.bulkRoomSurveyBinding.mockReset().mockResolvedValue({
+      rows: [
+        {
+          publicSourceReference: `qrs_${'a'.repeat(43)}`,
+          qrSourceReference: refs.qr,
+          roomLabel: '303',
+          roomReference: refs.room,
+          state: 'ALREADY_BOUND',
+        },
+      ],
+      survey: 'AVAILABLE',
+      surveyVersionReference: refs.version,
+    });
     api.bulkRooms.mockReset().mockResolvedValue({ rows: [] });
+    api.surveys.mockReset().mockResolvedValue({
+      items: [
+        {
+          category: 'SERVICE',
+          createdAt: new Date(),
+          latestPublishedVersionReference: refs.version,
+          machineCode: 'room_experience_01',
+          reference: refs.survey,
+          status: 'ACTIVE',
+          updatedAt: new Date(),
+          version: 1,
+        },
+      ],
+    });
   });
 
   it('shows the localized root empty state and opens a parentless Hospital form', async () => {
@@ -400,6 +431,36 @@ describe('R1B room and physical context administration', () => {
       );
     });
     expect(window.sessionStorage.getItem('medar-bulk-room-qr-workflow')).toContain(refs.room);
+  });
+
+  it('previews one published Survey across existing operational Room QRs', async () => {
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bind published survey to rooms' }));
+    fireEvent.change(screen.getByLabelText('Published Survey'), {
+      target: { value: refs.version },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Preview — Bind published survey to rooms',
+      }),
+    );
+    await waitFor(() => {
+      expect(api.bulkRoomSurveyBinding).toHaveBeenCalledWith(
+        {
+          confirmReplacements: false,
+          roomReferences: [refs.room],
+          surveyVersionReference: refs.version,
+        },
+        true,
+      );
+    });
+    expect(await screen.findByText(/Already bound/u)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open QR administration' })).toHaveAttribute(
+      'href',
+      `/en/staff/qr-sources/${refs.qr}`,
+    );
   });
 
   it.each([

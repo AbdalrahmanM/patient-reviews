@@ -1,10 +1,12 @@
 'use client';
 
 import type {
+  BulkRoomSurveyBindingPreview,
   GovernedContextType,
   GovernedDistributionContextContract,
   Locale,
   RoomOwnershipContract,
+  SurveySummaryContract,
 } from '@medar/types';
 import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { KeyboardEvent, ReactElement } from 'react';
@@ -37,6 +39,7 @@ const parentTypes: Readonly<Partial<Record<PhysicalType, readonly PhysicalType[]
   SERVICE_POINT: ['FLOOR', 'ROOM'],
 };
 const bulkQrWorkflowStorageKey = 'medar-bulk-room-qr-workflow';
+const bulkSurveyBindingWorkflowStorageKey = 'medar-bulk-room-survey-binding-workflow';
 interface StoredBulkQrWorkflow {
   readonly floorReference: string;
   readonly preview: unknown;
@@ -62,6 +65,64 @@ const readStoredBulkQrWorkflow = (): StoredBulkQrWorkflow | undefined => {
     return {
       floorReference: row['floorReference'],
       preview: row['preview'],
+      roomReferences: row['roomReferences'],
+      surveyVersionReference: row['surveyVersionReference'],
+    };
+  } catch (_error: unknown) {
+    return undefined;
+  }
+};
+interface StoredBulkSurveyBindingWorkflow {
+  readonly floorReference: string;
+  readonly preview: BulkRoomSurveyBindingPreview;
+  readonly roomReferences: readonly string[];
+  readonly surveyVersionReference: string;
+}
+const readStoredBulkSurveyBindingWorkflow = (): StoredBulkSurveyBindingWorkflow | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const serialized = window.sessionStorage.getItem(bulkSurveyBindingWorkflowStorageKey);
+  if (serialized === null) return undefined;
+  window.sessionStorage.removeItem(bulkSurveyBindingWorkflowStorageKey);
+  try {
+    const value: unknown = JSON.parse(serialized);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const row = value as Readonly<Record<string, unknown>>;
+    if (
+      typeof row['floorReference'] !== 'string' ||
+      typeof row['surveyVersionReference'] !== 'string' ||
+      typeof row['preview'] !== 'object' ||
+      row['preview'] === null ||
+      !Array.isArray(row['roomReferences']) ||
+      !row['roomReferences'].every((item) => typeof item === 'string')
+    )
+      return undefined;
+    const preview = row['preview'] as Readonly<Record<string, unknown>>;
+    const allowedStates = new Set([
+      'READY',
+      'ALREADY_BOUND',
+      'WILL_REPLACE',
+      'NO_OPERATIONAL_QR',
+      'INACTIVE_ROOM',
+      'INVALID_ANCESTRY',
+    ]);
+    if (
+      (preview['survey'] !== 'AVAILABLE' && preview['survey'] !== 'INVALID') ||
+      typeof preview['surveyVersionReference'] !== 'string' ||
+      !Array.isArray(preview['rows']) ||
+      !preview['rows'].every(
+        (item) =>
+          typeof item === 'object' &&
+          item !== null &&
+          !Array.isArray(item) &&
+          typeof (item as Readonly<Record<string, unknown>>)['roomLabel'] === 'string' &&
+          typeof (item as Readonly<Record<string, unknown>>)['roomReference'] === 'string' &&
+          allowedStates.has(String((item as Readonly<Record<string, unknown>>)['state'])),
+      )
+    )
+      return undefined;
+    return {
+      floorReference: row['floorReference'],
+      preview: preview as unknown as BulkRoomSurveyBindingPreview,
       roomReferences: row['roomReferences'],
       surveyVersionReference: row['surveyVersionReference'],
     };
@@ -156,6 +217,13 @@ const translations = {
     selectEligible: 'Select eligible Rooms',
     surveyOptional: 'Published Survey version (optional)',
     stepUpComplete: 'Verification succeeded. Review the preview and confirm provisioning again.',
+    bindSurvey: 'Bind published survey to rooms',
+    publishedSurvey: 'Published Survey',
+    bindSelected: 'Bind to selected rooms',
+    alreadyBound: 'Already bound',
+    willReplace: 'Will be replaced',
+    confirmReplacement: 'Replace the current Survey binding for the indicated Rooms?',
+    duplicateQr: 'An operational QR code already exists for this room.',
   },
   tr: {
     title: 'Organizasyon ve Konumlar',
@@ -209,6 +277,13 @@ const translations = {
     surveyOptional: 'Yayınlanmış Anket sürümü (isteğe bağlı)',
     stepUpComplete:
       'Doğrulama tamamlandı. Önizlemeyi gözden geçirip oluşturmayı yeniden onaylayın.',
+    bindSurvey: 'Yayımlanmış anketi odalara bağla',
+    publishedSurvey: 'Yayımlanmış Anket',
+    bindSelected: 'Seçili odalara bağla',
+    alreadyBound: 'Zaten bağlı',
+    willReplace: 'Değiştirilecek',
+    confirmReplacement: 'Belirtilen Odaların mevcut Anket bağlantıları değiştirilsin mi?',
+    duplicateQr: 'Bu oda için zaten kullanılabilir bir QR kodu var.',
   },
   ar: {
     title: 'التنظيم والمواقع',
@@ -261,6 +336,13 @@ const translations = {
     selectEligible: 'تحديد الغرف المؤهلة',
     surveyOptional: 'إصدار الاستبيان المنشور (اختياري)',
     stepUpComplete: 'اكتمل التحقق. راجع المعاينة ثم أكد الإنشاء مرة أخرى.',
+    bindSurvey: 'ربط الاستبيان المنشور بالغرف',
+    publishedSurvey: 'الاستبيان المنشور',
+    bindSelected: 'ربط بالغرف المحددة',
+    alreadyBound: 'مرتبط بالفعل',
+    willReplace: 'سيتم الاستبدال',
+    confirmReplacement: 'هل تريد استبدال ربط الاستبيان الحالي للغرف المحددة؟',
+    duplicateQr: 'يوجد بالفعل رمز QR تشغيلي لهذه الغرفة.',
   },
 } as const;
 
@@ -314,11 +396,12 @@ export const OrganizationManager = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
   const t = translations[locale];
   const [restoredBulkQrWorkflow] = useState(readStoredBulkQrWorkflow);
+  const [restoredBulkSurveyBindingWorkflow] = useState(readStoredBulkSurveyBindingWorkflow);
   const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const [items, setItems] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selectedRef, setSelectedRef] = useState<string | undefined>(
-    restoredBulkQrWorkflow?.floorReference,
+    restoredBulkQrWorkflow?.floorReference ?? restoredBulkSurveyBindingWorkflow?.floorReference,
   );
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<Mode>('detail');
@@ -337,6 +420,17 @@ export const OrganizationManager = (): ReactElement => {
   );
   const [qrPreview, setQrPreview] = useState<unknown>(restoredBulkQrWorkflow?.preview);
   const [qrError, setQrError] = useState<unknown>();
+  const [publishedSurveys, setPublishedSurveys] = useState<readonly SurveySummaryContract[]>([]);
+  const [bindingRooms, setBindingRooms] = useState<ReadonlySet<string>>(
+    new Set(restoredBulkSurveyBindingWorkflow?.roomReferences ?? []),
+  );
+  const [bindingSurveyVersion, setBindingSurveyVersion] = useState(
+    restoredBulkSurveyBindingWorkflow?.surveyVersionReference ?? '',
+  );
+  const [bindingPreview, setBindingPreview] = useState<BulkRoomSurveyBindingPreview | undefined>(
+    restoredBulkSurveyBindingWorkflow?.preview,
+  );
+  const [bindingError, setBindingError] = useState<unknown>();
   const [form, setForm] = useState({
     active: true,
     code: '',
@@ -382,6 +476,19 @@ export const OrganizationManager = (): ReactElement => {
   useEffect(() => {
     queueMicrotask(load);
   }, [load]);
+  useEffect(() => {
+    if (typeof api.surveys !== 'function') return;
+    void api
+      .surveys('?status=ACTIVE&limit=50')
+      .then((page) => {
+        setPublishedSurveys(
+          page.items.filter((survey) => survey.latestPublishedVersionReference !== undefined),
+        );
+      })
+      .catch(() => {
+        setPublishedSurveys([]);
+      });
+  }, [api]);
   useEffect(() => {
     if (selected?.type === 'ROOM') {
       void api
@@ -1120,6 +1227,11 @@ export const OrganizationManager = (): ReactElement => {
                                   } satisfies StoredBulkQrWorkflow),
                                 );
                                 setQrError(error);
+                              } else if (
+                                error instanceof SurveyApiError &&
+                                error.kind === 'room-qr-exists'
+                              ) {
+                                setNotice(t.duplicateQr);
                               } else {
                                 setNotice(messages.error);
                               }
@@ -1141,6 +1253,151 @@ export const OrganizationManager = (): ReactElement => {
                     </p>
                   ) : null}
                   {qrError instanceof SurveyApiError && qrError.kind === 'step-up' ? (
+                    <ProtectedMutationStepUpPanel
+                      errorLabel={messages.error}
+                      locale={locale}
+                      returnPath={`/${locale}/staff/qr-sources/organization`}
+                    />
+                  ) : null}
+                  <h3>{t.bindSurvey}</h3>
+                  <div className="bulk-room-selection">
+                    {items
+                      .filter(
+                        (item) =>
+                          item.type === 'ROOM' && item.parentReference === selected.reference,
+                      )
+                      .map((room) => (
+                        <label key={`binding-${room.reference}`}>
+                          <input
+                            aria-label={t.bindSurvey}
+                            type="checkbox"
+                            checked={bindingRooms.has(room.reference)}
+                            disabled={
+                              !room.active ||
+                              (room.qrStatus !== 'ACTIVE' && room.qrStatus !== 'SUSPENDED')
+                            }
+                            onChange={(event) => {
+                              const next = new Set(bindingRooms);
+                              if (event.target.checked) next.add(room.reference);
+                              else next.delete(room.reference);
+                              setBindingRooms(next);
+                              setBindingPreview(undefined);
+                            }}
+                          />
+                          <span aria-hidden="true">
+                            {itemLabel(room)} — {room.qrStatus ?? t.noQr}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                  <label>
+                    {t.publishedSurvey}
+                    <select
+                      value={bindingSurveyVersion}
+                      onChange={(event) => {
+                        setBindingSurveyVersion(event.target.value);
+                        setBindingPreview(undefined);
+                      }}
+                    >
+                      <option value="">—</option>
+                      {publishedSurveys.map((survey) => (
+                        <option
+                          key={survey.reference}
+                          value={survey.latestPublishedVersionReference}
+                        >
+                          {survey.machineCode}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="context-actions">
+                    <Button
+                      aria-label={`${t.preview} — ${t.bindSurvey}`}
+                      disabled={bindingRooms.size === 0 || bindingSurveyVersion === ''}
+                      onClick={() => {
+                        void api
+                          .bulkRoomSurveyBinding(
+                            {
+                              confirmReplacements: false,
+                              roomReferences: [...bindingRooms],
+                              surveyVersionReference: bindingSurveyVersion,
+                            },
+                            true,
+                          )
+                          .then((value) => {
+                            setBindingError(undefined);
+                            setBindingPreview(value as BulkRoomSurveyBindingPreview);
+                          })
+                          .catch(() => {
+                            setNotice(messages.error);
+                          });
+                      }}
+                    >
+                      {t.preview}
+                    </Button>
+                    <Button
+                      disabled={bindingPreview?.survey !== 'AVAILABLE'}
+                      onClick={() => {
+                        if (bindingPreview === undefined) return;
+                        const replacing = bindingPreview.rows.some(
+                          (row) => row.state === 'WILL_REPLACE',
+                        );
+                        if (replacing && !window.confirm(t.confirmReplacement)) return;
+                        setBindingError(undefined);
+                        void api
+                          .bulkRoomSurveyBinding(
+                            {
+                              confirmReplacements: replacing,
+                              roomReferences: [...bindingRooms],
+                              surveyVersionReference: bindingSurveyVersion,
+                            },
+                            false,
+                          )
+                          .then(() => {
+                            window.sessionStorage.removeItem(bulkSurveyBindingWorkflowStorageKey);
+                            setBindingRooms(new Set());
+                            setBindingPreview(undefined);
+                            load();
+                          })
+                          .catch((error: unknown) => {
+                            if (error instanceof SurveyApiError && error.kind === 'step-up') {
+                              window.sessionStorage.setItem(
+                                bulkSurveyBindingWorkflowStorageKey,
+                                JSON.stringify({
+                                  floorReference: selected.reference,
+                                  preview: bindingPreview,
+                                  roomReferences: [...bindingRooms],
+                                  surveyVersionReference: bindingSurveyVersion,
+                                } satisfies StoredBulkSurveyBindingWorkflow),
+                              );
+                              setBindingError(error);
+                            } else setNotice(messages.error);
+                          });
+                      }}
+                    >
+                      {t.bindSelected}
+                    </Button>
+                  </div>
+                  {bindingPreview === undefined ? null : (
+                    <ul className="bulk-preview" aria-live="polite">
+                      {bindingPreview.rows.map((row) => (
+                        <li key={row.roomReference}>
+                          {row.roomLabel} —{' '}
+                          {row.state === 'ALREADY_BOUND'
+                            ? t.alreadyBound
+                            : row.state === 'WILL_REPLACE'
+                              ? t.willReplace
+                              : row.state}
+                          {row.qrSourceReference === undefined ? null : (
+                            <a href={`/${locale}/staff/qr-sources/${row.qrSourceReference}`}>
+                              {t.openQr}
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {bindingError instanceof SurveyApiError && bindingError.kind === 'step-up' ? (
                     <ProtectedMutationStepUpPanel
                       errorLabel={messages.error}
                       locale={locale}

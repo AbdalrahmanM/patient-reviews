@@ -21,13 +21,17 @@ export const assertPublicSourceReference = (value: string): void => {
   if (!isPublicSourceReference(value)) throw new BadRequestException('Invalid source reference.');
 };
 
-export const canonicalPublicSurveyUrl = (baseUrl: string, publicReference: string): string => {
+export const canonicalPublicSurveyUrl = (
+  baseUrl: string,
+  publicReference: string,
+  roomPlacement = false,
+): string => {
   assertPublicSourceReference(publicReference);
   const base = new URL(baseUrl);
   if (base.username !== '' || base.password !== '' || base.search !== '' || base.hash !== '') {
     throw new Error('Unsafe public survey base URL.');
   }
-  const result = new URL(`/survey/${publicReference}`, base.origin);
+  const result = new URL(`/${roomPlacement ? 'p' : 'survey'}/${publicReference}`, base.origin);
   if (result.href.length > 512) throw new Error('Public survey URL is too long.');
   return result.href;
 };

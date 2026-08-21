@@ -7,6 +7,7 @@ import { AuthorizationBoundaryException } from '../authorization/authorization.e
 import {
   ContextConflictException,
   ContextHierarchyException,
+  RoomQrAlreadyExistsException,
 } from '../qr-sources/context.exception';
 import { PublicSubmissionDuplicateWindowException } from '../responses/response.exception';
 import { SurveyMachineCodeConflictException } from '../surveys/survey.exception';
@@ -25,7 +26,8 @@ const errorCodeForException = (exception: unknown, status: number): string => {
 
   if (
     exception instanceof ContextConflictException ||
-    exception instanceof ContextHierarchyException
+    exception instanceof ContextHierarchyException ||
+    exception instanceof RoomQrAlreadyExistsException
   ) {
     return exception.safeErrorCode;
   }

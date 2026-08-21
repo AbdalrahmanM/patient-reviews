@@ -83,6 +83,7 @@ const snapshot = (permissions: readonly string[]): AuthorizationSnapshot => ({
 const openApplications: NestExpressApplication[] = [];
 
 const createApplication = async (input?: {
+  readonly bulkQrProvisionResult?: 'APPLIED' | 'DUPLICATE';
   readonly organizationContexts?: Awaited<
     ReturnType<QrSourceRepository['listAllGovernedContexts']>
   >;
@@ -231,9 +232,12 @@ const createApplication = async (input?: {
   const qrSourceRepository = {
     appendQrSourceAudit: vi.fn<QrSourceRepository['appendQrSourceAudit']>(() => Promise.resolve()),
     bindSource: vi.fn<QrSourceRepository['bindSource']>(() => Promise.resolve('APPLIED')),
+    bindBulkRoomSurvey: vi.fn<QrSourceRepository['bindBulkRoomSurvey']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     bulkCreateRooms: vi.fn<QrSourceRepository['bulkCreateRooms']>(() => Promise.resolve('APPLIED')),
     bulkProvisionRoomQr: vi.fn<QrSourceRepository['bulkProvisionRoomQr']>(() =>
-      Promise.resolve('APPLIED'),
+      Promise.resolve(input?.bulkQrProvisionResult ?? 'APPLIED'),
     ),
     createGovernedContext: vi.fn<QrSourceRepository['createGovernedContext']>(() =>
       Promise.resolve('APPLIED'),
@@ -286,6 +290,13 @@ const createApplication = async (input?: {
     ),
     previewBulkRoomQr: vi.fn<QrSourceRepository['previewBulkRoomQr']>(() =>
       Promise.resolve({ rows: [], survey: 'NONE' }),
+    ),
+    previewBulkRoomSurveyBinding: vi.fn<QrSourceRepository['previewBulkRoomSurveyBinding']>(() =>
+      Promise.resolve({
+        rows: [],
+        survey: 'AVAILABLE',
+        surveyVersionReference: targetUserId,
+      }),
     ),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
@@ -690,12 +701,59 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ roomReferences: [targetUserId] })
       .expect(201);
+    await request(server)
+      .post('/api/v1/admin/qr-sources/room-survey-binding-preview')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({
+        confirmReplacements: false,
+        roomReferences: [targetUserId],
+        surveyVersionReference: targetUserId,
+      })
+      .expect(201);
+    const bindingStepUp = await request(server)
+      .post('/api/v1/admin/qr-sources/room-survey-binding')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({
+        confirmReplacements: false,
+        roomReferences: [targetUserId],
+        surveyVersionReference: targetUserId,
+      })
+      .expect(403);
+    expect(bindingStepUp.body).toMatchObject({
+      error: { code: 'STEP_UP_AUTHENTICATION_REQUIRED' },
+    });
+    await request(server)
+      .post('/api/v1/admin/qr-sources/room-survey-binding')
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({
+        confirmReplacements: false,
+        roomReferences: [targetUserId],
+        surveyVersionReference: targetUserId,
+      })
+      .expect(201);
 
     const denied = await createApplication({ permissions: [] });
     await request(denied.getHttpServer())
       .get('/api/v1/admin/qr-sources')
       .set('Cookie', 'm_s=standard-session')
       .expect(403);
+  });
+
+  it('returns a typed duplicate Room QR error after transactional revalidation', async () => {
+    const application = await createApplication({
+      bulkQrProvisionResult: 'DUPLICATE',
+      permissions: ['qr_source.manage'],
+    });
+    const response = await request(application.getHttpServer())
+      .post('/api/v1/admin/qr-sources/room-bulk')
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ roomReferences: [targetUserId] })
+      .expect(409);
+    expect(response.body).toMatchObject({ error: { code: 'ROOM_QR_ALREADY_EXISTS' } });
   });
 
   it('protects the minimal localized governed-context projection', async () => {

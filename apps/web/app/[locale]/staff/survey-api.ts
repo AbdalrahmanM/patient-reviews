@@ -36,6 +36,7 @@ export type SurveyApiErrorKind =
   | 'invalid'
   | 'network'
   | 'not-found'
+  | 'room-qr-exists'
   | 'server'
   | 'stale'
   | 'step-up';
@@ -270,6 +271,7 @@ const errorKind = (status: number, code?: string): SurveyApiErrorKind => {
   if (code === 'INVALID_CONTEXT_PARENT_TYPE' || code === 'CONTEXT_UNAVAILABLE')
     return 'context-parent';
   if (code === 'SURVEY_MACHINE_CODE_CONFLICT') return 'duplicate';
+  if (code === 'ROOM_QR_ALREADY_EXISTS') return 'room-qr-exists';
   if (code === 'STEP_UP_AUTHENTICATION_REQUIRED' || code === 'STEP_UP_REQUIRED') return 'step-up';
   if (code === 'CSRF_INVALID' || code === 'CSRF_REQUIRED') return 'csrf';
   if (status === 403) return 'denied';
@@ -693,6 +695,16 @@ export class SurveyAdministrationApi {
       { body: JSON.stringify(body), method: 'POST' },
     );
   }
+  public bulkRoomSurveyBinding(
+    body: Readonly<Record<string, unknown>>,
+    preview: boolean,
+  ): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/qr-sources/room-survey-binding${preview ? '-preview' : ''}`,
+      (value) => value,
+      { body: JSON.stringify(body), method: 'POST' },
+    );
+  }
   public currentRoomOwner(
     contextReference: string,
     locale: 'tr' | 'ar' | 'en',
@@ -894,6 +906,27 @@ const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {
   return {
     ...parseQrSummary(row),
     canonicalUrl: string(row['canonicalUrl']),
+    ...(row['currentPlacement'] === undefined || row['currentPlacement'] === null
+      ? {}
+      : (() => {
+          const placement = object(row['currentPlacement']);
+          return {
+            currentPlacement: {
+              contextReference: reference(placement['contextReference']),
+              contextType: choice(placement['contextType'], [
+                'HOSPITAL',
+                'BUILDING',
+                'DEPARTMENT',
+                'CLINIC',
+                'FLOOR',
+                'ROOM',
+                'SERVICE_POINT',
+                'UNIT',
+                'LOCATION',
+              ]),
+            },
+          };
+        })()),
     ...(optionalDate(row['activatedAt']) === undefined
       ? {}
       : { activatedAt: optionalDate(row['activatedAt']) }),

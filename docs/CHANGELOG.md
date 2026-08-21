@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-22 — Shared Room Survey distribution
+
+- Added protected preview/confirmation for binding one published Survey version to multiple existing operational Room QR sources, including already-bound no-ops, explicit replacement confirmation, serializable final revalidation, and preserved binding/response history.
+- Corrected governed Room QR detail and generated artifact targets to the stable `/p/{reference}` landing while preserving `/survey/{reference}` for legacy non-Room sources.
+- Added typed `ROOM_QR_ALREADY_EXISTS` duplicate provisioning feedback, localized TR/AR/EN administration UX, and PostgreSQL coverage for shared versions, distinct Room snapshots, stable QR identities, and later version rebinding without historical-response rewrites.
+
 ## 2026-08-21 — Unified protected-mutation Step-up UX
 
 - Unified the existing Entra Authentication Context handoff across staff Survey and QR mutation consumers, including Survey archive/publish/withdraw/removal and QR create/bind/lifecycle/rotation/removal flows.

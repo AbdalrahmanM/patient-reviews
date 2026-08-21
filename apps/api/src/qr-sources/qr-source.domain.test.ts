@@ -53,6 +53,9 @@ describe('QR source domain safeguards', () => {
     expect(canonicalPublicSurveyUrl('https://survey.example.test/', reference)).toBe(
       `https://survey.example.test/survey/${reference}`,
     );
+    expect(canonicalPublicSurveyUrl('https://survey.example.test/', reference, true)).toBe(
+      `https://survey.example.test/p/${reference}`,
+    );
     expect(() => canonicalPublicSurveyUrl('https://user@example.test', reference)).toThrow();
     expect(() =>
       canonicalPublicSurveyUrl('https://example.test?redirect=evil', reference),

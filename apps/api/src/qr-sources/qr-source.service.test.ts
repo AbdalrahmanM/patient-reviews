@@ -50,6 +50,9 @@ const repository = (): TestRepository => {
   const database: QrSourceRepository = {
     appendQrSourceAudit,
     bindSource,
+    bindBulkRoomSurvey: vi.fn<QrSourceRepository['bindBulkRoomSurvey']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     bulkCreateRooms: vi.fn<QrSourceRepository['bulkCreateRooms']>(() => Promise.resolve('APPLIED')),
     bulkProvisionRoomQr: vi.fn<QrSourceRepository['bulkProvisionRoomQr']>(() =>
       Promise.resolve('APPLIED'),
@@ -90,6 +93,13 @@ const repository = (): TestRepository => {
     previewBulkRoomQr: vi.fn<QrSourceRepository['previewBulkRoomQr']>(() =>
       Promise.resolve({ rows: [], survey: 'NONE' }),
     ),
+    previewBulkRoomSurveyBinding: vi.fn<QrSourceRepository['previewBulkRoomSurveyBinding']>(() =>
+      Promise.resolve({
+        rows: [],
+        survey: 'AVAILABLE',
+        surveyVersionReference: crypto.randomUUID(),
+      }),
+    ),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     endRoomOwner: vi.fn<QrSourceRepository['endRoomOwner']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
@@ -118,6 +128,30 @@ const service = (database: QrSourceRepository): QrSourceService =>
   } as unknown as ConfigService<ApiEnvironment, true>);
 
 describe('QR source application service', () => {
+  it('uses the stable Room landing URL for governed Room QR details and artifacts', async () => {
+    const { database } = repository();
+    vi.spyOn(database, 'findSource').mockResolvedValue({
+      createdAt: new Date('2026-08-04T10:00:00.000Z'),
+      currentPlacement: { contextReference: crypto.randomUUID(), contextType: 'ROOM' },
+      machineCode: 'room_301',
+      publicReference,
+      reference: sourceReference,
+      status: 'ACTIVE',
+      updatedAt: new Date('2026-08-04T10:00:00.000Z'),
+      version: 1,
+    });
+    await expect(service(database).detail(sourceReference, context)).resolves.toMatchObject({
+      canonicalUrl: `https://survey.example.test/p/${publicReference}`,
+    });
+    const artifact = await service(database).artifact(
+      sourceReference,
+      { margin: 2, size: 256 },
+      'svg',
+      context,
+    );
+    expect(String(artifact.body)).toContain('<svg');
+  });
+
   it('returns only the public Room landing descriptor and fails closed when unavailable', async () => {
     const { database, findPublicRoomLanding } = repository();
     findPublicRoomLanding.mockResolvedValue({

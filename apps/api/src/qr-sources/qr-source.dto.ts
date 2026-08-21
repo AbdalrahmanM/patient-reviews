@@ -165,6 +165,12 @@ export class BulkRoomQrDto {
   @IsOptional() @IsUUID('4') public surveyVersionReference?: string;
 }
 
+export class BulkRoomSurveyBindingDto {
+  @IsBoolean() public confirmReplacements = false;
+  @ArrayMaxSize(50) @ArrayMinSize(1) @IsUUID('4', { each: true }) public roomReferences!: string[];
+  @IsUUID('4') public surveyVersionReference!: string;
+}
+
 export class LifecycleTransitionDto extends VersionPreconditionDto {
   @IsIn([
     'ADMINISTRATIVE',

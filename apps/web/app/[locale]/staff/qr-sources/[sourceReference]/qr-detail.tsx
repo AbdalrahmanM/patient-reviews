@@ -46,6 +46,10 @@ const copy = {
     unavailable: 'Unavailable',
     warning:
       'This QR source is active, but its bound survey version is unavailable. Rebind it to a published version.',
+    roomLanding: 'Room landing',
+    surveyCapability: 'Survey',
+    facilityIssueCapability: 'Facility Issue',
+    notBound: 'Not bound',
   },
   tr: {
     bindingStatus: 'Geçerli bağlama durumu',
@@ -66,6 +70,10 @@ const copy = {
     unavailable: 'Kullanılamıyor',
     warning:
       'Bu QR kaynağı etkin, ancak bağlı anket sürümü kullanılamıyor. Yayımlanmış bir sürüme yeniden bağlayın.',
+    roomLanding: 'Oda sayfası',
+    surveyCapability: 'Anket',
+    facilityIssueCapability: 'Tesis sorunu',
+    notBound: 'Bağlı değil',
   },
   ar: {
     bindingStatus: 'حالة الربط الحالي',
@@ -85,6 +93,10 @@ const copy = {
     selectContext: 'اختر سياق توزيع مُدارًا',
     unavailable: 'غير متاح',
     warning: 'مصدر QR هذا نشط، لكن إصدار الاستبيان المرتبط به غير متاح. أعد ربطه بإصدار منشور.',
+    roomLanding: 'صفحة الغرفة',
+    surveyCapability: 'الاستبيان',
+    facilityIssueCapability: 'مشكلة المرفق',
+    notBound: 'غير مرتبط',
   },
 } as const;
 
@@ -220,6 +232,8 @@ export const QrDetail = ({
     source?.status === 'ACTIVE' &&
     currentPresentation?.version.status === 'PUBLISHED' &&
     currentPresentation.survey.status === 'ACTIVE';
+  const isRoomQr = source?.currentPlacement?.contextType === 'ROOM';
+  const publicTargetAvailable = isRoomQr ? source.status === 'ACTIVE' : publiclyResolvable;
   const currentContextType =
     source?.currentBinding === undefined ? undefined : contextType(source.currentBinding.context);
   const publicUrl = source?.canonicalUrl ?? '';
@@ -289,7 +303,7 @@ export const QrDetail = ({
           {messages.error}
         </div>
       )}
-      {source.status === 'ACTIVE' && !publiclyResolvable ? (
+      {source.status === 'ACTIVE' && !publiclyResolvable && !isRoomQr ? (
         <div className="error-banner" role="alert">
           {labels.warning}
         </div>
@@ -322,7 +336,7 @@ export const QrDetail = ({
             <Button className="admin-button-secondary" onClick={() => void download('png')}>
               {messages.downloadPng}
             </Button>
-            {publiclyResolvable ? (
+            {publicTargetAvailable ? (
               <a className="primary-link" href={publicUrl} rel="noreferrer" target="_blank">
                 {messages.preview}
               </a>
@@ -341,7 +355,17 @@ export const QrDetail = ({
             <dt>{messages.lifecycle}</dt>
             <dd>{source.status}</dd>
             <dt>{labels.publicAvailability}</dt>
-            <dd>{publiclyResolvable ? labels.resolvable : labels.unavailable}</dd>
+            <dd>{publicTargetAvailable ? labels.resolvable : labels.unavailable}</dd>
+            {isRoomQr ? (
+              <>
+                <dt>{labels.roomLanding}</dt>
+                <dd>{labels.resolvable}</dd>
+                <dt>{labels.surveyCapability}</dt>
+                <dd>{publiclyResolvable ? labels.resolvable : labels.notBound}</dd>
+                <dt>{labels.facilityIssueCapability}</dt>
+                <dd>{labels.resolvable}</dd>
+              </>
+            ) : null}
             <dt>{labels.published}</dt>
             <dd>
               {currentPresentation === undefined
