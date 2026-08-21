@@ -297,3 +297,16 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | Pilot lifecycle refresh and removal stability | ordered authoritative Web reloads after QR/survey mutations, explicit 204-safe transport handling, allowlisted non-sensitive linked-QR audit count, HTTP contract tests, and PostgreSQL preservation/current-vs-historical regressions |
 | Governed QR logical removal and duplicate prevention | nullable `QrSource.removedAt`, migration `20260816133000_qr_source_logical_removal`, serializable atomic bulk removal, pair-scoped advisory locking for operational survey-version/context uniqueness, localized inline administration, and PostgreSQL concurrency/history-preservation tests |
 | Public response idempotency and anonymous QR-source duplicate window | distinct response idempotency hash and `public_submission_guard`, stable QR source plus hashed `m_pc` key, configurable rolling 86,400-second window, credentialed bootstrap/refresh state, localized already-received state, 409/`DUPLICATE_RESPONSE_WINDOW`/`Retry-After`, and unit/HTTP/Web/PostgreSQL concurrency tests; no IP identity or fingerprinting |
+
+## R3 Facility Issue evidence (2026-08-21)
+
+| Requirement | Implementation and evidence |
+| --- | --- |
+| Separate physical/operational aggregate | `FacilityIssue` schema/repository/API; no `FollowUpCase` relation or reuse |
+| Every report preserved | immutable `FacilityIssueOccurrence`; PostgreSQL integration verifies repeated and concurrent occurrence counts |
+| Permanent report-time Room attribution | normalized `FacilityIssueLocationSnapshot` nodes for Hospital/Building/Floor/Room/primary owner and historical scope evaluation |
+| Atomic active-problem linking | Room/category/nullable-subcategory partial unique index, advisory transaction lock, serializable transaction, bounded retry, concurrency test |
+| Safe anonymous public endpoint | exact CSRF exemption, opaque active Room source resolution, category/subcategory DTO validation, 500-character plain text, rate limit, no identity/internal IDs |
+| Operational lifecycle and evidence | explicit transition matrix, optimistic version, immutable history, audit event, integration-outbox creation/occurrence/status events |
+| Dedicated staff operations | localized `/[locale]/staff/facility-issues` queue/detail; new independent permissions; Super Admin full and General Manager read-only grants |
+| Deferred scope preserved | no clinical requests, SLA automation, assignment workforce model, routing directory, external delivery, HIS/asset integration, bulk QR, Azure deployment, or Pilot DB |

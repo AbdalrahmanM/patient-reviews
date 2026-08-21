@@ -111,7 +111,7 @@ describe('QR source application service', () => {
     const { database, findPublicRoomLanding } = repository();
     findPublicRoomLanding.mockResolvedValue({
       capabilities: {
-        facilityIssue: { state: 'COMING_SOON' },
+        facilityIssue: { state: 'AVAILABLE' },
         survey: { state: 'AVAILABLE' },
       },
       direction: 'rtl',

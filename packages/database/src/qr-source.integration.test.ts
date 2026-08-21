@@ -171,7 +171,7 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const landing = await repository.findPublicRoomLanding(source.publicReference, 'en');
     expect(landing).toEqual({
       capabilities: {
-        facilityIssue: { state: 'COMING_SOON' },
+        facilityIssue: { state: 'AVAILABLE' },
         survey: { state: 'AVAILABLE' },
       },
       direction: 'ltr',

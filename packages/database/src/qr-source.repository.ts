@@ -1117,7 +1117,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
       return undefined;
     return {
       capabilities: {
-        facilityIssue: { state: 'COMING_SOON' },
+        facilityIssue: { state: 'AVAILABLE' },
         survey: { state: room.surveyAvailable ? 'AVAILABLE' : 'UNAVAILABLE' },
       },
       direction: locale === 'ar' ? 'rtl' : 'ltr',

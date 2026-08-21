@@ -823,7 +823,7 @@ describe('administration HTTP boundary', () => {
     const application = await createApplication({
       roomLanding: {
         capabilities: {
-          facilityIssue: { state: 'COMING_SOON' },
+          facilityIssue: { state: 'AVAILABLE' },
           survey: { state: 'AVAILABLE' },
         },
         direction: 'rtl',
@@ -839,7 +839,7 @@ describe('administration HTTP boundary', () => {
     expect(response.body).toMatchObject({
       data: {
         capabilities: {
-          facilityIssue: { state: 'COMING_SOON' },
+          facilityIssue: { state: 'AVAILABLE' },
           survey: { state: 'AVAILABLE' },
         },
         direction: 'rtl',

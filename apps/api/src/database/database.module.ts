@@ -11,6 +11,7 @@ import {
   RESPONSE_REPOSITORY,
   CASE_REPOSITORY,
   SURVEY_REPOSITORY,
+  FACILITY_ISSUE_REPOSITORY,
 } from './database.constants';
 import { DatabaseLifecycle } from './database.lifecycle';
 
@@ -24,6 +25,7 @@ import { DatabaseLifecycle } from './database.lifecycle';
     RESPONSE_REPOSITORY,
     CASE_REPOSITORY,
     SURVEY_REPOSITORY,
+    FACILITY_ISSUE_REPOSITORY,
   ],
   providers: [
     {
@@ -64,6 +66,7 @@ import { DatabaseLifecycle } from './database.lifecycle';
       provide: CASE_REPOSITORY,
       useExisting: DatabaseClient,
     },
+    { provide: FACILITY_ISSUE_REPOSITORY, useExisting: DatabaseClient },
     DatabaseLifecycle,
   ],
 })

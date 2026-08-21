@@ -1,6 +1,6 @@
 # Room QR Architecture
 
-**Status:** R2 ROOM QR LANDING FOUNDATION IMPLEMENTED — R3 PENDING
+**Status:** R3 FACILITY ISSUE CORE IMPLEMENTED
 
 **Scope:** governed physical context, Room ownership, and historical response attribution
 
@@ -16,6 +16,7 @@
 - [Implementation plan](R1A_IMPLEMENTATION_PLAN.md) — ordered future implementation and deployment sequence.
 - [R1B administration implementation](R1B_ROOM_ADMINISTRATION.md) — responsive physical hierarchy, Room ownership, QR status, localization, accessibility, authorization, and verification evidence.
 - [R2 public Room landing](R2_PUBLIC_ROOM_LANDING.md) — privacy-safe anonymous Room descriptor, capability foundation, localized patient landing, legacy Survey reuse, and medical-safety boundary.
+- [R3 Facility Issue workflow](R3_FACILITY_ISSUE_WORKFLOW.md) — separate operational aggregate, immutable occurrences/location attribution, concurrency-safe deduplication, public reporting, and scoped staff queue.
 
 ## Classification
 
@@ -26,4 +27,4 @@
 
 ## Scope boundary
 
-R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope, server-resolved snapshot ancestry, and submission-time primary-owner authorization while retaining exact legacy scopes. R1B makes that foundation usable through the existing protected Organization/Locations administration route. R2 adds the anonymous current-state Room service landing while reusing the existing Survey flow. No assignment, ownership, or response snapshot is backfilled. `FacilityIssue`, patient issue submission, bulk Room/QR work, and Azure deployment remain pending.
+R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope and historical authorization. R1B supplies protected administration; R2 supplies the Room landing; R3 supplies the separate FacilityIssue workflow. Rich assignment/routing, SLA escalation, external notifications, HIS/asset integration, bulk Room/QR work, and Azure deployment remain pending.

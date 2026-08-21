@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-21 — R3 Facility Issue core and Room operations
+
+- Added the separate `FacilityIssue` aggregate with immutable reporting occurrences, immutable R1A-aligned Room/location/owner snapshots, controlled status history, audit, and integration-outbox events.
+- Added concurrency-safe Room/category/subcategory active-problem linking using PostgreSQL partial uniqueness, transaction advisory locking, serializable bounded retries, and disposable PostgreSQL 18.3 concurrency coverage.
+- Activated the localized public Room problem flow and added a dedicated localized staff queue/detail with independent permissions. No patient identity, clinical/emergency workflow, rich assignment/routing, SLA escalation, external notification delivery, HIS/asset integration, bulk QR, Azure deployment, or Pilot DB use was added.
+
 ## 2026-08-21 — R2 public Room QR landing foundation
 
 - Added the privacy-minimized anonymous Room service-point resolver and localized `/p/:publicSourceReference` patient landing using the existing stable opaque QR identity.

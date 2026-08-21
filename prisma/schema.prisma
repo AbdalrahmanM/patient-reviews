@@ -233,6 +233,56 @@ enum IntegrationOutboxState {
   TERMINAL_FAILURE
 }
 
+enum FacilityIssueCategory {
+  BATHROOM
+  AIR_CONDITIONING
+  ELECTRICITY_LIGHTING
+  BED
+  TV
+  CLEANING
+  FURNITURE
+  OTHER
+}
+
+enum FacilityIssueSubcategory {
+  WATER_LEAK
+  TOILET
+  SINK
+  HOT_WATER
+  ODOR
+  NOT_WORKING
+  TOO_HOT
+  TOO_COLD
+  NOISE
+  ROOM_CLEANING
+  BATHROOM_CLEANING
+  WASTE
+  LINEN
+  OTHER
+}
+
+enum FacilityIssueStatus {
+  NEW
+  ACKNOWLEDGED
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  CANCELLED
+  DUPLICATE
+}
+
+enum FacilityIssuePriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum FacilityIssueChannel {
+  ROOM_QR
+  STAFF
+}
+
 model InternalUser {
   id                       String                       @id @default(uuid()) @db.Uuid
   administrationReference  String                       @unique @default(uuid()) @map("administration_reference") @db.Uuid
@@ -268,6 +318,7 @@ model InternalUser {
   contextOwnershipsCreated ContextOwnershipAssignment[] @relation("ContextOwnershipCreator")
   assignedCases            FollowUpCase[]               @relation("CaseAssignee")
   contextRevisionsCreated  GovernedContextRevision[]    @relation("ContextRevisionCreator")
+  facilityIssueTransitions FacilityIssueStatusHistory[] @relation("FacilityIssueTransitionActor")
 
   @@index([status])
   @@index([status, administrationReference])
@@ -330,26 +381,27 @@ model SurveyVersion {
 }
 
 model QrSource {
-  id                      String                  @id @default(uuid()) @db.Uuid
-  administrationReference String                  @unique @default(uuid()) @map("administration_reference") @db.Uuid
-  publicReference         String                  @unique @map("public_reference") @db.VarChar(64)
-  machineCode             String                  @unique @map("machine_code") @db.VarChar(80)
-  status                  QrSourceStatus          @default(INACTIVE)
-  version                 Int                     @default(1)
-  createdById             String                  @map("created_by_id") @db.Uuid
-  lastModifiedById        String                  @map("last_modified_by_id") @db.Uuid
-  createdAt               DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  activatedAt             DateTime?               @map("activated_at") @db.Timestamptz(6)
-  suspendedAt             DateTime?               @map("suspended_at") @db.Timestamptz(6)
-  retiredAt               DateTime?               @map("retired_at") @db.Timestamptz(6)
-  removedAt               DateTime?               @map("removed_at") @db.Timestamptz(6)
-  lifecycleReason         QrLifecycleReason?      @map("lifecycle_reason")
-  createdBy               InternalUser            @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  lastModifiedBy          InternalUser            @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
-  bindings                QrSourceBinding[]
-  responses               SurveyResponse[]
-  publicSubmissionGuards  PublicSubmissionGuard[]
+  id                       String                    @id @default(uuid()) @db.Uuid
+  administrationReference  String                    @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  publicReference          String                    @unique @map("public_reference") @db.VarChar(64)
+  machineCode              String                    @unique @map("machine_code") @db.VarChar(80)
+  status                   QrSourceStatus            @default(INACTIVE)
+  version                  Int                       @default(1)
+  createdById              String                    @map("created_by_id") @db.Uuid
+  lastModifiedById         String                    @map("last_modified_by_id") @db.Uuid
+  createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  activatedAt              DateTime?                 @map("activated_at") @db.Timestamptz(6)
+  suspendedAt              DateTime?                 @map("suspended_at") @db.Timestamptz(6)
+  retiredAt                DateTime?                 @map("retired_at") @db.Timestamptz(6)
+  removedAt                DateTime?                 @map("removed_at") @db.Timestamptz(6)
+  lifecycleReason          QrLifecycleReason?        @map("lifecycle_reason")
+  createdBy                InternalUser              @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  lastModifiedBy           InternalUser              @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
+  bindings                 QrSourceBinding[]
+  responses                SurveyResponse[]
+  publicSubmissionGuards   PublicSubmissionGuard[]
+  facilityIssueOccurrences FacilityIssueOccurrence[]
 
   @@index([status, administrationReference])
   @@index([removedAt, status, administrationReference])
@@ -358,28 +410,30 @@ model QrSource {
 }
 
 model GovernedDistributionContext {
-  id                      String                              @id @default(uuid()) @db.Uuid
-  administrationReference String                              @unique @default(uuid()) @map("administration_reference") @db.Uuid
-  type                    GovernedContextType
-  machineCode             String                              @unique @map("machine_code") @db.VarChar(80)
-  displayCode             String?                             @map("display_code") @db.VarChar(80)
-  nameTr                  String                              @map("name_tr") @db.VarChar(200)
-  nameAr                  String                              @map("name_ar") @db.VarChar(200)
-  nameEn                  String                              @map("name_en") @db.VarChar(200)
-  departmentReference     String?                             @map("department_reference") @db.Uuid
-  parentId                String?                             @map("parent_id") @db.Uuid
-  active                  Boolean                             @default(true)
-  version                 Int                                 @default(1)
-  createdAt               DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  parent                  GovernedDistributionContext?        @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children                GovernedDistributionContext[]       @relation("ContextHierarchy")
-  qrBindings              QrSourceBinding[]
-  revisions               GovernedContextRevision[]           @relation("ContextRevisions")
-  childRevisions          GovernedContextRevision[]           @relation("ContextRevisionPhysicalParent")
-  roomOwnerships          ContextOwnershipAssignment[]        @relation("OwnedRoom")
-  ownerAssignments        ContextOwnershipAssignment[]        @relation("OrganizationalOwner")
-  snapshotNodes           SurveyResponseContextSnapshotNode[]
+  id                         String                              @id @default(uuid()) @db.Uuid
+  administrationReference    String                              @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  type                       GovernedContextType
+  machineCode                String                              @unique @map("machine_code") @db.VarChar(80)
+  displayCode                String?                             @map("display_code") @db.VarChar(80)
+  nameTr                     String                              @map("name_tr") @db.VarChar(200)
+  nameAr                     String                              @map("name_ar") @db.VarChar(200)
+  nameEn                     String                              @map("name_en") @db.VarChar(200)
+  departmentReference        String?                             @map("department_reference") @db.Uuid
+  parentId                   String?                             @map("parent_id") @db.Uuid
+  active                     Boolean                             @default(true)
+  version                    Int                                 @default(1)
+  createdAt                  DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent                     GovernedDistributionContext?        @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children                   GovernedDistributionContext[]       @relation("ContextHierarchy")
+  qrBindings                 QrSourceBinding[]
+  revisions                  GovernedContextRevision[]           @relation("ContextRevisions")
+  childRevisions             GovernedContextRevision[]           @relation("ContextRevisionPhysicalParent")
+  roomOwnerships             ContextOwnershipAssignment[]        @relation("OwnedRoom")
+  ownerAssignments           ContextOwnershipAssignment[]        @relation("OrganizationalOwner")
+  snapshotNodes              SurveyResponseContextSnapshotNode[]
+  facilityIssues             FacilityIssue[]                     @relation("FacilityIssueRoom")
+  facilityIssueSnapshotNodes FacilityIssueLocationSnapshotNode[]
 
   @@index([active, type, administrationReference])
   @@index([departmentReference, active])
@@ -403,6 +457,7 @@ model ContextOwnershipAssignment {
   ownerContext            GovernedDistributionContext     @relation("OrganizationalOwner", fields: [ownerContextId], references: [id], onDelete: Restrict)
   createdBy               InternalUser                    @relation("ContextOwnershipCreator", fields: [createdById], references: [id], onDelete: Restrict)
   snapshots               SurveyResponseContextSnapshot[]
+  facilityIssueSnapshots  FacilityIssueLocationSnapshot[]
 
   @@index([roomContextId, effectiveFrom, effectiveTo])
   @@index([ownerContextId, effectiveFrom, effectiveTo])
@@ -410,23 +465,24 @@ model ContextOwnershipAssignment {
 }
 
 model GovernedContextRevision {
-  id                      String                              @id @default(uuid()) @db.Uuid
-  contextId               String                              @map("context_id") @db.Uuid
-  revision                Int
-  displayCode             String?                             @map("display_code") @db.VarChar(80)
-  nameTr                  String                              @map("name_tr") @db.VarChar(200)
-  nameAr                  String                              @map("name_ar") @db.VarChar(200)
-  nameEn                  String                              @map("name_en") @db.VarChar(200)
-  physicalParentContextId String?                             @map("physical_parent_context_id") @db.Uuid
-  effectiveFrom           DateTime                            @map("effective_from") @db.Timestamptz(6)
-  effectiveTo             DateTime?                           @map("effective_to") @db.Timestamptz(6)
-  changeReason            String                              @map("change_reason") @db.VarChar(80)
-  createdById             String?                             @map("created_by_id") @db.Uuid
-  createdAt               DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
-  context                 GovernedDistributionContext         @relation("ContextRevisions", fields: [contextId], references: [id], onDelete: Restrict)
-  physicalParentContext   GovernedDistributionContext?        @relation("ContextRevisionPhysicalParent", fields: [physicalParentContextId], references: [id], onDelete: Restrict)
-  createdBy               InternalUser?                       @relation("ContextRevisionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  snapshotNodes           SurveyResponseContextSnapshotNode[]
+  id                         String                              @id @default(uuid()) @db.Uuid
+  contextId                  String                              @map("context_id") @db.Uuid
+  revision                   Int
+  displayCode                String?                             @map("display_code") @db.VarChar(80)
+  nameTr                     String                              @map("name_tr") @db.VarChar(200)
+  nameAr                     String                              @map("name_ar") @db.VarChar(200)
+  nameEn                     String                              @map("name_en") @db.VarChar(200)
+  physicalParentContextId    String?                             @map("physical_parent_context_id") @db.Uuid
+  effectiveFrom              DateTime                            @map("effective_from") @db.Timestamptz(6)
+  effectiveTo                DateTime?                           @map("effective_to") @db.Timestamptz(6)
+  changeReason               String                              @map("change_reason") @db.VarChar(80)
+  createdById                String?                             @map("created_by_id") @db.Uuid
+  createdAt                  DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  context                    GovernedDistributionContext         @relation("ContextRevisions", fields: [contextId], references: [id], onDelete: Restrict)
+  physicalParentContext      GovernedDistributionContext?        @relation("ContextRevisionPhysicalParent", fields: [physicalParentContextId], references: [id], onDelete: Restrict)
+  createdBy                  InternalUser?                       @relation("ContextRevisionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  snapshotNodes              SurveyResponseContextSnapshotNode[]
+  facilityIssueSnapshotNodes FacilityIssueLocationSnapshotNode[]
 
   @@unique([contextId, revision])
   @@index([contextId, effectiveFrom, effectiveTo])
@@ -759,6 +815,105 @@ model IntegrationOutboxEvent {
   @@index([state, availableAt])
   @@index([aggregateType, aggregateId])
   @@map("integration_outbox_event")
+}
+
+model FacilityIssue {
+  id                      String                         @id @default(uuid()) @db.Uuid
+  administrationReference String                         @unique @default(uuid()) @map("administration_reference") @db.Uuid
+  roomContextId           String                         @map("room_context_id") @db.Uuid
+  category                FacilityIssueCategory
+  subcategory             FacilityIssueSubcategory?
+  status                  FacilityIssueStatus            @default(NEW)
+  priority                FacilityIssuePriority          @default(NORMAL)
+  sourceChannel           FacilityIssueChannel           @map("source_channel")
+  safeSummary             String?                        @map("safe_summary") @db.VarChar(500)
+  createdAt               DateTime                       @map("created_at") @db.Timestamptz(6)
+  acknowledgedAt          DateTime?                      @map("acknowledged_at") @db.Timestamptz(6)
+  assignedAt              DateTime?                      @map("assigned_at") @db.Timestamptz(6)
+  startedAt               DateTime?                      @map("started_at") @db.Timestamptz(6)
+  resolvedAt              DateTime?                      @map("resolved_at") @db.Timestamptz(6)
+  closedAt                DateTime?                      @map("closed_at") @db.Timestamptz(6)
+  cancelledAt             DateTime?                      @map("cancelled_at") @db.Timestamptz(6)
+  version                 Int                            @default(1)
+  roomContext             GovernedDistributionContext    @relation("FacilityIssueRoom", fields: [roomContextId], references: [id], onDelete: Restrict)
+  occurrences             FacilityIssueOccurrence[]
+  locationSnapshot        FacilityIssueLocationSnapshot?
+  statusHistory           FacilityIssueStatusHistory[]
+
+  @@index([status, createdAt, administrationReference])
+  @@index([roomContextId, category, subcategory, status])
+  @@map("facility_issue")
+}
+
+model FacilityIssueOccurrence {
+  id          String                    @id @default(uuid()) @db.Uuid
+  issueId     String                    @map("issue_id") @db.Uuid
+  qrSourceId  String                    @map("qr_source_id") @db.Uuid
+  category    FacilityIssueCategory
+  subcategory FacilityIssueSubcategory?
+  description String?                   @db.VarChar(500)
+  channel     FacilityIssueChannel
+  reportedAt  DateTime                  @map("reported_at") @db.Timestamptz(6)
+  issue       FacilityIssue             @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  qrSource    QrSource                  @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, reportedAt])
+  @@index([qrSourceId, reportedAt])
+  @@map("facility_issue_occurrence")
+}
+
+model FacilityIssueLocationSnapshot {
+  id                    String                              @id @default(uuid()) @db.Uuid
+  issueId               String                              @unique @map("issue_id") @db.Uuid
+  ownershipAssignmentId String?                             @map("ownership_assignment_id") @db.Uuid
+  schemaVersion         Int                                 @map("schema_version")
+  capturedAt            DateTime                            @map("captured_at") @db.Timestamptz(6)
+  issue                 FacilityIssue                       @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  ownershipAssignment   ContextOwnershipAssignment?         @relation(fields: [ownershipAssignmentId], references: [id], onDelete: Restrict)
+  nodes                 FacilityIssueLocationSnapshotNode[]
+
+  @@index([ownershipAssignmentId])
+  @@map("facility_issue_location_snapshot")
+}
+
+model FacilityIssueLocationSnapshotNode {
+  id                String                        @id @default(uuid()) @db.Uuid
+  snapshotId        String                        @map("snapshot_id") @db.Uuid
+  role              ResponseContextSnapshotRole
+  sequence          Int
+  contextId         String?                       @map("context_id") @db.Uuid
+  contextRevisionId String?                       @map("context_revision_id") @db.Uuid
+  contextReference  String                        @map("context_reference") @db.Uuid
+  contextType       GovernedContextType           @map("context_type")
+  machineCode       String                        @map("machine_code") @db.VarChar(80)
+  displayCode       String?                       @map("display_code") @db.VarChar(80)
+  nameTr            String?                       @map("name_tr") @db.VarChar(200)
+  nameAr            String?                       @map("name_ar") @db.VarChar(200)
+  nameEn            String?                       @map("name_en") @db.VarChar(200)
+  snapshot          FacilityIssueLocationSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+  context           GovernedDistributionContext?  @relation(fields: [contextId], references: [id], onDelete: Restrict)
+  contextRevision   GovernedContextRevision?      @relation(fields: [contextRevisionId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, role])
+  @@unique([snapshotId, sequence])
+  @@index([contextType, contextReference])
+  @@map("facility_issue_location_snapshot_node")
+}
+
+model FacilityIssueStatusHistory {
+  id             String              @id @default(uuid()) @db.Uuid
+  issueId        String              @map("issue_id") @db.Uuid
+  previousStatus FacilityIssueStatus @map("previous_status")
+  newStatus      FacilityIssueStatus @map("new_status")
+  actorId        String              @map("actor_id") @db.Uuid
+  reason         String?             @db.VarChar(500)
+  occurredAt     DateTime            @map("occurred_at") @db.Timestamptz(6)
+  correlationId  String              @map("correlation_id") @db.VarChar(128)
+  issue          FacilityIssue       @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  actor          InternalUser        @relation("FacilityIssueTransitionActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, occurredAt])
+  @@map("facility_issue_status_history")
 }
 
 model OptionTranslation {

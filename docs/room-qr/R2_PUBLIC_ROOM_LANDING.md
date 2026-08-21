@@ -1,6 +1,6 @@
 # R2 — Public Room QR Landing Foundation
 
-**Implementation status:** R2 ROOM QR LANDING FOUNDATION IMPLEMENTED. R3 remains pending.
+**Implementation status:** R2 ROOM QR LANDING FOUNDATION IMPLEMENTED. R3 subsequently activates the Facility Issue capability; see `R3_FACILITY_ISSUE_WORKFLOW.md`.
 
 ## Public contract and route
 
@@ -16,6 +16,6 @@ Survey capability is `AVAILABLE` only when the current binding targets a publish
 
 ## R2 boundary and patient safety
 
-`FACILITY_ISSUE` is represented only as a `COMING_SOON` capability and a disabled, non-actionable localized control. R2 adds no issue input or public mutation, persistence, ticket, maintenance workflow, or SLA. The landing visibly states in Turkish, Arabic, and English that it is not for medical emergencies or urgent clinical assistance and directs urgent needs to the nurse call button or hospital staff.
+At the R2 checkpoint, `FACILITY_ISSUE` was represented only as `COMING_SOON`. R3 changes that derived capability to `AVAILABLE` and adds the separately documented issue workflow. The landing continues to state in Turkish, Arabic, and English that it is not for medical emergencies or urgent clinical assistance and directs urgent needs to the nurse call button or hospital staff.
 
 The query uses one bounded recursive traversal (maximum four physical nodes), not one query per ancestor. No Prisma schema change or migration is required.

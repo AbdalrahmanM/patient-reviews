@@ -9,7 +9,7 @@ import {
 } from './index';
 
 describe('canonical RBAC policy catalog', () => {
-  it('contains every approved canonical role and all 33 governed permissions', () => {
+  it('contains every approved canonical role and all 37 governed permissions', () => {
     expect(canonicalRoleCodes).toEqual([
       'SUPER_ADMIN',
       'GENERAL_MANAGER',
@@ -17,8 +17,8 @@ describe('canonical RBAC policy catalog', () => {
       'DEPARTMENT_MANAGER',
       'QUALITY_PATIENT_EXPERIENCE',
     ]);
-    expect(canonicalPermissionCatalog).toHaveLength(33);
-    expect(new Set(canonicalPermissionCatalog.map(([code]) => code)).size).toBe(33);
+    expect(canonicalPermissionCatalog).toHaveLength(37);
+    expect(new Set(canonicalPermissionCatalog.map(([code]) => code)).size).toBe(37);
     expect(canonicalRolePermissions.SUPER_ADMIN).toContain('historical_response.read');
     expect(canonicalRolePermissions.DEPARTMENT_MANAGER).not.toContain('historical_response.read');
   });

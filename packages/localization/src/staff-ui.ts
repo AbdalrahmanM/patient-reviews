@@ -6,6 +6,8 @@ export interface StaffUiMessages {
   readonly dashboardDescription: string;
   readonly evaluations: string;
   readonly evaluationsDescription: string;
+  readonly facilityIssues: string;
+  readonly facilityIssuesDescription: string;
   readonly identity: string;
   readonly identityDescription: string;
   readonly language: string;
@@ -27,6 +29,8 @@ const en: StaffUiMessages = {
   dashboardDescription: 'Your secure starting point for patient experience operations.',
   evaluations: 'Evaluations',
   evaluationsDescription: 'Review submitted feedback and coordinate follow-up cases.',
+  facilityIssues: 'Facility issues',
+  facilityIssuesDescription: 'Review and update operational room problems.',
   identity: 'Identity management',
   identityDescription: 'Manage authorized staff identities and review access.',
   language: 'Language',
@@ -48,6 +52,8 @@ const tr: StaffUiMessages = {
   dashboardDescription: 'Hasta deneyimi operasyonları için güvenli başlangıç noktanız.',
   evaluations: 'Değerlendirmeler',
   evaluationsDescription: 'Gönderilen geri bildirimleri inceleyin ve takip vakalarını yönetin.',
+  facilityIssues: 'Tesis sorunları',
+  facilityIssuesDescription: 'Odalardaki operasyonel sorunları inceleyin ve güncelleyin.',
   identity: 'Kimlik yönetimi',
   identityDescription: 'Yetkili personel kimliklerini yönetin ve erişimi inceleyin.',
   language: 'Dil',
@@ -69,6 +75,8 @@ const ar: StaffUiMessages = {
   dashboardDescription: 'نقطة البداية الآمنة لعمليات تجربة المرضى.',
   evaluations: 'التقييمات',
   evaluationsDescription: 'راجع الملاحظات المرسلة ونسّق حالات المتابعة.',
+  facilityIssues: 'مشكلات المرافق',
+  facilityIssuesDescription: 'راجع مشكلات الغرف التشغيلية وحدّث حالتها.',
   identity: 'إدارة الهوية',
   identityDescription: 'أدر هويات الموظفين المصرح لهم وراجع صلاحيات الوصول.',
   language: 'اللغة',

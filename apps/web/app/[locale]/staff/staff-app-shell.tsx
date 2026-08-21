@@ -6,7 +6,7 @@ import Image from 'next/image';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 
-export type StaffSection = 'admin' | 'dashboard' | 'evaluations' | 'qr' | 'surveys';
+export type StaffSection = 'admin' | 'dashboard' | 'evaluations' | 'facilities' | 'qr' | 'surveys';
 
 export const StaffIcon = ({ name }: { readonly name: StaffSection }): ReactElement => {
   const paths: Readonly<Record<StaffSection, ReactNode>> = {
@@ -28,6 +28,12 @@ export const StaffIcon = ({ name }: { readonly name: StaffSection }): ReactEleme
       <>
         <path d="M9 11 12 14 22 4" />
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </>
+    ),
+    facilities: (
+      <>
+        <path d="M4 21h16M6 21V8l6-5 6 5v13" />
+        <path d="M9 12h6M9 16h6" />
       </>
     ),
     qr: (
@@ -83,6 +89,11 @@ export const StaffAppShell = ({
       label: messages.evaluations,
       section: 'evaluations' as const,
     },
+    {
+      href: `/${locale}/staff/facility-issues`,
+      label: messages.facilityIssues,
+      section: 'facilities' as const,
+    },
     { href: `/${locale}/staff/surveys`, label: messages.surveys, section: 'surveys' as const },
     { href: `/${locale}/staff/qr-sources`, label: messages.qrSources, section: 'qr' as const },
   ];
@@ -111,7 +122,7 @@ export const StaffAppShell = ({
             {(['tr', 'ar', 'en'] as const).map((item) => (
               <a
                 aria-current={item === locale ? 'page' : undefined}
-                href={`/${item}/staff/${active === 'dashboard' ? '' : active === 'evaluations' ? 'cases' : active === 'qr' ? 'qr-sources' : active}`}
+                href={`/${item}/staff/${active === 'dashboard' ? '' : active === 'evaluations' ? 'cases' : active === 'facilities' ? 'facility-issues' : active === 'qr' ? 'qr-sources' : active}`}
                 hrefLang={item}
                 key={item}
               >

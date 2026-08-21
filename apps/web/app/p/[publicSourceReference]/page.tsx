@@ -109,10 +109,12 @@ export default async function Page({
               {copy.surveyUnavailable}
             </span>
           )}
-          <span aria-disabled="true" className="room-action room-action-disabled">
-            <span>{copy.report}</span>
-            <small>{copy.comingSoon}</small>
-          </span>
+          <a
+            className="room-action"
+            href={`/p/${encodeURIComponent(publicSourceReference)}/issues?locale=${locale}`}
+          >
+            {copy.report}
+          </a>
         </div>
         <aside className="room-emergency" role="note">
           {copy.emergency}

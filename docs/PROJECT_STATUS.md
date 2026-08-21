@@ -15,6 +15,7 @@
 - Application code: Next.js/Worker foundations plus central NestJS authorization, strict Entra OIDC/JIT, opaque server sessions, CSRF, and shared persistence/security contracts
 - Dependencies installed: Exact stable baseline recorded in `docs/phase-2/TOOLCHAIN_BASELINE.md`
 - Cloud resources created: None
+- Room QR workstream: **R3 FACILITY ISSUE CORE IMPLEMENTED** — public Room reporting, immutable occurrences/location attribution, concurrency-safe active-problem linking, and scoped staff operational queue; deployment remains unapproved.
 
 ## Phase 0 completion
 

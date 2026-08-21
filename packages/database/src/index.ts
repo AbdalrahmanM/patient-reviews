@@ -94,12 +94,22 @@ import type {
   EvaluationDetail,
   EvaluationListQuery,
   EvaluationPage,
+  FacilityIssueRepository,
+  FacilityIssueAcknowledgement,
+  FacilityIssueSubmission,
+  FacilityIssueDetail,
+  FacilityIssueListQuery,
+  FacilityIssuePage,
+  FacilityIssueTransitionInput,
+  FacilityIssueMutationResult,
+  AuthorizationResourceScope,
 } from '@medar/types';
 
 import { PrismaAdministrationRepository } from './administration.repository';
 import { PrismaAuthenticationRepository } from './authentication.repository';
 import { PrismaAuthorizationRepository } from './authorization.repository';
 import { PrismaCaseRepository } from './case.repository';
+import { PrismaFacilityIssueRepository } from './facility-issue.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaQrSourceRepository } from './qr-source.repository';
 import { PrismaResponseRepository } from './response.repository';
@@ -131,6 +141,7 @@ export class DatabaseClient
     ResponseRepository,
     SurveyRepository,
     CaseRepository,
+    FacilityIssueRepository,
     DatabasePort
 {
   readonly #client;
@@ -141,6 +152,7 @@ export class DatabaseClient
   readonly #qrSourceRepository;
   readonly #responseRepository;
   readonly #caseRepository;
+  readonly #facilityIssueRepository;
 
   public constructor(databaseUrl: string) {
     this.#client = createPrismaClient(databaseUrl);
@@ -151,6 +163,7 @@ export class DatabaseClient
     this.#qrSourceRepository = new PrismaQrSourceRepository(this.#client);
     this.#responseRepository = new PrismaResponseRepository(this.#client);
     this.#caseRepository = new PrismaCaseRepository(this.#client);
+    this.#facilityIssueRepository = new PrismaFacilityIssueRepository(this.#client);
   }
 
   public async connect(): Promise<void> {
@@ -388,6 +401,43 @@ export class DatabaseClient
     now: Date,
   ): Promise<{ readonly batchesCreated: number; readonly casesIncluded: number }> {
     return this.#caseRepository.createDailyAlertBatches(reportingDate, now);
+  }
+
+  public async submit(
+    publicSourceReference: string,
+    input: FacilityIssueSubmission,
+    reportedAt: Date,
+    correlationId: string,
+    requestId: string,
+  ): Promise<FacilityIssueAcknowledgement | undefined> {
+    return this.#facilityIssueRepository.submit(
+      publicSourceReference,
+      input,
+      reportedAt,
+      correlationId,
+      requestId,
+    );
+  }
+
+  public async findIssue(
+    reference: string,
+    locale: Locale,
+  ): Promise<FacilityIssueDetail | undefined> {
+    return this.#facilityIssueRepository.findIssue(reference, locale);
+  }
+
+  public async listIssues(
+    query: FacilityIssueListQuery,
+    scopes: readonly AuthorizationResourceScope[],
+    global: boolean,
+  ): Promise<FacilityIssuePage> {
+    return this.#facilityIssueRepository.listIssues(query, scopes, global);
+  }
+
+  public async transition(
+    input: FacilityIssueTransitionInput,
+  ): Promise<FacilityIssueMutationResult> {
+    return this.#facilityIssueRepository.transition(input);
   }
 
   public async findAuthorizationSnapshot(
@@ -721,3 +771,4 @@ export class DatabaseClient
 }
 
 export { seedCanonicalAuthorization, type CanonicalSeedResult } from './canonical-seed';
+export { PrismaFacilityIssueRepository } from './facility-issue.repository';

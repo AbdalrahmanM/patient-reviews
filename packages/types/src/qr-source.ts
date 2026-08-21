@@ -198,7 +198,7 @@ export type PublicServicePointCapabilityState = 'AVAILABLE' | 'COMING_SOON' | 'U
 
 export interface PublicRoomLandingDescriptor {
   readonly capabilities: {
-    readonly facilityIssue: { readonly state: 'COMING_SOON' };
+    readonly facilityIssue: { readonly state: 'AVAILABLE' };
     readonly survey: { readonly state: 'AVAILABLE' | 'UNAVAILABLE' };
   };
   readonly direction: 'ltr' | 'rtl';

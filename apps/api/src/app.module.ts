@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthenticationModule } from './authentication/authentication.module';
 import { AuthorizationModule } from './authorization/authorization.module';
 import { CaseModule } from './cases/case.module';
+import { FacilityIssueModule } from './facility-issues/facility-issue.module';
 import { HealthModule } from './health/health.module';
 import { QrSourceModule } from './qr-sources/qr-source.module';
 import { ResponseModule } from './responses/response.module';
@@ -30,6 +31,7 @@ export class AppModule {
         SurveyModule,
         UsersModule,
         CaseModule,
+        FacilityIssueModule,
       ],
       module: AppModule,
     };

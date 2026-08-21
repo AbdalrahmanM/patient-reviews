@@ -5,13 +5,14 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Page from './[publicSourceReference]/page';
+import { roomLandingCopy } from './room-landing-copy';
 
 const reference = `qrs_${'r'.repeat(43)}`;
 const descriptor = (
   locale: Locale,
   survey: 'AVAILABLE' | 'UNAVAILABLE' = 'AVAILABLE',
 ): PublicRoomLandingDescriptor => ({
-  capabilities: { facilityIssue: { state: 'COMING_SOON' }, survey: { state: survey } },
+  capabilities: { facilityIssue: { state: 'AVAILABLE' }, survey: { state: survey } },
   direction: locale === 'ar' ? 'rtl' : 'ltr',
   display: { building: 'A', floor: '3', hospital: 'Medar Hospital', room: '303' },
   kind: 'ROOM',
@@ -50,15 +51,7 @@ describe('public Room landing', () => {
     );
     expect(screen.getByText('A')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        locale === 'en'
-          ? 'Coming soon'
-          : locale === 'tr'
-            ? 'Yakında kullanıma açılacak'
-            : 'سيتوفر قريبًا',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: roomLandingCopy[locale].report })).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(
       locale === 'en'
         ? 'not for medical emergencies'
@@ -68,7 +61,7 @@ describe('public Room landing', () => {
     );
   });
 
-  it('does not expose an actionable issue control and disables an unavailable survey', async () => {
+  it('exposes the issue flow and disables an unavailable survey', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: descriptor('en', 'UNAVAILABLE') }), { status: 200 }),
     );
@@ -81,10 +74,10 @@ describe('public Room landing', () => {
     expect(
       screen.queryByRole('link', { name: 'Evaluate your experience' }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /room problem/iu })).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Report a room problem').closest('[aria-disabled="true"]'),
-    ).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Report a room problem' })).toHaveAttribute(
+      'href',
+      `/p/${reference}/issues?locale=en`,
+    );
   });
 
   it('renders one generic unavailable state for invalid or inactive sources', async () => {
