@@ -265,6 +265,59 @@ export interface PlaceQrSourcePersistenceInput {
   readonly sourceReference: string;
 }
 
+export interface BulkRoomRow {
+  readonly displayCode: string;
+  readonly machineCode: string;
+  readonly nameAr: string;
+  readonly nameEn: string;
+  readonly nameTr: string;
+  readonly status: 'VALID' | 'CONFLICT';
+  readonly reason?: string;
+}
+
+export interface BulkRoomPreview {
+  readonly floor: { readonly path: string; readonly reference: string; readonly version: number };
+  readonly rows: readonly BulkRoomRow[];
+}
+
+export interface BulkRoomCommandInput {
+  readonly actorId: string;
+  readonly audits: readonly SurveyAuditInput[];
+  readonly displayCodes: readonly string[];
+  readonly expectedFloorVersion: number;
+  readonly floorReference: string;
+  readonly references: readonly string[];
+}
+
+export interface BulkQrPreviewRow {
+  readonly facilityIssue: 'AVAILABLE';
+  readonly qrState:
+    'ELIGIBLE' | 'ACTIVE_QR_EXISTS' | 'SUSPENDED_QR_EXISTS' | 'INACTIVE_ROOM' | 'INVALID_ANCESTRY';
+  readonly roomLabel: string;
+  readonly roomReference: string;
+}
+
+export interface BulkQrPreview {
+  readonly rows: readonly BulkQrPreviewRow[];
+  readonly survey: 'NONE' | 'AVAILABLE' | 'INVALID';
+}
+
+export interface BulkQrCommandInput {
+  readonly actorId: string;
+  readonly audits: readonly SurveyAuditInput[];
+  readonly createdAt: Date;
+  readonly publicReferences: readonly string[];
+  readonly roomReferences: readonly string[];
+  readonly sourceReferences: readonly string[];
+  readonly surveyVersionReference?: string;
+}
+
+export interface BulkQrCreatedItem {
+  readonly publicReference: string;
+  readonly reference: string;
+  readonly roomReference: string;
+}
+
 export interface TransitionQrSourcePersistenceInput {
   readonly audit: SurveyAuditInput;
   readonly expectedVersion: number;
@@ -296,6 +349,16 @@ export interface WithdrawSurveyVersionPersistenceInput {
 export interface QrSourceRepository {
   appendQrSourceAudit(input: SurveyAuditInput): Promise<void>;
   bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
+  bulkCreateRooms(input: BulkRoomCommandInput): Promise<QrSourceMutationResult>;
+  bulkProvisionRoomQr(input: BulkQrCommandInput): Promise<QrSourceMutationResult>;
+  previewBulkRooms(
+    floorReference: string,
+    displayCodes: readonly string[],
+  ): Promise<BulkRoomPreview | undefined>;
+  previewBulkRoomQr(
+    roomReferences: readonly string[],
+    surveyVersionReference?: string,
+  ): Promise<BulkQrPreview>;
   createSource(input: CreateQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
   findBindingHistory(reference: string): Promise<readonly QrSourceBindingContract[] | undefined>;
   findPublicManifest(

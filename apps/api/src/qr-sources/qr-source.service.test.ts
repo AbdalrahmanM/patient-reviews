@@ -50,6 +50,10 @@ const repository = (): TestRepository => {
   const database: QrSourceRepository = {
     appendQrSourceAudit,
     bindSource,
+    bulkCreateRooms: vi.fn<QrSourceRepository['bulkCreateRooms']>(() => Promise.resolve('APPLIED')),
+    bulkProvisionRoomQr: vi.fn<QrSourceRepository['bulkProvisionRoomQr']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     assignRoomOwner: vi.fn<QrSourceRepository['assignRoomOwner']>(() => Promise.resolve('APPLIED')),
     createGovernedContext,
     createSource: vi.fn<QrSourceRepository['createSource']>(() => Promise.resolve('APPLIED')),
@@ -80,6 +84,12 @@ const repository = (): TestRepository => {
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     placeSource: vi.fn<QrSourceRepository['placeSource']>(() => Promise.resolve('APPLIED')),
+    previewBulkRooms: vi.fn<QrSourceRepository['previewBulkRooms']>(() =>
+      Promise.resolve(undefined),
+    ),
+    previewBulkRoomQr: vi.fn<QrSourceRepository['previewBulkRoomQr']>(() =>
+      Promise.resolve({ rows: [], survey: 'NONE' }),
+    ),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     endRoomOwner: vi.fn<QrSourceRepository['endRoomOwner']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>

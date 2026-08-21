@@ -2543,3 +2543,32 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+.bulk-provisioning textarea,
+.bulk-provisioning input {
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+.bulk-room-selection {
+  display: grid;
+  gap: 0.6rem;
+  margin-block: 0.75rem;
+}
+
+.bulk-room-selection label {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.bulk-room-selection input {
+  inline-size: auto;
+}
+
+.bulk-preview {
+  background: var(--surface-muted, #f5f7fa);
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+}

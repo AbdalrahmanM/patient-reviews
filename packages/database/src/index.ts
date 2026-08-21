@@ -75,6 +75,10 @@ import type {
   RoomOwnershipContract,
   RemoveQrSourcesPersistenceInput,
   BindQrSourcePersistenceInput,
+  BulkQrCommandInput,
+  BulkQrPreview,
+  BulkRoomCommandInput,
+  BulkRoomPreview,
   PlaceQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
   RotateQrSourceReferencePersistenceInput,
@@ -312,6 +316,25 @@ export class DatabaseClient
 
   public async bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
     return this.#qrSourceRepository.bindSource(input);
+  }
+
+  public async bulkCreateRooms(input: BulkRoomCommandInput): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.bulkCreateRooms(input);
+  }
+  public async bulkProvisionRoomQr(input: BulkQrCommandInput): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.bulkProvisionRoomQr(input);
+  }
+  public async previewBulkRooms(
+    floorReference: string,
+    displayCodes: readonly string[],
+  ): Promise<BulkRoomPreview | undefined> {
+    return this.#qrSourceRepository.previewBulkRooms(floorReference, displayCodes);
+  }
+  public async previewBulkRoomQr(
+    roomReferences: readonly string[],
+    surveyVersionReference?: string,
+  ): Promise<BulkQrPreview> {
+    return this.#qrSourceRepository.previewBulkRoomQr(roomReferences, surveyVersionReference);
   }
 
   public async placeSource(input: PlaceQrSourcePersistenceInput): Promise<QrSourceMutationResult> {

@@ -150,6 +150,21 @@ export class PlaceQrSourceDto extends VersionPreconditionDto {
   public contextReference!: string;
 }
 
+export class BulkRoomDto {
+  @ArrayMaxSize(50)
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  public displayCodes!: string[];
+  @IsInt() @Min(1) public expectedFloorVersion!: number;
+  @IsUUID('4') public floorReference!: string;
+}
+
+export class BulkRoomQrDto {
+  @ArrayMaxSize(50) @ArrayMinSize(1) @IsUUID('4', { each: true }) public roomReferences!: string[];
+  @IsOptional() @IsUUID('4') public surveyVersionReference?: string;
+}
+
 export class LifecycleTransitionDto extends VersionPreconditionDto {
   @IsIn([
     'ADMINISTRATIVE',

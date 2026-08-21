@@ -30,6 +30,8 @@ import { isPublicSourceReference } from './qr-source.domain';
 import {
   BindQrSourceDto,
   AssignRoomOwnerDto,
+  BulkRoomDto,
+  BulkRoomQrDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
@@ -77,6 +79,24 @@ export class QrSourceAdminController {
     @Req() request: AuthorizedRequest,
   ): Promise<ApiSuccess<unknown>> {
     return success(await this.sources.createGovernedContext(body, this.context(request)));
+  }
+
+  @Post('organization-contexts/rooms/bulk-preview')
+  @RequirePermission('department.manage')
+  public async previewBulkRooms(
+    @Body() body: BulkRoomDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.previewBulkRooms(body, this.context(request)));
+  }
+
+  @Post('organization-contexts/rooms/bulk')
+  @RequirePermission('department.manage')
+  public async createBulkRooms(
+    @Body() body: BulkRoomDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.createBulkRooms(body, this.context(request)));
   }
 
   @Put('organization-contexts/:contextReference')
@@ -149,6 +169,25 @@ export class QrSourceAdminController {
   ): Promise<ApiSuccess<unknown>> {
     await this.sources.removeSources(body, this.context(request));
     return success({ removed: body.sources.length });
+  }
+
+  @Post('qr-sources/room-bulk-preview')
+  @RequirePermission('qr_source.manage')
+  public async previewBulkRoomQr(
+    @Body() body: BulkRoomQrDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.previewBulkRoomQr(body, this.context(request)));
+  }
+
+  @Post('qr-sources/room-bulk')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('qr_source.manage')
+  public async provisionBulkRoomQr(
+    @Body() body: BulkRoomQrDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return success(await this.sources.provisionBulkRoomQr(body, this.context(request)));
   }
 
   @Get('qr-sources/:sourceReference')

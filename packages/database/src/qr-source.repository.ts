@@ -1,6 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
 import type {
   BindQrSourcePersistenceInput,
+  BulkQrCommandInput,
+  BulkQrPreview,
+  BulkRoomCommandInput,
+  BulkRoomPreview,
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
   Locale,
@@ -33,6 +39,15 @@ import type { Prisma, PrismaClient } from './generated/prisma/client';
 
 const isPrismaCode = (error: unknown, code: string): boolean =>
   error instanceof Error && 'code' in error && error.code === code;
+
+const bulkRoomMachineCode = (path: string, displayCode: string): string => {
+  const pathHash = createHash('sha256').update(path).digest('hex').slice(0, 16);
+  const roomPart = displayCode
+    .toLocaleLowerCase('en')
+    .replaceAll(/[^a-z0-9]+/g, '_')
+    .replaceAll(/^_+|_+$/g, '');
+  return `room_${pathHash}_${roomPart}`.slice(0, 80).replaceAll(/_+$/g, '');
+};
 
 const isSerializationFailure = (error: unknown): boolean =>
   isPrismaCode(error, 'P2034') ||
@@ -758,6 +773,359 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
       return 'APPLIED';
     } catch (error: unknown) {
       if (isPrismaCode(error, 'P2002')) return 'DUPLICATE';
+      throw error;
+    }
+  }
+
+  public async previewBulkRooms(
+    floorReference: string,
+    displayCodes: readonly string[],
+  ): Promise<BulkRoomPreview | undefined> {
+    const floor = await this.client.governedDistributionContext.findUnique({
+      include: { parent: { include: { parent: true } }, children: { where: { type: 'ROOM' } } },
+      where: { administrationReference: floorReference },
+    });
+    if (
+      floor?.type !== 'FLOOR' ||
+      !floor.active ||
+      floor.parent?.type !== 'BUILDING' ||
+      !floor.parent.active ||
+      floor.parent.parent?.type !== 'HOSPITAL' ||
+      !floor.parent.parent.active
+    )
+      return undefined;
+    const normalized = displayCodes.map((code) => code.trim());
+    const counts = new Map<string, number>();
+    normalized.forEach((code) =>
+      counts.set(code.toLocaleLowerCase('en'), (counts.get(code.toLocaleLowerCase('en')) ?? 0) + 1),
+    );
+    const existingCodes = new Set(
+      floor.children.map((room) => room.displayCode?.toLocaleLowerCase('en')),
+    );
+    const machinePrefix =
+      `${floor.parent.parent.machineCode}_${floor.parent.machineCode}_${floor.machineCode}`
+        .toLocaleLowerCase('en')
+        .replaceAll(/[^a-z0-9]+/g, '_')
+        .replaceAll(/^_+|_+$/g, '');
+    const rows = normalized.map((displayCode) => {
+      const roomPart = displayCode
+        .toLocaleLowerCase('en')
+        .replaceAll(/[^a-z0-9]+/g, '_')
+        .replaceAll(/^_+|_+$/g, '');
+      const machineCode = bulkRoomMachineCode(machinePrefix, displayCode);
+      const duplicate = (counts.get(displayCode.toLocaleLowerCase('en')) ?? 0) > 1;
+      const invalid = displayCode.length === 0 || displayCode.length > 80 || roomPart.length === 0;
+      const conflict = existingCodes.has(displayCode.toLocaleLowerCase('en'));
+      return {
+        displayCode,
+        machineCode,
+        nameAr: `غرفة ${displayCode}`,
+        nameEn: `Room ${displayCode}`,
+        nameTr: `Oda ${displayCode}`,
+        ...(invalid
+          ? { reason: 'INVALID_ROOM_CODE' }
+          : duplicate
+            ? { reason: 'DUPLICATE_INPUT' }
+            : conflict
+              ? { reason: 'ROOM_DISPLAY_CODE_CONFLICT' }
+              : {}),
+        status: invalid || duplicate || conflict ? ('CONFLICT' as const) : ('VALID' as const),
+      };
+    });
+    const existingMachines = new Set(
+      (
+        await this.client.governedDistributionContext.findMany({
+          select: { machineCode: true },
+          where: { machineCode: { in: rows.map((row) => row.machineCode) } },
+        })
+      ).map((row) => row.machineCode),
+    );
+    return {
+      floor: {
+        path: `${floor.parent.parent.nameEn} / ${floor.parent.nameEn} / ${floor.nameEn}`,
+        reference: floorReference,
+        version: floor.version,
+      },
+      rows: rows.map((row) =>
+        existingMachines.has(row.machineCode)
+          ? { ...row, reason: 'ROOM_MACHINE_CODE_CONFLICT', status: 'CONFLICT' }
+          : row,
+      ),
+    };
+  }
+
+  public async bulkCreateRooms(input: BulkRoomCommandInput): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const floor = await transaction.governedDistributionContext.findUnique({
+            include: { parent: { include: { parent: true } } },
+            where: { administrationReference: input.floorReference },
+          });
+          if (
+            floor?.type !== 'FLOOR' ||
+            !floor.active ||
+            floor.parent?.type !== 'BUILDING' ||
+            !floor.parent.active ||
+            floor.parent.parent?.type !== 'HOSPITAL' ||
+            !floor.parent.parent.active
+          )
+            return 'CONTEXT_UNAVAILABLE';
+          await lockContextIds(transaction, [floor.id]);
+          if (
+            (
+              await transaction.governedDistributionContext.findUniqueOrThrow({
+                where: { id: floor.id },
+              })
+            ).version !== input.expectedFloorVersion
+          )
+            return 'STALE_CONTEXT_VERSION';
+          const normalized = input.displayCodes.map((code) => code.trim());
+          if (
+            new Set(normalized.map((code) => code.toLocaleLowerCase('en'))).size !==
+              normalized.length ||
+            normalized.some((code) => code.length === 0 || code.length > 80)
+          )
+            return 'DUPLICATE';
+          const prefix =
+            `${floor.parent.parent.machineCode}_${floor.parent.machineCode}_${floor.machineCode}`
+              .toLocaleLowerCase('en')
+              .replaceAll(/[^a-z0-9]+/g, '_')
+              .replaceAll(/^_+|_+$/g, '');
+          const rows = normalized.map((displayCode) => ({
+            displayCode,
+            machineCode: bulkRoomMachineCode(prefix, displayCode),
+            nameAr: `غرفة ${displayCode}`,
+            nameEn: `Room ${displayCode}`,
+            nameTr: `Oda ${displayCode}`,
+          }));
+          if (
+            rows.some((row) => row.machineCode.endsWith('_')) ||
+            (await transaction.governedDistributionContext.count({
+              where: {
+                OR: [
+                  { machineCode: { in: rows.map((row) => row.machineCode) } },
+                  {
+                    parentId: floor.id,
+                    displayCode: { in: rows.map((row) => row.displayCode) },
+                    type: 'ROOM',
+                  },
+                ],
+              },
+            }))
+          )
+            return 'DUPLICATE';
+          for (const [index, row] of rows.entries()) {
+            const reference = input.references[index];
+            const itemAudit = input.audits[index];
+            if (reference === undefined || itemAudit === undefined)
+              throw new Error('Bulk Room command evidence is incomplete.');
+            const created = await transaction.governedDistributionContext.create({
+              data: {
+                active: true,
+                administrationReference: reference,
+                displayCode: row.displayCode,
+                machineCode: row.machineCode,
+                nameAr: row.nameAr,
+                nameEn: row.nameEn,
+                nameTr: row.nameTr,
+                parentId: floor.id,
+                type: 'ROOM',
+              },
+            });
+            await appendContextRevision(
+              transaction,
+              {
+                active: true,
+                actorId: input.actorId,
+                audit: itemAudit,
+                code: row.machineCode,
+                displayCode: row.displayCode,
+                nameAr: row.nameAr,
+                nameEn: row.nameEn,
+                nameTr: row.nameTr,
+                parentReference: input.floorReference,
+                reference,
+                type: 'ROOM',
+              },
+              created.id,
+              floor.id,
+            );
+            await appendRequiredAudit(transaction, itemAudit);
+          }
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002') || isPrismaCode(error, 'P2034')) return 'DUPLICATE';
+      throw error;
+    }
+  }
+
+  public async previewBulkRoomQr(
+    roomReferences: readonly string[],
+    surveyVersionReference?: string,
+  ): Promise<BulkQrPreview> {
+    const rooms = await this.client.governedDistributionContext.findMany({
+      include: {
+        parent: { include: { parent: { include: { parent: true } } } },
+        qrPlacements: { include: { qrSource: true }, where: { endedAt: null } },
+      },
+      where: { administrationReference: { in: [...roomReferences] }, type: 'ROOM' },
+    });
+    const survey =
+      surveyVersionReference === undefined
+        ? 'NONE'
+        : (await this.client.surveyVersion.count({
+              where: {
+                administrationReference: surveyVersionReference,
+                status: 'PUBLISHED',
+                surveyTemplate: { status: 'ACTIVE' },
+              },
+            })) === 1
+          ? 'AVAILABLE'
+          : 'INVALID';
+    return {
+      survey,
+      rows: roomReferences.map((reference) => {
+        const room = rooms.find((item) => item.administrationReference === reference);
+        const source = room?.qrPlacements[0]?.qrSource;
+        const valid =
+          room?.active === true &&
+          room.parent?.active === true &&
+          room.parent.type === 'FLOOR' &&
+          room.parent.parent?.active === true &&
+          room.parent.parent.type === 'BUILDING' &&
+          room.parent.parent.parent?.active === true &&
+          room.parent.parent.parent.type === 'HOSPITAL';
+        const qrState = !valid
+          ? room?.active === false
+            ? 'INACTIVE_ROOM'
+            : 'INVALID_ANCESTRY'
+          : source?.status === 'ACTIVE' || source?.status === 'INACTIVE'
+            ? 'ACTIVE_QR_EXISTS'
+            : source?.status === 'SUSPENDED'
+              ? 'SUSPENDED_QR_EXISTS'
+              : 'ELIGIBLE';
+        return {
+          facilityIssue: 'AVAILABLE',
+          qrState,
+          roomLabel: room?.displayCode ?? room?.nameEn ?? '',
+          roomReference: reference,
+        };
+      }),
+    };
+  }
+
+  public async bulkProvisionRoomQr(input: BulkQrCommandInput): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const rooms = await transaction.governedDistributionContext.findMany({
+            include: { parent: { include: { parent: { include: { parent: true } } } } },
+            where: { administrationReference: { in: [...input.roomReferences] }, type: 'ROOM' },
+          });
+          if (rooms.length !== input.roomReferences.length) return 'CONTEXT_UNAVAILABLE';
+          const survey =
+            input.surveyVersionReference === undefined
+              ? undefined
+              : await transaction.surveyVersion.findFirst({
+                  include: { surveyTemplate: true },
+                  where: { administrationReference: input.surveyVersionReference },
+                });
+          if (input.surveyVersionReference !== undefined) {
+            if (survey?.status !== 'PUBLISHED' || survey.surveyTemplate.status !== 'ACTIVE') {
+              return 'VERSION_UNAVAILABLE';
+            }
+          }
+          for (const room of rooms.toSorted((left, right) => left.id.localeCompare(right.id))) {
+            await transaction.$queryRaw<readonly { acquired: number }[]>`
+            SELECT 1::integer AS acquired FROM (SELECT pg_advisory_xact_lock(hashtextextended(${room.id}, 0))) AS placement_lock
+          `;
+          }
+          for (const [index, roomReference] of input.roomReferences.entries()) {
+            const room = rooms.find((item) => item.administrationReference === roomReference);
+            const sourceReference = input.sourceReferences[index];
+            const publicReference = input.publicReferences[index];
+            const itemAudit = input.audits[index];
+            if (
+              room === undefined ||
+              sourceReference === undefined ||
+              publicReference === undefined ||
+              itemAudit === undefined
+            )
+              throw new Error('Bulk QR command evidence is incomplete.');
+            if (
+              !room.active ||
+              room.parent?.type !== 'FLOOR' ||
+              !room.parent.active ||
+              room.parent.parent?.type !== 'BUILDING' ||
+              !room.parent.parent.active ||
+              room.parent.parent.parent?.type !== 'HOSPITAL' ||
+              !room.parent.parent.parent.active
+            )
+              return 'CONTEXT_UNAVAILABLE';
+            if (
+              await transaction.qrSourcePlacement.count({
+                where: { contextId: room.id, endedAt: null },
+              })
+            )
+              return 'DUPLICATE';
+            if (
+              !(await transaction.contextOwnershipAssignment.findFirst({
+                where: {
+                  effectiveFrom: { lte: input.createdAt },
+                  OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.createdAt } }],
+                  roomContextId: room.id,
+                },
+              }))
+            )
+              return 'ROOM_OWNER_REQUIRED';
+            const source = await transaction.qrSource.create({
+              data: {
+                activatedAt: input.createdAt,
+                administrationReference: sourceReference,
+                createdAt: input.createdAt,
+                createdById: input.actorId,
+                lastModifiedById: input.actorId,
+                machineCode:
+                  `room_qr_${sourceReference.replaceAll('-', '').slice(0, 12)}_${room.machineCode}`.slice(
+                    0,
+                    80,
+                  ),
+                publicReference,
+                status: 'ACTIVE',
+                updatedAt: input.createdAt,
+              },
+            });
+            await transaction.qrSourcePlacement.create({
+              data: {
+                contextId: room.id,
+                createdById: input.actorId,
+                effectiveFrom: input.createdAt,
+                qrSourceId: source.id,
+              },
+            });
+            if (survey != null)
+              await transaction.qrSourceBinding.create({
+                data: {
+                  contextId: room.id,
+                  createdById: input.actorId,
+                  effectiveFrom: input.createdAt,
+                  qrSourceId: source.id,
+                  reason: 'INITIAL_ASSIGNMENT',
+                  surveyVersionId: survey.id,
+                },
+              });
+            await appendRequiredAudit(transaction, itemAudit);
+          }
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002') || isPrismaCode(error, 'P2034')) return 'DUPLICATE';
       throw error;
     }
   }

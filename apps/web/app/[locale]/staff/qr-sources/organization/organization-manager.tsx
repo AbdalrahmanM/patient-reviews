@@ -112,6 +112,13 @@ const translations = {
       'Active descendants, ownership, or QR dependencies may block deactivation. Nothing will be deleted. Continue?',
     oldPath: 'Current physical path',
     newPath: 'New physical path',
+    bulkRooms: 'Bulk add Rooms',
+    roomsInput: 'One Room code per line',
+    preview: 'Preview',
+    confirmCreate: 'Create Rooms',
+    provisionQr: 'Provision Room QR',
+    selectEligible: 'Select eligible Rooms',
+    surveyOptional: 'Published Survey version (optional)',
   },
   tr: {
     title: 'Organizasyon ve Konumlar',
@@ -154,6 +161,13 @@ const translations = {
       'Etkin alt öğeler, sahiplik veya QR bağımlılıkları devre dışı bırakmayı engelleyebilir. Hiçbir şey silinmez. Devam edilsin mi?',
     oldPath: 'Mevcut fiziksel yol',
     newPath: 'Yeni fiziksel yol',
+    bulkRooms: 'Toplu Oda ekle',
+    roomsInput: 'Her satıra bir Oda kodu',
+    preview: 'Önizleme',
+    confirmCreate: 'Odaları oluştur',
+    provisionQr: 'Oda QR oluştur',
+    selectEligible: 'Uygun Odaları seç',
+    surveyOptional: 'Yayınlanmış Anket sürümü (isteğe bağlı)',
   },
   ar: {
     title: 'التنظيم والمواقع',
@@ -196,6 +210,13 @@ const translations = {
       'قد تمنع العناصر الفرعية النشطة أو الملكية أو تبعيات QR التعطيل. لن يتم حذف أي شيء. هل تريد المتابعة؟',
     oldPath: 'المسار الفعلي الحالي',
     newPath: 'المسار الفعلي الجديد',
+    bulkRooms: 'إضافة غرف دفعة واحدة',
+    roomsInput: 'رمز غرفة واحد في كل سطر',
+    preview: 'معاينة',
+    confirmCreate: 'إنشاء الغرف',
+    provisionQr: 'إنشاء QR للغرف',
+    selectEligible: 'تحديد الغرف المؤهلة',
+    surveyOptional: 'إصدار الاستبيان المنشور (اختياري)',
   },
 } as const;
 
@@ -258,6 +279,11 @@ export const OrganizationManager = (): ReactElement => {
   const [ownerRef, setOwnerRef] = useState('');
   const [reason, setReason] = useState('ADMINISTRATIVE_CHANGE');
   const [notice, setNotice] = useState<string>();
+  const [bulkCodes, setBulkCodes] = useState('');
+  const [bulkPreview, setBulkPreview] = useState<unknown>();
+  const [selectedRooms, setSelectedRooms] = useState<ReadonlySet<string>>(new Set());
+  const [surveyVersionReference, setSurveyVersionReference] = useState('');
+  const [qrPreview, setQrPreview] = useState<unknown>();
   const [form, setForm] = useState({
     active: true,
     code: '',
@@ -842,6 +868,187 @@ export const OrganizationManager = (): ReactElement => {
                     ) : null}
                   </section>
                 </>
+              ) : null}
+              {selected.type === 'FLOOR' ? (
+                <section
+                  className="context-section bulk-provisioning"
+                  aria-labelledby="bulk-room-heading"
+                >
+                  <h3 id="bulk-room-heading">{t.bulkRooms}</h3>
+                  <label>
+                    {t.roomsInput}
+                    <textarea
+                      rows={6}
+                      value={bulkCodes}
+                      onChange={(event) => {
+                        setBulkCodes(event.target.value);
+                        setBulkPreview(undefined);
+                      }}
+                    />
+                  </label>
+                  <div className="context-actions">
+                    <Button
+                      onClick={() => {
+                        void api
+                          .bulkRooms(
+                            {
+                              displayCodes: bulkCodes.split(/\r?\n/u),
+                              expectedFloorVersion: selected.version,
+                              floorReference: selected.reference,
+                            },
+                            true,
+                          )
+                          .then((value) => {
+                            setBulkPreview(value);
+                          })
+                          .catch(() => {
+                            setNotice(messages.error);
+                          });
+                      }}
+                    >
+                      {t.preview}
+                    </Button>
+                    <Button
+                      disabled={bulkPreview === undefined}
+                      onClick={() => {
+                        if (window.confirm(t.confirmCreate))
+                          void api
+                            .bulkRooms(
+                              {
+                                displayCodes: bulkCodes.split(/\r?\n/u),
+                                expectedFloorVersion: selected.version,
+                                floorReference: selected.reference,
+                              },
+                              false,
+                            )
+                            .then(() => {
+                              setBulkCodes('');
+                              setBulkPreview(undefined);
+                              load();
+                            })
+                            .catch(() => {
+                              setNotice(messages.error);
+                            });
+                      }}
+                    >
+                      {t.confirmCreate}
+                    </Button>
+                  </div>
+                  {bulkPreview === undefined ? null : (
+                    <pre className="bulk-preview" aria-live="polite">
+                      {JSON.stringify(bulkPreview, null, 2)}
+                    </pre>
+                  )}
+                  <h3>{t.provisionQr}</h3>
+                  <div className="bulk-room-selection">
+                    {items
+                      .filter(
+                        (item) =>
+                          item.type === 'ROOM' && item.parentReference === selected.reference,
+                      )
+                      .map((room) => (
+                        <label key={room.reference}>
+                          <input
+                            type="checkbox"
+                            checked={selectedRooms.has(room.reference)}
+                            onChange={(event) => {
+                              const next = new Set(selectedRooms);
+                              if (event.target.checked) next.add(room.reference);
+                              else next.delete(room.reference);
+                              setSelectedRooms(next);
+                              setQrPreview(undefined);
+                            }}
+                          />
+                          {itemLabel(room)} — {room.qrStatus ?? t.noQr}
+                        </label>
+                      ))}
+                  </div>
+                  <label>
+                    {t.surveyOptional}
+                    <input
+                      value={surveyVersionReference}
+                      onChange={(event) => {
+                        setSurveyVersionReference(event.target.value);
+                        setQrPreview(undefined);
+                      }}
+                    />
+                  </label>
+                  <div className="context-actions">
+                    <Button
+                      onClick={() => {
+                        setSelectedRooms(
+                          new Set(
+                            items
+                              .filter(
+                                (item) =>
+                                  item.type === 'ROOM' &&
+                                  item.parentReference === selected.reference &&
+                                  item.active &&
+                                  item.qrStatus === undefined,
+                              )
+                              .map((item) => item.reference),
+                          ),
+                        );
+                      }}
+                    >
+                      {t.selectEligible}
+                    </Button>
+                    <Button
+                      disabled={selectedRooms.size === 0}
+                      onClick={() => {
+                        void api
+                          .bulkRoomQr(
+                            {
+                              roomReferences: [...selectedRooms],
+                              ...(surveyVersionReference.trim() === ''
+                                ? {}
+                                : { surveyVersionReference: surveyVersionReference.trim() }),
+                            },
+                            true,
+                          )
+                          .then((value) => {
+                            setQrPreview(value);
+                          })
+                          .catch(() => {
+                            setNotice(messages.error);
+                          });
+                      }}
+                    >
+                      {t.preview}
+                    </Button>
+                    <Button
+                      disabled={qrPreview === undefined}
+                      onClick={() => {
+                        if (window.confirm(t.provisionQr))
+                          void api
+                            .bulkRoomQr(
+                              {
+                                roomReferences: [...selectedRooms],
+                                ...(surveyVersionReference.trim() === ''
+                                  ? {}
+                                  : { surveyVersionReference: surveyVersionReference.trim() }),
+                              },
+                              false,
+                            )
+                            .then(() => {
+                              setSelectedRooms(new Set());
+                              setQrPreview(undefined);
+                              load();
+                            })
+                            .catch(() => {
+                              setNotice(messages.error);
+                            });
+                      }}
+                    >
+                      {t.provisionQr}
+                    </Button>
+                  </div>
+                  {qrPreview === undefined ? null : (
+                    <pre className="bulk-preview" aria-live="polite">
+                      {JSON.stringify(qrPreview, null, 2)}
+                    </pre>
+                  )}
+                </section>
               ) : null}
               {notice ? (
                 <p className="error-banner" role="alert">

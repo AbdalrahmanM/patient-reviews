@@ -231,6 +231,10 @@ const createApplication = async (input?: {
   const qrSourceRepository = {
     appendQrSourceAudit: vi.fn<QrSourceRepository['appendQrSourceAudit']>(() => Promise.resolve()),
     bindSource: vi.fn<QrSourceRepository['bindSource']>(() => Promise.resolve('APPLIED')),
+    bulkCreateRooms: vi.fn<QrSourceRepository['bulkCreateRooms']>(() => Promise.resolve('APPLIED')),
+    bulkProvisionRoomQr: vi.fn<QrSourceRepository['bulkProvisionRoomQr']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     createGovernedContext: vi.fn<QrSourceRepository['createGovernedContext']>(() =>
       Promise.resolve('APPLIED'),
     ),
@@ -277,6 +281,12 @@ const createApplication = async (input?: {
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
     placeSource: vi.fn<QrSourceRepository['placeSource']>(() => Promise.resolve('APPLIED')),
+    previewBulkRooms: vi.fn<QrSourceRepository['previewBulkRooms']>(() =>
+      Promise.resolve(undefined),
+    ),
+    previewBulkRoomQr: vi.fn<QrSourceRepository['previewBulkRoomQr']>(() =>
+      Promise.resolve({ rows: [], survey: 'NONE' }),
+    ),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),

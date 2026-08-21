@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-21 — R4 bulk Room and QR provisioning
+
+- Added bounded Floor-level Room and Room QR preview/confirmation operations with atomic transactions, deterministic localized Room generation, existing placement concurrency protection, and optional shared Survey binding.
+- Added localized responsive R1B administration controls; individual QR artifacts remain the download path and bulk print packs remain deferred.
+
 ## 2026-08-21 — Independent Room QR placement
 
 - Added effective `QrSourcePlacement`, governed-binding compatibility backfill, Survey-optional Room landing resolution, and Facility Issue resolution through placement.

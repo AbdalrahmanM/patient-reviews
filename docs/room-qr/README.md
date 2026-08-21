@@ -18,6 +18,7 @@
 - [R2 public Room landing](R2_PUBLIC_ROOM_LANDING.md) — privacy-safe anonymous Room descriptor, capability foundation, localized patient landing, legacy Survey reuse, and medical-safety boundary.
 - [R3 Facility Issue workflow](R3_FACILITY_ISSUE_WORKFLOW.md) — separate operational aggregate, immutable occurrences/location attribution, concurrency-safe deduplication, public reporting, and scoped staff queue.
 - [R3A independent Room QR placement](R3A_INDEPENDENT_ROOM_QR_PLACEMENT.md) — Survey-optional physical placement, compatibility backfill, and Facility Issue-only Room QR operation.
+- [R4 bulk Room and QR provisioning](R4_BULK_ROOM_QR_PROVISIONING.md) — bounded preview/confirm Room creation and optional-Survey Room QR provisioning.
 
 ## Classification
 

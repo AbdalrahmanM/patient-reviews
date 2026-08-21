@@ -311,3 +311,4 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | Dedicated staff operations | localized `/[locale]/staff/facility-issues` queue/detail; new independent permissions; Super Admin full and General Manager read-only grants |
 | Deferred scope preserved | no clinical requests, SLA automation, assignment workforce model, routing directory, external delivery, HIS/asset integration, bulk QR, Azure deployment, or Pilot DB |
 | Independent Room QR placement | additive `QrSourcePlacement`; governed-binding backfill; placement-based R2/R3 resolution; unchanged Survey binding and response attribution |
+| R4 hospital-scale onboarding | protected 50-row Room/QR preview and atomic confirmation APIs; R1B Floor UI; governed revisions/audit; opaque `/p/` QR identity; optional shared Survey binding |

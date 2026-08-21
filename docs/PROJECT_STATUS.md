@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R3A INDEPENDENT ROOM QR PLACEMENT IMPLEMENTED**. The anonymous `/p/:publicSourceReference` route supports active governed Room placement with Facility Issue available whether or not an optional published Survey is bound. Stable opaque QR identity, historical SurveyResponse binding attribution, R1A authorization, and legacy Survey QR behavior remain unchanged. Bulk Room/QR work and deployment remain pending.
+> Room QR workstream: **R4 BULK ROOM AND QR PROVISIONING IMPLEMENTED**. Bounded Floor-level Room and Room QR preview/confirmation now complements the R3A placement model. Stable opaque QR identity, historical response attribution, authorization, and legacy Survey QR behavior remain unchanged. Deployment remains pending.
 
 ## Current state
 

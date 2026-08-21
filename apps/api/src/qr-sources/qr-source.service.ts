@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { ApiEnvironment } from '@medar/config';
 import type {
   PublicSurveyManifest,
+  BulkQrPreview,
+  BulkRoomPreview,
   PublicRoomLandingDescriptor,
   GovernedDistributionContextContract,
   QrSourceBindingContract,
@@ -36,6 +38,8 @@ import {
 import type {
   BindQrSourceDto,
   AssignRoomOwnerDto,
+  BulkRoomDto,
+  BulkRoomQrDto,
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
@@ -202,6 +206,94 @@ export class QrSourceService {
     });
     throwForContextMutation(result);
     return { reference };
+  }
+
+  public async previewBulkRooms(
+    body: BulkRoomDto,
+    context: QrSourceRequestContext,
+  ): Promise<BulkRoomPreview> {
+    const preview = await this.repository.previewBulkRooms(body.floorReference, body.displayCodes);
+    if (preview === undefined) throw new ContextConflictException('CONTEXT_UNAVAILABLE');
+    await this.repository.appendQrSourceAudit(
+      audit(context, 'BULK_ROOM_PREVIEWED', 'GovernedDistributionContext', body.floorReference),
+    );
+    return preview;
+  }
+
+  public async createBulkRooms(
+    body: BulkRoomDto,
+    context: QrSourceRequestContext,
+  ): Promise<{ readonly created: number; readonly references: readonly string[] }> {
+    const references = body.displayCodes.map(() => randomUUID());
+    const result = await this.repository.bulkCreateRooms({
+      actorId: context.principal.internalUserId,
+      audits: references.map((reference) =>
+        audit(context, 'ORGANIZATION_CONTEXT_CREATED', 'GovernedDistributionContext', reference),
+      ),
+      displayCodes: body.displayCodes,
+      expectedFloorVersion: body.expectedFloorVersion,
+      floorReference: body.floorReference,
+      references,
+    });
+    throwForContextMutation(result);
+    return { created: references.length, references };
+  }
+
+  public async previewBulkRoomQr(
+    body: BulkRoomQrDto,
+    context: QrSourceRequestContext,
+  ): Promise<BulkQrPreview> {
+    const preview = await this.repository.previewBulkRoomQr(
+      body.roomReferences,
+      body.surveyVersionReference,
+    );
+    await this.repository.appendQrSourceAudit(audit(context, 'BULK_ROOM_QR_PREVIEWED', 'QrSource'));
+    return preview;
+  }
+
+  public async provisionBulkRoomQr(
+    body: BulkRoomQrDto,
+    context: QrSourceRequestContext,
+  ): Promise<{
+    readonly created: number;
+    readonly items: readonly {
+      readonly canonicalUrl: string;
+      readonly publicReference: string;
+      readonly reference: string;
+      readonly roomReference: string;
+    }[];
+  }> {
+    const sourceReferences = body.roomReferences.map(() => randomUUID());
+    const publicReferences = body.roomReferences.map(() => generatePublicSourceReference());
+    const result = await this.repository.bulkProvisionRoomQr({
+      actorId: context.principal.internalUserId,
+      audits: sourceReferences.map((reference) =>
+        audit(context, 'ROOM_QR_PROVISIONED', 'QrSource', reference),
+      ),
+      createdAt: new Date(),
+      publicReferences,
+      roomReferences: body.roomReferences,
+      sourceReferences,
+      ...(body.surveyVersionReference === undefined
+        ? {}
+        : { surveyVersionReference: body.surveyVersionReference }),
+    });
+    throwForMutation(result);
+    return {
+      created: sourceReferences.length,
+      items: sourceReferences.map((reference, index) => {
+        const publicReference = publicReferences[index];
+        const roomReference = body.roomReferences[index];
+        if (publicReference === undefined || roomReference === undefined)
+          throw new Error('Bulk QR result is incomplete.');
+        return {
+          canonicalUrl: `${this.#publicBaseUrl.replace(/\/$/u, '')}/p/${publicReference}`,
+          publicReference,
+          reference,
+          roomReference,
+        };
+      }),
+    };
   }
 
   public async updateGovernedContext(

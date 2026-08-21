@@ -679,6 +679,20 @@ export class SurveyAdministrationApi {
       { body: JSON.stringify(body), method: contextReference === undefined ? 'POST' : 'PUT' },
     );
   }
+  public bulkRooms(body: Readonly<Record<string, unknown>>, preview: boolean): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/organization-contexts/rooms/${preview ? 'bulk-preview' : 'bulk'}`,
+      (value) => value,
+      { body: JSON.stringify(body), method: 'POST' },
+    );
+  }
+  public bulkRoomQr(body: Readonly<Record<string, unknown>>, preview: boolean): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/qr-sources/${preview ? 'room-bulk-preview' : 'room-bulk'}`,
+      (value) => value,
+      { body: JSON.stringify(body), method: 'POST' },
+    );
+  }
   public currentRoomOwner(
     contextReference: string,
     locale: 'tr' | 'ar' | 'en',
