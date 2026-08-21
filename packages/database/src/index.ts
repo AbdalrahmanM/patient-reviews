@@ -66,6 +66,7 @@ import type {
   QrSourceDetailContract,
   QrSourceBindingContract,
   PublicSurveyManifest,
+  PublicRoomLandingDescriptor,
   Locale,
   CreateQrSourcePersistenceInput,
   GovernedDistributionContextContract,
@@ -280,6 +281,13 @@ export class DatabaseClient
     locale: Locale,
   ): Promise<PublicSurveyManifest | undefined> {
     return this.#qrSourceRepository.findPublicManifest(publicReference, locale);
+  }
+
+  public async findPublicRoomLanding(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicRoomLandingDescriptor | undefined> {
+    return this.#qrSourceRepository.findPublicRoomLanding(publicReference, locale);
   }
 
   public async createSource(

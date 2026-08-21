@@ -87,6 +87,7 @@ const createApplication = async (input?: {
     ReturnType<QrSourceRepository['listAllGovernedContexts']>
   >;
   readonly permissions?: readonly string[];
+  readonly roomLanding?: Awaited<ReturnType<QrSourceRepository['findPublicRoomLanding']>>;
   readonly setUserStatusResult?: 'APPLIED' | 'CONFLICT';
   readonly surveyCreateResult?: 'APPLIED' | 'DUPLICATE';
 }): Promise<NestExpressApplication> => {
@@ -253,6 +254,9 @@ const createApplication = async (input?: {
         thankYouMessage: 'Thank you.',
         title: 'Patient experience',
       }),
+    ),
+    findPublicRoomLanding: vi.fn<QrSourceRepository['findPublicRoomLanding']>(() =>
+      Promise.resolve(input?.roomLanding),
     ),
     findSource: vi.fn<QrSourceRepository['findSource']>(() =>
       Promise.resolve({
@@ -811,6 +815,45 @@ describe('administration HTTP boundary', () => {
     await request(server)
       .post(`/api/v1/public/survey-sources/${publicReference}`)
       .send({ answers: [] })
+      .expect(404);
+  });
+
+  it('returns a privacy-minimized anonymous Room service-point descriptor', async () => {
+    const publicReference = `qrs_${'a'.repeat(43)}`;
+    const application = await createApplication({
+      roomLanding: {
+        capabilities: {
+          facilityIssue: { state: 'COMING_SOON' },
+          survey: { state: 'AVAILABLE' },
+        },
+        direction: 'rtl',
+        display: { building: 'أ', floor: '3', hospital: 'ميدار', room: '303' },
+        kind: 'ROOM',
+        locale: 'ar',
+        publicSourceReference: publicReference,
+      },
+    });
+    const response = await request(application.getHttpServer())
+      .get(`/api/v1/public/service-points/${publicReference}?locale=ar`)
+      .expect(200);
+    expect(response.body).toMatchObject({
+      data: {
+        capabilities: {
+          facilityIssue: { state: 'COMING_SOON' },
+          survey: { state: 'AVAILABLE' },
+        },
+        direction: 'rtl',
+        display: { room: '303' },
+        kind: 'ROOM',
+      },
+    });
+    expect(response.headers['cache-control']).toContain('no-store');
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /machineCode|administrationReference|owner|contextRevision|database|createdBy/iu,
+    );
+    await request(application.getHttpServer())
+      .get('/api/v1/public/service-points/not-a-source?locale=en')
       .expect(404);
   });
 });

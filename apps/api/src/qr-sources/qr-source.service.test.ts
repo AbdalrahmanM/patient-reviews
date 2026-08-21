@@ -25,6 +25,7 @@ interface TestRepository {
   readonly bindSource: MockedFunction<QrSourceRepository['bindSource']>;
   readonly createGovernedContext: MockedFunction<QrSourceRepository['createGovernedContext']>;
   readonly database: QrSourceRepository;
+  readonly findPublicRoomLanding: MockedFunction<QrSourceRepository['findPublicRoomLanding']>;
   readonly transitionSource: MockedFunction<QrSourceRepository['transitionSource']>;
   readonly updateGovernedContext: MockedFunction<QrSourceRepository['updateGovernedContext']>;
 }
@@ -43,6 +44,9 @@ const repository = (): TestRepository => {
   const updateGovernedContext = vi.fn<QrSourceRepository['updateGovernedContext']>(() =>
     Promise.resolve('APPLIED'),
   );
+  const findPublicRoomLanding = vi.fn<QrSourceRepository['findPublicRoomLanding']>(() =>
+    Promise.resolve(undefined),
+  );
   const database: QrSourceRepository = {
     appendQrSourceAudit,
     bindSource,
@@ -56,6 +60,7 @@ const repository = (): TestRepository => {
     findPublicManifest: vi.fn<QrSourceRepository['findPublicManifest']>(() =>
       Promise.resolve(undefined),
     ),
+    findPublicRoomLanding,
     findSource: vi.fn<QrSourceRepository['findSource']>(() =>
       Promise.resolve({
         createdAt: new Date('2026-08-04T10:00:00.000Z'),
@@ -90,6 +95,7 @@ const repository = (): TestRepository => {
     bindSource,
     createGovernedContext,
     database,
+    findPublicRoomLanding,
     transitionSource,
     updateGovernedContext,
   };
@@ -101,6 +107,28 @@ const service = (database: QrSourceRepository): QrSourceService =>
   } as unknown as ConfigService<ApiEnvironment, true>);
 
 describe('QR source application service', () => {
+  it('returns only the public Room landing descriptor and fails closed when unavailable', async () => {
+    const { database, findPublicRoomLanding } = repository();
+    findPublicRoomLanding.mockResolvedValue({
+      capabilities: {
+        facilityIssue: { state: 'COMING_SOON' },
+        survey: { state: 'AVAILABLE' },
+      },
+      direction: 'rtl',
+      display: { building: 'أ', floor: '3', hospital: 'ميدار', room: '303' },
+      kind: 'ROOM',
+      locale: 'ar',
+      publicSourceReference: publicReference,
+    });
+    await expect(service(database).resolveRoomLanding(publicReference, 'ar')).resolves.toEqual(
+      expect.objectContaining({ kind: 'ROOM', locale: 'ar' }),
+    );
+    findPublicRoomLanding.mockResolvedValue(undefined);
+    await expect(service(database).resolveRoomLanding(publicReference, 'en')).rejects.toThrow(
+      /unavailable/iu,
+    );
+  });
+
   it('generates deterministic bounded SVG containing only the canonical public URL', async () => {
     const { appendQrSourceAudit, database } = repository();
     const sources = service(database);

@@ -4,11 +4,19 @@ import { AuthorizationModule } from '../authorization/authorization.module';
 import { DatabaseModule } from '../database/database.module';
 import { ResponseModule } from '../responses/response.module';
 
-import { PublicSurveySourceController, QrSourceAdminController } from './qr-source.controller';
+import {
+  PublicServicePointController,
+  PublicSurveySourceController,
+  QrSourceAdminController,
+} from './qr-source.controller';
 import { QrSourceService } from './qr-source.service';
 
 @Module({
-  controllers: [QrSourceAdminController, PublicSurveySourceController],
+  controllers: [
+    QrSourceAdminController,
+    PublicSurveySourceController,
+    PublicServicePointController,
+  ],
   imports: [AuthorizationModule, DatabaseModule, ResponseModule],
   providers: [QrSourceService],
 })

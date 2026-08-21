@@ -361,3 +361,25 @@ export class PublicSurveySourceController {
     return success({ ...manifest, submissionAvailability });
   }
 }
+
+@Controller('public/service-points')
+export class PublicServicePointController {
+  public constructor(private readonly sources: QrSourceService) {}
+
+  @Get(':publicSourceReference')
+  public async resolve(
+    @Param('publicSourceReference') publicSourceReference: string,
+    @Query() query: PublicManifestQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiSuccess<unknown>> {
+    response.setHeader('Cache-Control', 'no-store, max-age=0');
+    response.setHeader('Content-Type', 'application/json; charset=utf-8');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    if (!isPublicSourceReference(publicSourceReference)) {
+      throw new NotFoundException('Service point is unavailable.');
+    }
+    return success(await this.sources.resolveRoomLanding(publicSourceReference, query.locale));
+  }
+}

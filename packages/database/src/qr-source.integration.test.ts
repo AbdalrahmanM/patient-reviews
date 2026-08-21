@@ -104,6 +104,130 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     expect(migrations).toHaveLength(1);
   });
 
+  it('resolves only an active governed Room hierarchy into a privacy-safe landing', async () => {
+    const versionReference = await createPublishedVersion();
+    const version = await client.surveyVersion.findUniqueOrThrow({
+      where: { administrationReference: versionReference },
+    });
+    const createNode = async (
+      type: 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM',
+      displayCode: string,
+      parent?: { readonly id: string },
+    ): Promise<{ readonly id: string; readonly administrationReference: string }> => {
+      const node = await client.governedDistributionContext.create({
+        data: {
+          displayCode,
+          machineCode: `private_${type.toLowerCase()}_${randomUUID().replaceAll('-', '')}`,
+          nameAr: `${type} ar`,
+          nameEn: type === 'HOSPITAL' ? 'Medar Test Hospital' : `${type} en`,
+          nameTr: `${type} tr`,
+          ...(parent === undefined ? {} : { parentId: parent.id }),
+          type,
+        },
+      });
+      await client.governedContextRevision.create({
+        data: {
+          changeReason: 'CONTEXT_CREATED',
+          contextId: node.id,
+          displayCode,
+          effectiveFrom: new Date(),
+          nameAr: `${type} ar`,
+          nameEn: type === 'HOSPITAL' ? 'Medar Test Hospital' : `${type} en`,
+          nameTr: `${type} tr`,
+          ...(parent === undefined ? {} : { physicalParentContextId: parent.id }),
+          revision: 1,
+        },
+      });
+      return node;
+    };
+    const hospital = await createNode('HOSPITAL', 'H');
+    const building = await createNode('BUILDING', 'A', hospital);
+    const floor = await createNode('FLOOR', '3', building);
+    const room = await createNode('ROOM', '303', floor);
+    const sourceTimestamp = new Date();
+    const source = await client.qrSource.create({
+      data: {
+        activatedAt: sourceTimestamp,
+        createdAt: sourceTimestamp,
+        createdById: actorId,
+        lastModifiedById: actorId,
+        machineCode: `private_source_${randomUUID().replaceAll('-', '')}`,
+        publicReference: `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'x')}`,
+        status: 'ACTIVE',
+        updatedAt: sourceTimestamp,
+      },
+    });
+    await client.qrSourceBinding.create({
+      data: {
+        contextId: room.id,
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        qrSourceId: source.id,
+        reason: 'INITIAL_ASSIGNMENT',
+        surveyVersionId: version.id,
+      },
+    });
+
+    const landing = await repository.findPublicRoomLanding(source.publicReference, 'en');
+    expect(landing).toEqual({
+      capabilities: {
+        facilityIssue: { state: 'COMING_SOON' },
+        survey: { state: 'AVAILABLE' },
+      },
+      direction: 'ltr',
+      display: { building: 'A', floor: '3', hospital: 'Medar Test Hospital', room: '303' },
+      kind: 'ROOM',
+      locale: 'en',
+      publicSourceReference: source.publicReference,
+    });
+    expect(JSON.stringify(landing)).not.toMatch(
+      /private_|machineCode|administrationReference|owner|contextRevision|database|[0-9a-f]{8}-[0-9a-f-]{27}/iu,
+    );
+
+    await client.qrSource.update({
+      data: { status: 'SUSPENDED', suspendedAt: new Date() },
+      where: { id: source.id },
+    });
+    await expect(
+      repository.findPublicRoomLanding(source.publicReference, 'en'),
+    ).resolves.toBeUndefined();
+    await client.qrSource.update({
+      data: { status: 'ACTIVE', suspendedAt: null },
+      where: { id: source.id },
+    });
+    await client.governedDistributionContext.update({
+      data: { active: false },
+      where: { id: room.id },
+    });
+    await expect(
+      repository.findPublicRoomLanding(source.publicReference, 'en'),
+    ).resolves.toBeUndefined();
+    await client.governedDistributionContext.update({
+      data: { active: true },
+      where: { id: room.id },
+    });
+    await client.surveyVersion.update({
+      data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+      where: { id: version.id },
+    });
+    await expect(
+      repository.findPublicRoomLanding(source.publicReference, 'ar'),
+    ).resolves.toMatchObject({
+      capabilities: { survey: { state: 'UNAVAILABLE' } },
+      direction: 'rtl',
+    });
+    await client.qrSource.update({
+      data: { retiredAt: new Date(), status: 'RETIRED' },
+      where: { id: source.id },
+    });
+    await expect(
+      repository.findPublicRoomLanding(source.publicReference, 'en'),
+    ).resolves.toBeUndefined();
+    await expect(
+      repository.findPublicRoomLanding('qrs_invalid_reference', 'en'),
+    ).resolves.toBeUndefined();
+  });
+
   it('creates, binds, activates, resolves, rotates, suspends, reactivates, and retires safely', async () => {
     const sourceReference = randomUUID();
     const oldPublicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'a')}`;
@@ -173,6 +297,9 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     const manifest = await repository.findPublicManifest(oldPublicReference, 'ar');
     expect(manifest).toMatchObject({ direction: 'rtl', locale: 'ar' });
     expect(JSON.stringify(manifest)).not.toMatch(/administration|department|createdBy|database/iu);
+    await expect(
+      repository.findPublicRoomLanding(oldPublicReference, 'ar'),
+    ).resolves.toBeUndefined();
 
     const newPublicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'b')}`;
     await expect(

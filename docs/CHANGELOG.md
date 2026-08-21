@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-21 — R2 public Room QR landing foundation
+
+- Added the privacy-minimized anonymous Room service-point resolver and localized `/p/:publicSourceReference` patient landing using the existing stable opaque QR identity.
+- Added derived Survey and coming-soon Facility Issue capability states, generic lifecycle/error handling, TR/AR/EN and RTL UX, and the visible medical-emergency boundary.
+- Preserved the legacy Survey route, submission/CSRF/duplicate/snapshot behavior, staff authorization, QR lifecycle, and schema; no migration or public mutation was added. R3 remains pending.
+
 ## 2026-08-21 - Room QR R1B physical-context administration
 
 - Replaced the flat Organization/Locations editor with a responsive, keyboard-operable physical hierarchy and detail experience for Hospital, Building, Floor, Room, and Service Point, while preserving readable legacy organizational/location data.

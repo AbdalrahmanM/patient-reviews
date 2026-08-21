@@ -42,6 +42,148 @@ body {
   min-height: 100vh;
 }
 
+.room-landing {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: radial-gradient(circle at top, rgb(14 165 233 / 14%), transparent 32rem), #f4f8fa;
+}
+.room-landing-card {
+  width: min(100%, 36rem);
+  border: 1px solid #d8e3e8;
+  border-radius: 1.5rem;
+  background: white;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  box-shadow: 0 1.25rem 3rem rgb(20 60 78 / 10%);
+}
+.room-landing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.room-landing-header img,
+.room-unavailable img {
+  max-width: min(13.75rem, 55vw);
+  height: auto;
+}
+.room-language {
+  display: flex;
+  gap: 0.25rem;
+}
+.room-language a {
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  border-radius: 0.65rem;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.room-language a[aria-current='page'] {
+  background: #e0f2fe;
+  color: #075985;
+}
+.room-language a:focus-visible,
+.room-action:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+.room-hospital {
+  margin: 2rem 0 0.25rem;
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+.room-landing h1 {
+  margin: 0;
+  color: #12384a;
+  font-size: clamp(2.25rem, 10vw, 4rem);
+  line-height: 1.08;
+}
+.room-location {
+  margin: 0.6rem 0 2rem;
+  color: var(--color-text-secondary);
+  font-size: 1.1rem;
+}
+.room-landing h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.35rem, 5vw, 1.75rem);
+}
+.room-actions {
+  display: grid;
+  gap: 0.85rem;
+}
+.room-action {
+  display: grid;
+  min-height: 4rem;
+  place-items: center;
+  border: 2px solid #075985;
+  border-radius: 1rem;
+  padding: 0.85rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.room-action-primary {
+  background: #075985;
+  color: white;
+}
+.room-action-primary:hover {
+  background: #0c4a6e;
+}
+.room-action-disabled {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #475569;
+}
+.room-action-disabled small {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+}
+.room-emergency {
+  margin-top: 1.5rem;
+  border-inline-start: 0.3rem solid #b45309;
+  border-radius: 0.6rem;
+  background: #fffbeb;
+  padding: 1rem;
+  color: #713f12;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.room-unavailable {
+  text-align: center;
+}
+.room-unavailable h1 {
+  margin-top: 1.5rem;
+  font-size: clamp(1.7rem, 7vw, 2.4rem);
+}
+.room-unavailable .room-language {
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+@media (max-width: 32rem) {
+  .room-landing-header {
+    display: grid;
+    align-items: flex-start;
+  }
+  .room-landing-header .room-language {
+    justify-self: end;
+  }
+  .room-language a {
+    min-width: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-action {
+    scroll-behavior: auto;
+  }
+}
+
 button,
 input,
 select,

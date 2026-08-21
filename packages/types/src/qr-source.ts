@@ -194,6 +194,25 @@ export interface PublicSurveyBootstrap extends PublicSurveyManifest {
   readonly submissionAvailability: PublicSubmissionAvailability;
 }
 
+export type PublicServicePointCapabilityState = 'AVAILABLE' | 'COMING_SOON' | 'UNAVAILABLE';
+
+export interface PublicRoomLandingDescriptor {
+  readonly capabilities: {
+    readonly facilityIssue: { readonly state: 'COMING_SOON' };
+    readonly survey: { readonly state: 'AVAILABLE' | 'UNAVAILABLE' };
+  };
+  readonly direction: 'ltr' | 'rtl';
+  readonly display: {
+    readonly building: string;
+    readonly floor: string;
+    readonly hospital: string;
+    readonly room: string;
+  };
+  readonly kind: 'ROOM';
+  readonly locale: Locale;
+  readonly publicSourceReference: string;
+}
+
 export type QrSourceMutationResult =
   | 'APPLIED'
   | 'CONFLICT'
@@ -274,6 +293,10 @@ export interface QrSourceRepository {
     publicReference: string,
     locale: Locale,
   ): Promise<PublicSurveyManifest | undefined>;
+  findPublicRoomLanding(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicRoomLandingDescriptor | undefined>;
   findSource(reference: string): Promise<QrSourceDetailContract | undefined>;
   listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
   listGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;

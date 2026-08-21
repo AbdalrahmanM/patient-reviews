@@ -7,6 +7,7 @@ import type {
   ManageDistributionContextPersistenceInput,
   MutateRoomOwnershipPersistenceInput,
   PublicSurveyManifest,
+  PublicRoomLandingDescriptor,
   QrSourceBindingContract,
   QrSourceDetailContract,
   QrSourceMutationResult,
@@ -1041,6 +1042,95 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     return binding === undefined
       ? undefined
       : toPublicManifest(binding.surveyVersion, publicReference, locale);
+  }
+
+  public async findPublicRoomLanding(
+    publicReference: string,
+    locale: Locale,
+  ): Promise<PublicRoomLandingDescriptor | undefined> {
+    interface LandingRow {
+      readonly active: boolean;
+      readonly depth: number;
+      readonly displayCode: string | null;
+      readonly nameAr: string;
+      readonly nameEn: string;
+      readonly nameTr: string;
+      readonly surveyAvailable: boolean;
+      readonly type: string;
+    }
+    const rows = await this.client.$queryRaw<readonly LandingRow[]>`
+      WITH RECURSIVE current_context AS (
+        SELECT context."id", context."type"::text AS "type", context."active",
+               revision."physical_parent_context_id" AS "parentId",
+               revision."display_code" AS "displayCode", revision."name_tr" AS "nameTr",
+               revision."name_ar" AS "nameAr", revision."name_en" AS "nameEn",
+               (version."status"::text = 'PUBLISHED' AND template."status"::text = 'ACTIVE') AS "surveyAvailable"
+        FROM "qr_source" AS source
+        JOIN "qr_source_binding" AS binding
+          ON binding."qr_source_id" = source."id" AND binding."ended_at" IS NULL
+        JOIN "governed_distribution_context" AS context ON context."id" = binding."context_id"
+        JOIN "governed_context_revision" AS revision
+          ON revision."context_id" = context."id" AND revision."effective_to" IS NULL
+        JOIN "survey_version" AS version ON version."id" = binding."survey_version_id"
+        JOIN "survey_template" AS template ON template."id" = version."survey_template_id"
+        WHERE source."public_reference" = ${publicReference}
+          AND source."removed_at" IS NULL AND source."status"::text = 'ACTIVE'
+      ), ancestry AS (
+        SELECT current_context."id", current_context."type", current_context."active",
+               current_context."parentId", current_context."displayCode", current_context."nameTr",
+               current_context."nameAr", current_context."nameEn",
+               current_context."surveyAvailable", 0 AS "depth", ARRAY[current_context."id"] AS path
+        FROM current_context
+        UNION ALL
+        SELECT parent."id", parent."type"::text, parent."active",
+               revision."physical_parent_context_id", revision."display_code", revision."name_tr",
+               revision."name_ar", revision."name_en", ancestry."surveyAvailable",
+               ancestry."depth" + 1, ancestry.path || parent."id"
+        FROM ancestry
+        JOIN "governed_distribution_context" AS parent ON parent."id" = ancestry."parentId"
+        JOIN "governed_context_revision" AS revision
+          ON revision."context_id" = parent."id" AND revision."effective_to" IS NULL
+        WHERE ancestry."depth" < 3 AND NOT parent."id" = ANY(ancestry.path)
+      )
+      SELECT "type", "active", "displayCode", "nameTr", "nameAr", "nameEn",
+             "surveyAvailable", "depth" FROM ancestry ORDER BY "depth"
+    `;
+    if (
+      rows.length !== 4 ||
+      rows.some((row) => !row.active) ||
+      rows.map((row) => row.type).join('/') !== 'ROOM/FLOOR/BUILDING/HOSPITAL'
+    )
+      return undefined;
+    const localized = (row: LandingRow): string =>
+      (locale === 'tr' ? row.nameTr : locale === 'ar' ? row.nameAr : row.nameEn).trim();
+    const display = (row: LandingRow): string => {
+      const code = row.displayCode?.trim();
+      return code === undefined || code.length === 0 ? localized(row) : code;
+    };
+    const [room, floor, building, hospital] = rows;
+    if (
+      room === undefined ||
+      floor === undefined ||
+      building === undefined ||
+      hospital === undefined
+    )
+      return undefined;
+    return {
+      capabilities: {
+        facilityIssue: { state: 'COMING_SOON' },
+        survey: { state: room.surveyAvailable ? 'AVAILABLE' : 'UNAVAILABLE' },
+      },
+      direction: locale === 'ar' ? 'rtl' : 'ltr',
+      display: {
+        building: display(building),
+        floor: display(floor),
+        hospital: localized(hospital),
+        room: display(room),
+      },
+      kind: 'ROOM',
+      locale,
+      publicSourceReference: publicReference,
+    };
   }
 
   public async withdrawSurveyVersion(

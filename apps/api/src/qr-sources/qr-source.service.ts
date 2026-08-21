@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { ApiEnvironment } from '@medar/config';
 import type {
   PublicSurveyManifest,
+  PublicRoomLandingDescriptor,
   GovernedDistributionContextContract,
   QrSourceBindingContract,
   QrSourceDetailContract,
@@ -447,6 +448,15 @@ export class QrSourceService {
     const manifest = await this.repository.findPublicManifest(publicReference, locale);
     if (manifest === undefined) throw new NotFoundException('Survey source is unavailable.');
     return manifest;
+  }
+
+  public async resolveRoomLanding(
+    publicReference: string,
+    locale: 'tr' | 'ar' | 'en',
+  ): Promise<PublicRoomLandingDescriptor> {
+    const descriptor = await this.repository.findPublicRoomLanding(publicReference, locale);
+    if (descriptor === undefined) throw new NotFoundException('Service point is unavailable.');
+    return descriptor;
   }
 
   public async withdraw(

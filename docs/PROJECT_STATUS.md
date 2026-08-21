@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R1B ROOM ADMINISTRATION IMPLEMENTED — R2/R3 PENDING**. The protected TR/AR/EN Organization and Locations screen now provides a responsive physical hierarchy/detail experience, matrix-filtered creation, immutable identity/edit/reparent controls, searchable Room ownership, explicit deactivate/reactivate behavior, and batched QR status. R1A authorization remains authoritative and unchanged. Public Room landing, `FacilityIssue`, bulk Room/QR work, and deployment remain pending; the public survey manifest is unchanged.
+> Room QR workstream: **R2 ROOM QR LANDING FOUNDATION IMPLEMENTED — R3 PENDING**. The anonymous `/p/:publicSourceReference` route and privacy-minimized service-point resolver now support active governed Rooms in TR/AR/EN, reuse the unchanged Survey flow with the same stable source, show Facility Issue only as unavailable/coming soon, and provide an explicit medical-emergency warning. R1A authorization and R1B administration remain authoritative and unchanged. `FacilityIssue` persistence/submission, bulk Room/QR work, and deployment remain pending.
 
 ## Current state
 
