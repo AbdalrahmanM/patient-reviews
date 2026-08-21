@@ -276,6 +276,7 @@ const createApplication = async (input?: {
       Promise.resolve(input?.organizationContexts ?? []),
     ),
     listSources: vi.fn<QrSourceRepository['listSources']>(() => Promise.resolve({ items: [] })),
+    placeSource: vi.fn<QrSourceRepository['placeSource']>(() => Promise.resolve('APPLIED')),
     removeSources: vi.fn<QrSourceRepository['removeSources']>(() => Promise.resolve('APPLIED')),
     rotatePublicReference: vi.fn<QrSourceRepository['rotatePublicReference']>(() =>
       Promise.resolve('APPLIED'),

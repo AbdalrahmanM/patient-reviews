@@ -17,6 +17,7 @@
 - [R1B administration implementation](R1B_ROOM_ADMINISTRATION.md) — responsive physical hierarchy, Room ownership, QR status, localization, accessibility, authorization, and verification evidence.
 - [R2 public Room landing](R2_PUBLIC_ROOM_LANDING.md) — privacy-safe anonymous Room descriptor, capability foundation, localized patient landing, legacy Survey reuse, and medical-safety boundary.
 - [R3 Facility Issue workflow](R3_FACILITY_ISSUE_WORKFLOW.md) — separate operational aggregate, immutable occurrences/location attribution, concurrency-safe deduplication, public reporting, and scoped staff queue.
+- [R3A independent Room QR placement](R3A_INDEPENDENT_ROOM_QR_PLACEMENT.md) — Survey-optional physical placement, compatibility backfill, and Facility Issue-only Room QR operation.
 
 ## Classification
 
@@ -27,4 +28,4 @@
 
 ## Scope boundary
 
-R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope and historical authorization. R1B supplies protected administration; R2 supplies the Room landing; R3 supplies the separate FacilityIssue workflow. Rich assignment/routing, SLA escalation, external notifications, HIS/asset integration, bulk Room/QR work, and Azure deployment remain pending.
+R1A.1 implements the governed physical hierarchy foundation. R1A.2 adds effective-dated single-primary Room ownership and immutable response context snapshots. R1A.3 adds opt-in `CONTEXT` scope and historical authorization. R1B supplies protected administration; R2 supplies the Room landing; R3 supplies the separate FacilityIssue workflow; R3A separates physical QR placement from optional Survey binding. Rich assignment/routing, SLA escalation, external notifications, HIS/asset integration, bulk Room/QR work, and Azure deployment remain pending.

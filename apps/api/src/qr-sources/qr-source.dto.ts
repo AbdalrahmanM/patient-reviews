@@ -145,6 +145,11 @@ export class BindQrSourceDto extends VersionPreconditionDto {
   public surveyVersionReference!: string;
 }
 
+export class PlaceQrSourceDto extends VersionPreconditionDto {
+  @IsUUID('4')
+  public contextReference!: string;
+}
+
 export class LifecycleTransitionDto extends VersionPreconditionDto {
   @IsIn([
     'ADMINISTRATIVE',

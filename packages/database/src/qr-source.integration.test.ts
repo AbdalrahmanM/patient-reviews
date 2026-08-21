@@ -104,6 +104,14 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     expect(migrations).toHaveLength(1);
   });
 
+  it('applies the independent placement migration', async () => {
+    const migrations = await client.$queryRaw<readonly { migration_name: string }[]>`
+      SELECT migration_name FROM "_prisma_migrations"
+      WHERE migration_name = '20260821190000_separate_qr_room_placement' AND finished_at IS NOT NULL
+    `;
+    expect(migrations).toHaveLength(1);
+  });
+
   it('resolves only an active governed Room hierarchy into a privacy-safe landing', async () => {
     const versionReference = await createPublishedVersion();
     const version = await client.surveyVersion.findUniqueOrThrow({
@@ -167,6 +175,14 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
         surveyVersionId: version.id,
       },
     });
+    await client.qrSourcePlacement.create({
+      data: {
+        contextId: room.id,
+        createdById: actorId,
+        effectiveFrom: new Date(),
+        qrSourceId: source.id,
+      },
+    });
 
     const landing = await repository.findPublicRoomLanding(source.publicReference, 'en');
     expect(landing).toEqual({
@@ -183,6 +199,18 @@ describe('PostgreSQL Phase 4B QR distribution persistence', () => {
     expect(JSON.stringify(landing)).not.toMatch(
       /private_|machineCode|administrationReference|owner|contextRevision|database|[0-9a-f]{8}-[0-9a-f-]{27}/iu,
     );
+    await client.qrSourceBinding.deleteMany({ where: { qrSourceId: source.id } });
+    await expect(
+      repository.findPublicManifest(source.publicReference, 'en'),
+    ).resolves.toBeUndefined();
+    await expect(
+      repository.findPublicRoomLanding(source.publicReference, 'en'),
+    ).resolves.toMatchObject({
+      capabilities: {
+        facilityIssue: { state: 'AVAILABLE' },
+        survey: { state: 'UNAVAILABLE' },
+      },
+    });
 
     await client.qrSource.update({
       data: { status: 'SUSPENDED', suspendedAt: new Date() },

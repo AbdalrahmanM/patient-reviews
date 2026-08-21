@@ -60,24 +60,6 @@ const roomSource = async (
       roomContextId: room.id,
     },
   });
-  const template = await client.surveyTemplate.create({
-    data: {
-      category: 'SERVICE',
-      createdById: actorId,
-      machineCode: `r3_s_${randomUUID().replaceAll('-', '')}`,
-    },
-  });
-  const version = await client.surveyVersion.create({
-    data: {
-      contentHash: 'b'.repeat(64),
-      createdById: actorId,
-      publishedAt: new Date(),
-      publishedById: actorId,
-      status: 'PUBLISHED',
-      surveyTemplateId: template.id,
-      versionNumber: 1,
-    },
-  });
   const publicReference = `qrs_${randomUUID().replaceAll('-', '').padEnd(43, 'z')}`;
   const sourceTime = new Date();
   const source = await client.qrSource.create({
@@ -92,14 +74,12 @@ const roomSource = async (
       updatedAt: sourceTime,
     },
   });
-  await client.qrSourceBinding.create({
+  await client.qrSourcePlacement.create({
     data: {
       contextId: room.id,
       createdById: actorId,
       effectiveFrom: new Date(),
       qrSourceId: source.id,
-      reason: 'INITIAL_ASSIGNMENT',
-      surveyVersionId: version.id,
     },
   });
   return { publicReference, roomId: room.id };

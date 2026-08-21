@@ -310,3 +310,4 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | Operational lifecycle and evidence | explicit transition matrix, optimistic version, immutable history, audit event, integration-outbox creation/occurrence/status events |
 | Dedicated staff operations | localized `/[locale]/staff/facility-issues` queue/detail; new independent permissions; Super Admin full and General Manager read-only grants |
 | Deferred scope preserved | no clinical requests, SLA automation, assignment workforce model, routing directory, external delivery, HIS/asset integration, bulk QR, Azure deployment, or Pilot DB |
+| Independent Room QR placement | additive `QrSourcePlacement`; governed-binding backfill; placement-based R2/R3 resolution; unchanged Survey binding and response attribution |

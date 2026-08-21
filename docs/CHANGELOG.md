@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-21 — Independent Room QR placement
+
+- Added effective `QrSourcePlacement`, governed-binding compatibility backfill, Survey-optional Room landing resolution, and Facility Issue resolution through placement.
+- Preserved opaque QR references, legacy Survey QR behavior, and historical `SurveyResponse.qrSourceBindingId` attribution; bulk provisioning remains deferred.
+
 ## 2026-08-21 — R3 Facility Issue core and Room operations
 
 - Added the separate `FacilityIssue` aggregate with immutable reporting occurrences, immutable R1A-aligned Room/location/owner snapshots, controlled status history, audit, and integration-outbox events.

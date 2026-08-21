@@ -244,12 +244,12 @@ export class PrismaFacilityIssueRepository implements FacilityIssueRepository {
           async (transaction) => {
             const source = await transaction.qrSource.findFirst({
               include: {
-                bindings: { include: { governedContext: true }, where: { endedAt: null } },
+                placements: { include: { context: true }, where: { endedAt: null } },
               },
               where: { publicReference: publicSourceReference, removedAt: null, status: 'ACTIVE' },
             });
-            if (source?.bindings.length !== 1) return undefined;
-            const room = source.bindings[0]?.governedContext;
+            if (source?.placements.length !== 1) return undefined;
+            const room = source.placements[0]?.context;
             if (room?.type !== 'ROOM' || !room.active) return undefined;
             await transaction.$queryRaw<readonly { acquired: number }[]>`
               SELECT 1::integer AS acquired

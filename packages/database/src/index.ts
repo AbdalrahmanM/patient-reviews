@@ -75,6 +75,7 @@ import type {
   RoomOwnershipContract,
   RemoveQrSourcesPersistenceInput,
   BindQrSourcePersistenceInput,
+  PlaceQrSourcePersistenceInput,
   TransitionQrSourcePersistenceInput,
   RotateQrSourceReferencePersistenceInput,
   WithdrawSurveyVersionPersistenceInput,
@@ -311,6 +312,10 @@ export class DatabaseClient
 
   public async bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
     return this.#qrSourceRepository.bindSource(input);
+  }
+
+  public async placeSource(input: PlaceQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
+    return this.#qrSourceRepository.placeSource(input);
   }
 
   public async transitionSource(

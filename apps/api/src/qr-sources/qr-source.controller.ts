@@ -35,6 +35,7 @@ import {
   ManageDistributionContextDto,
   EndRoomOwnerDto,
   PublicManifestQueryDto,
+  PlaceQrSourceDto,
   QrArtifactQueryDto,
   QrSourceListDto,
   RemoveQrSourcesDto,
@@ -178,6 +179,18 @@ export class QrSourceAdminController {
   ): Promise<ApiSuccess<unknown>> {
     await this.sources.bind(sourceReference, body, this.context(request));
     return success({ status: 'BOUND' });
+  }
+
+  @Post('qr-sources/:sourceReference/placement')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('qr_source.manage')
+  public async place(
+    @Param('sourceReference', new ParseUUIDPipe({ version: '4' })) sourceReference: string,
+    @Body() body: PlaceQrSourceDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    await this.sources.place(sourceReference, body, this.context(request));
+    return success({ status: 'PLACED' });
   }
 
   @Post('qr-sources/:sourceReference/activate')

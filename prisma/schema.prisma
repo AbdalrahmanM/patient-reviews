@@ -314,6 +314,7 @@ model InternalUser {
   qrSourcesCreated         QrSource[]                   @relation("QrSourceCreator")
   qrSourcesModified        QrSource[]                   @relation("QrSourceModifier")
   qrBindingsCreated        QrSourceBinding[]            @relation("QrBindingCreator")
+  qrPlacementsCreated      QrSourcePlacement[]          @relation("QrPlacementCreator")
   caseActivities           CaseActivity[]               @relation("CaseActivityActor")
   contextOwnershipsCreated ContextOwnershipAssignment[] @relation("ContextOwnershipCreator")
   assignedCases            FollowUpCase[]               @relation("CaseAssignee")
@@ -399,6 +400,7 @@ model QrSource {
   createdBy                InternalUser              @relation("QrSourceCreator", fields: [createdById], references: [id], onDelete: Restrict)
   lastModifiedBy           InternalUser              @relation("QrSourceModifier", fields: [lastModifiedById], references: [id], onDelete: Restrict)
   bindings                 QrSourceBinding[]
+  placements               QrSourcePlacement[]
   responses                SurveyResponse[]
   publicSubmissionGuards   PublicSubmissionGuard[]
   facilityIssueOccurrences FacilityIssueOccurrence[]
@@ -427,6 +429,7 @@ model GovernedDistributionContext {
   parent                     GovernedDistributionContext?        @relation("ContextHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children                   GovernedDistributionContext[]       @relation("ContextHierarchy")
   qrBindings                 QrSourceBinding[]
+  qrPlacements               QrSourcePlacement[]
   revisions                  GovernedContextRevision[]           @relation("ContextRevisions")
   childRevisions             GovernedContextRevision[]           @relation("ContextRevisionPhysicalParent")
   roomOwnerships             ContextOwnershipAssignment[]        @relation("OwnedRoom")
@@ -515,6 +518,23 @@ model QrSourceBinding {
   @@index([contextId, endedAt])
   @@index([departmentReference, unitReference, floorReference, locationReference])
   @@map("qr_source_binding")
+}
+
+model QrSourcePlacement {
+  id            String                       @id @default(uuid()) @db.Uuid
+  qrSourceId    String                       @map("qr_source_id") @db.Uuid
+  contextId     String                       @map("context_id") @db.Uuid
+  effectiveFrom DateTime                     @map("effective_from") @db.Timestamptz(6)
+  endedAt       DateTime?                    @map("ended_at") @db.Timestamptz(6)
+  createdById   String                       @map("created_by_id") @db.Uuid
+  createdAt     DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  qrSource      QrSource                     @relation(fields: [qrSourceId], references: [id], onDelete: Restrict)
+  context       GovernedDistributionContext  @relation(fields: [contextId], references: [id], onDelete: Restrict)
+  createdBy     InternalUser                 @relation("QrPlacementCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([qrSourceId, effectiveFrom])
+  @@index([contextId, endedAt])
+  @@map("qr_source_placement")
 }
 
 model SurveyTranslation {

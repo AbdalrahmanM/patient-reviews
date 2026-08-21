@@ -256,6 +256,15 @@ export interface BindQrSourcePersistenceInput {
   readonly surveyVersionReference: string;
 }
 
+export interface PlaceQrSourcePersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly contextReference: string;
+  readonly createdById: string;
+  readonly effectiveFrom: Date;
+  readonly expectedVersion: number;
+  readonly sourceReference: string;
+}
+
 export interface TransitionQrSourcePersistenceInput {
   readonly audit: SurveyAuditInput;
   readonly expectedVersion: number;
@@ -301,6 +310,7 @@ export interface QrSourceRepository {
   listSources(query: QrSourcePageQuery): Promise<QrSourcePageContract>;
   listGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
   listAllGovernedContexts(locale: Locale): Promise<readonly GovernedDistributionContextContract[]>;
+  placeSource(input: PlaceQrSourcePersistenceInput): Promise<QrSourceMutationResult>;
   removeSources(input: RemoveQrSourcesPersistenceInput): Promise<QrSourceMutationResult>;
   createGovernedContext(
     input: ManageDistributionContextPersistenceInput,

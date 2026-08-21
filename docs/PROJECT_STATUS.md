@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R2 ROOM QR LANDING FOUNDATION IMPLEMENTED — R3 PENDING**. The anonymous `/p/:publicSourceReference` route and privacy-minimized service-point resolver now support active governed Rooms in TR/AR/EN, reuse the unchanged Survey flow with the same stable source, show Facility Issue only as unavailable/coming soon, and provide an explicit medical-emergency warning. R1A authorization and R1B administration remain authoritative and unchanged. `FacilityIssue` persistence/submission, bulk Room/QR work, and deployment remain pending.
+> Room QR workstream: **R3A INDEPENDENT ROOM QR PLACEMENT IMPLEMENTED**. The anonymous `/p/:publicSourceReference` route supports active governed Room placement with Facility Issue available whether or not an optional published Survey is bound. Stable opaque QR identity, historical SurveyResponse binding attribution, R1A authorization, and legacy Survey QR behavior remain unchanged. Bulk Room/QR work and deployment remain pending.
 
 ## Current state
 

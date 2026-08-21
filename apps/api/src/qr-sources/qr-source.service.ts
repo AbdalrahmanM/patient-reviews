@@ -39,6 +39,7 @@ import type {
   CreateQrSourceDto,
   LifecycleTransitionDto,
   ManageDistributionContextDto,
+  PlaceQrSourceDto,
   EndRoomOwnerDto,
   QrArtifactQueryDto,
   QrSourceListDto,
@@ -365,6 +366,22 @@ export class QrSourceService {
       surveyVersionReference: body.surveyVersionReference,
     });
     await this.handleConflict(result, context, action, reference);
+  }
+
+  public async place(
+    reference: string,
+    body: PlaceQrSourceDto,
+    context: QrSourceRequestContext,
+  ): Promise<void> {
+    const result = await this.repository.placeSource({
+      audit: audit(context, 'QR_SOURCE_PLACED', 'QrSource', reference),
+      contextReference: body.contextReference,
+      createdById: context.principal.internalUserId,
+      effectiveFrom: new Date(),
+      expectedVersion: body.expectedVersion,
+      sourceReference: reference,
+    });
+    await this.handleConflict(result, context, 'QR_SOURCE_PLACED', reference);
   }
 
   public async transition(

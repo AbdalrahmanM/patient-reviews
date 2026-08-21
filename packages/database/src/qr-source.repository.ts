@@ -6,6 +6,7 @@ import type {
   Locale,
   ManageDistributionContextPersistenceInput,
   MutateRoomOwnershipPersistenceInput,
+  PlaceQrSourcePersistenceInput,
   PublicSurveyManifest,
   PublicRoomLandingDescriptor,
   QrSourceBindingContract,
@@ -761,6 +762,81 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     }
   }
 
+  public async placeSource(input: PlaceQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const source = await transaction.qrSource.findUnique({
+            where: { administrationReference: input.sourceReference },
+          });
+          if (source === null) return 'NOT_FOUND';
+          await lockSource(transaction, source.id);
+          const current = await transaction.qrSource.findUniqueOrThrow({
+            where: { id: source.id },
+          });
+          if (current.version !== input.expectedVersion) return 'CONFLICT';
+          if (current.status === 'RETIRED') return 'INVALID_STATE';
+          const room = await transaction.governedDistributionContext.findFirst({
+            include: { parent: { include: { parent: { include: { parent: true } } } } },
+            where: { active: true, administrationReference: input.contextReference, type: 'ROOM' },
+          });
+          if (
+            room === null ||
+            !room.parent?.active ||
+            room.parent.type !== 'FLOOR' ||
+            !room.parent.parent?.active ||
+            room.parent.parent.type !== 'BUILDING' ||
+            !room.parent.parent.parent?.active ||
+            room.parent.parent.parent.type !== 'HOSPITAL'
+          )
+            return 'CONTEXT_UNAVAILABLE';
+          const owner = await transaction.contextOwnershipAssignment.findFirst({
+            where: {
+              effectiveFrom: { lte: input.effectiveFrom },
+              OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.effectiveFrom } }],
+              roomContextId: room.id,
+            },
+          });
+          if (owner === null) return 'ROOM_OWNER_REQUIRED';
+          await transaction.$queryRaw<readonly { acquired: number }[]>`
+            SELECT 1::integer AS acquired
+            FROM (SELECT pg_advisory_xact_lock(hashtextextended(${room.id}, 0))) AS placement_lock
+          `;
+          const existing = await transaction.qrSourcePlacement.findFirst({
+            where: { endedAt: null, qrSourceId: current.id },
+          });
+          if (existing?.contextId === room.id) {
+            await appendRequiredAudit(transaction, input.audit);
+            return 'APPLIED';
+          }
+          if (existing !== null) return 'CONFLICT';
+          await transaction.qrSourcePlacement.create({
+            data: {
+              contextId: room.id,
+              createdById: input.createdById,
+              effectiveFrom: input.effectiveFrom,
+              qrSourceId: current.id,
+            },
+          });
+          await transaction.qrSource.update({
+            data: {
+              lastModifiedById: input.createdById,
+              updatedAt: input.effectiveFrom,
+              version: { increment: 1 },
+            },
+            where: { id: current.id },
+          });
+          await appendRequiredAudit(transaction, input.audit);
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2002') || isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
+  }
+
   public async bindSource(input: BindQrSourcePersistenceInput): Promise<QrSourceMutationResult> {
     try {
       return await this.client.$transaction(
@@ -815,6 +891,23 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
               },
             });
             if (owner === null) return 'ROOM_OWNER_REQUIRED';
+          }
+          const currentPlacement = await transaction.qrSourcePlacement.findFirst({
+            where: { endedAt: null, qrSourceId: current.id },
+          });
+          if (currentPlacement?.contextId !== governedContext.id) {
+            await transaction.qrSourcePlacement.updateMany({
+              data: { endedAt: input.effectiveFrom },
+              where: { endedAt: null, qrSourceId: current.id },
+            });
+            await transaction.qrSourcePlacement.create({
+              data: {
+                contextId: governedContext.id,
+                createdById: input.createdById,
+                effectiveFrom: input.effectiveFrom,
+                qrSourceId: current.id,
+              },
+            });
           }
           await transaction.$queryRaw<readonly { acquired: number }[]>`
             SELECT 1::integer AS acquired
@@ -904,7 +997,10 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             surveyVersion: { status: 'PUBLISHED', surveyTemplate: { status: 'ACTIVE' } },
           },
         });
-        if (validBindings !== 1) return 'VERSION_UNAVAILABLE';
+        const validPlacements = await transaction.qrSourcePlacement.count({
+          where: { context: { active: true }, endedAt: null, qrSourceId: current.id },
+        });
+        if (validBindings !== 1 && validPlacements !== 1) return 'VERSION_UNAVAILABLE';
       }
       const data =
         input.targetStatus === 'ACTIVE'
@@ -934,6 +1030,12 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
         },
         where: { id: current.id },
       });
+      if (input.targetStatus === 'RETIRED') {
+        await transaction.qrSourcePlacement.updateMany({
+          data: { endedAt: input.modifiedAt },
+          where: { endedAt: null, qrSourceId: current.id },
+        });
+      }
       await appendRequiredAudit(transaction, input.audit);
       return 'APPLIED';
     });
@@ -1064,15 +1166,17 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
                revision."physical_parent_context_id" AS "parentId",
                revision."display_code" AS "displayCode", revision."name_tr" AS "nameTr",
                revision."name_ar" AS "nameAr", revision."name_en" AS "nameEn",
-               (version."status"::text = 'PUBLISHED' AND template."status"::text = 'ACTIVE') AS "surveyAvailable"
+               COALESCE(version."status"::text = 'PUBLISHED' AND template."status"::text = 'ACTIVE', false) AS "surveyAvailable"
         FROM "qr_source" AS source
-        JOIN "qr_source_binding" AS binding
-          ON binding."qr_source_id" = source."id" AND binding."ended_at" IS NULL
-        JOIN "governed_distribution_context" AS context ON context."id" = binding."context_id"
+        JOIN "qr_source_placement" AS placement
+          ON placement."qr_source_id" = source."id" AND placement."ended_at" IS NULL
+        JOIN "governed_distribution_context" AS context ON context."id" = placement."context_id"
         JOIN "governed_context_revision" AS revision
           ON revision."context_id" = context."id" AND revision."effective_to" IS NULL
-        JOIN "survey_version" AS version ON version."id" = binding."survey_version_id"
-        JOIN "survey_template" AS template ON template."id" = version."survey_template_id"
+        LEFT JOIN "qr_source_binding" AS binding
+          ON binding."qr_source_id" = source."id" AND binding."ended_at" IS NULL
+        LEFT JOIN "survey_version" AS version ON version."id" = binding."survey_version_id"
+        LEFT JOIN "survey_template" AS template ON template."id" = version."survey_template_id"
         WHERE source."public_reference" = ${publicReference}
           AND source."removed_at" IS NULL AND source."status"::text = 'ACTIVE'
       ), ancestry AS (
