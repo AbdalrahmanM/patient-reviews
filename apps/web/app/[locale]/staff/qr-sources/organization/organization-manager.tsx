@@ -624,20 +624,24 @@ export const OrganizationManager = (): ReactElement => {
                 {form.type === 'HOSPITAL' ? null : (
                   <label>
                     {t.parent}
-                    <select
-                      required
-                      value={form.parentReference}
-                      onChange={(event) => {
-                        setForm({ ...form, parentReference: event.target.value });
-                      }}
-                    >
-                      <option value="">—</option>
-                      {validParents.map((item) => (
-                        <option key={item.reference} value={item.reference}>
-                          {item.path}
-                        </option>
-                      ))}
-                    </select>
+                    {mode === 'create' ? (
+                      <input disabled value={byRef.get(form.parentReference)?.path ?? ''} />
+                    ) : (
+                      <select
+                        required
+                        value={form.parentReference}
+                        onChange={(event) => {
+                          setForm({ ...form, parentReference: event.target.value });
+                        }}
+                      >
+                        <option value="">—</option>
+                        {validParents.map((item) => (
+                          <option key={item.reference} value={item.reference}>
+                            {item.path}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </label>
                 )}
                 {mode === 'edit' &&

@@ -172,6 +172,82 @@ describe('R1B room and physical context administration', () => {
     expect(screen.getByRole('button', { name: 'Add Building' })).toBeVisible();
   });
 
+  it('preserves the selected Hospital as the fixed Building parent and in the payload', async () => {
+    const newBuilding = row({
+      code: 'building_b',
+      displayCode: 'B',
+      label: 'B Building',
+      parentReference: refs.hospital,
+      path: 'Medar Hospital / B Building',
+      reference: '10000000-0000-4000-8000-000000000009',
+      type: 'BUILDING',
+    });
+    api.organizationContexts.mockResolvedValueOnce(data).mockResolvedValue([...data, newBuilding]);
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Building' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Building');
+    expect(screen.getByLabelText('Physical parent')).toHaveValue('Medar Hospital');
+    expect(screen.getByLabelText('Physical parent')).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: 'Physical parent' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Machine code/), {
+      target: { value: 'building_b' },
+    });
+    fireEvent.change(screen.getByLabelText('Turkish name'), { target: { value: 'B Binası' } });
+    fireEvent.change(screen.getByLabelText('Arabic name'), { target: { value: 'المبنى ب' } });
+    fireEvent.change(screen.getByLabelText('English name'), { target: { value: 'B Building' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(api.saveOrganizationContext).toHaveBeenCalledWith(
+        expect.objectContaining({
+          parentReference: refs.hospital,
+          type: 'BUILDING',
+        }),
+        undefined,
+      );
+    });
+    expect(await screen.findByRole('treeitem', { name: /B Building/ })).toBeVisible();
+  });
+
+  it('preserves the selected Building as the fixed Floor parent', async () => {
+    await renderReady();
+    fireEvent.click(screen.getByRole('treeitem', { name: /A — A Building/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Floor' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Floor');
+    expect(screen.getByLabelText('Physical parent')).toHaveValue('Medar Hospital / A Building');
+    expect(screen.getByLabelText('Physical parent')).toBeDisabled();
+  });
+
+  it('preserves the selected Floor as the fixed Room parent', async () => {
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Room' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Room');
+    expect(screen.getByLabelText('Physical parent')).toHaveValue(
+      'Medar Hospital / A Building / Floor 3',
+    );
+  });
+
+  it('preserves the selected Floor as the fixed Service Point parent', async () => {
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Service point' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Service point');
+    expect(screen.getByLabelText('Physical parent')).toHaveValue(
+      'Medar Hospital / A Building / Floor 3',
+    );
+  });
+
+  it('preserves the selected Room as the fixed Service Point parent', async () => {
+    await openToRoom();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Service point' }));
+    expect(screen.getByLabelText('Type')).toHaveValue('Service point');
+    expect(screen.getByLabelText('Physical parent')).toHaveValue(
+      'Medar Hospital / A Building / Floor 3 / Room 303',
+    );
+  });
+
   it('does not expose the root mutation action when protected hierarchy access is denied', async () => {
     api.organizationContexts.mockRejectedValue(new Error('Forbidden'));
     render(<OrganizationManager />);
