@@ -10,6 +10,7 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { consumeStepUpCompleteMarker, StepUpButton } from '../../admin/admin-ui';
 import { SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
@@ -34,6 +35,39 @@ const parentTypes: Readonly<Partial<Record<PhysicalType, readonly PhysicalType[]
   FLOOR: ['BUILDING'],
   ROOM: ['FLOOR'],
   SERVICE_POINT: ['FLOOR', 'ROOM'],
+};
+const bulkQrWorkflowStorageKey = 'medar-bulk-room-qr-workflow';
+interface StoredBulkQrWorkflow {
+  readonly floorReference: string;
+  readonly preview: unknown;
+  readonly roomReferences: readonly string[];
+  readonly surveyVersionReference: string;
+}
+const readStoredBulkQrWorkflow = (): StoredBulkQrWorkflow | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const serialized = window.sessionStorage.getItem(bulkQrWorkflowStorageKey);
+  if (serialized === null) return undefined;
+  window.sessionStorage.removeItem(bulkQrWorkflowStorageKey);
+  try {
+    const value: unknown = JSON.parse(serialized);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const row = value as Readonly<Record<string, unknown>>;
+    if (
+      typeof row['floorReference'] !== 'string' ||
+      typeof row['surveyVersionReference'] !== 'string' ||
+      !Array.isArray(row['roomReferences']) ||
+      !row['roomReferences'].every((item) => typeof item === 'string')
+    )
+      return undefined;
+    return {
+      floorReference: row['floorReference'],
+      preview: row['preview'],
+      roomReferences: row['roomReferences'],
+      surveyVersionReference: row['surveyVersionReference'],
+    };
+  } catch (_error: unknown) {
+    return undefined;
+  }
 };
 const labels: Readonly<Record<Locale, Readonly<Record<GovernedContextType, string>>>> = {
   en: {
@@ -121,6 +155,9 @@ const translations = {
     provisionQr: 'Provision Room QR',
     selectEligible: 'Select eligible Rooms',
     surveyOptional: 'Published Survey version (optional)',
+    stepUpRequired: 'Additional authentication is required for this action.',
+    stepUpAction: 'Verify with Microsoft',
+    stepUpComplete: 'Verification succeeded. Review the preview and confirm provisioning again.',
   },
   tr: {
     title: 'Organizasyon ve Konumlar',
@@ -172,6 +209,10 @@ const translations = {
     provisionQr: 'Oda QR oluştur',
     selectEligible: 'Uygun Odaları seç',
     surveyOptional: 'Yayınlanmış Anket sürümü (isteğe bağlı)',
+    stepUpRequired: 'Bu işlem için ek kimlik doğrulaması gerekiyor.',
+    stepUpAction: 'Microsoft ile doğrula',
+    stepUpComplete:
+      'Doğrulama tamamlandı. Önizlemeyi gözden geçirip oluşturmayı yeniden onaylayın.',
   },
   ar: {
     title: 'التنظيم والمواقع',
@@ -223,6 +264,9 @@ const translations = {
     provisionQr: 'إنشاء QR للغرف',
     selectEligible: 'تحديد الغرف المؤهلة',
     surveyOptional: 'إصدار الاستبيان المنشور (اختياري)',
+    stepUpRequired: 'تتطلب هذه العملية تحققًا إضافيًا من الهوية.',
+    stepUpAction: 'التحقق عبر Microsoft',
+    stepUpComplete: 'اكتمل التحقق. راجع المعاينة ثم أكد الإنشاء مرة أخرى.',
   },
 } as const;
 
@@ -275,9 +319,13 @@ const safeError = (error: unknown, locale: Locale, fallback: string): string => 
 export const OrganizationManager = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
   const t = translations[locale];
+  const [restoredBulkQrWorkflow] = useState(readStoredBulkQrWorkflow);
+  const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const [items, setItems] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [selectedRef, setSelectedRef] = useState<string>();
+  const [selectedRef, setSelectedRef] = useState<string | undefined>(
+    restoredBulkQrWorkflow?.floorReference,
+  );
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<Mode>('detail');
   const [owner, setOwner] = useState<RoomOwnershipContract | null>();
@@ -287,9 +335,14 @@ export const OrganizationManager = (): ReactElement => {
   const [notice, setNotice] = useState<string>();
   const [bulkCodes, setBulkCodes] = useState('');
   const [bulkPreview, setBulkPreview] = useState<unknown>();
-  const [selectedRooms, setSelectedRooms] = useState<ReadonlySet<string>>(new Set());
-  const [surveyVersionReference, setSurveyVersionReference] = useState('');
-  const [qrPreview, setQrPreview] = useState<unknown>();
+  const [selectedRooms, setSelectedRooms] = useState<ReadonlySet<string>>(
+    new Set(restoredBulkQrWorkflow?.roomReferences ?? []),
+  );
+  const [surveyVersionReference, setSurveyVersionReference] = useState(
+    restoredBulkQrWorkflow?.surveyVersionReference ?? '',
+  );
+  const [qrPreview, setQrPreview] = useState<unknown>(restoredBulkQrWorkflow?.preview);
+  const [qrError, setQrError] = useState<unknown>();
   const [form, setForm] = useState({
     active: true,
     code: '',
@@ -1030,6 +1083,7 @@ export const OrganizationManager = (): ReactElement => {
                             true,
                           )
                           .then((value) => {
+                            setQrError(undefined);
                             setQrPreview(value);
                           })
                           .catch(() => {
@@ -1042,7 +1096,8 @@ export const OrganizationManager = (): ReactElement => {
                     <Button
                       disabled={qrPreview === undefined}
                       onClick={() => {
-                        if (window.confirm(t.provisionQr))
+                        if (window.confirm(t.provisionQr)) {
+                          setQrError(undefined);
                           void api
                             .bulkRoomQr(
                               {
@@ -1054,13 +1109,28 @@ export const OrganizationManager = (): ReactElement => {
                               false,
                             )
                             .then(() => {
+                              window.sessionStorage.removeItem(bulkQrWorkflowStorageKey);
                               setSelectedRooms(new Set());
                               setQrPreview(undefined);
                               load();
                             })
-                            .catch(() => {
-                              setNotice(messages.error);
+                            .catch((error: unknown) => {
+                              if (error instanceof SurveyApiError && error.kind === 'step-up') {
+                                window.sessionStorage.setItem(
+                                  bulkQrWorkflowStorageKey,
+                                  JSON.stringify({
+                                    floorReference: selected.reference,
+                                    preview: qrPreview,
+                                    roomReferences: [...selectedRooms],
+                                    surveyVersionReference,
+                                  } satisfies StoredBulkQrWorkflow),
+                                );
+                                setQrError(error);
+                              } else {
+                                setNotice(messages.error);
+                              }
                             });
+                        }
                       }}
                     >
                       {t.provisionQr}
@@ -1071,6 +1141,23 @@ export const OrganizationManager = (): ReactElement => {
                       {JSON.stringify(qrPreview, null, 2)}
                     </pre>
                   )}
+                  {stepUpComplete ? (
+                    <p className="admin-status" role="status">
+                      {t.stepUpComplete}
+                    </p>
+                  ) : null}
+                  {qrError instanceof SurveyApiError && qrError.kind === 'step-up' ? (
+                    <div className="error-banner" role="alert">
+                      <p>{t.stepUpRequired}</p>
+                      <StepUpButton
+                        actionLabel={t.stepUpAction}
+                        errorLabel={messages.error}
+                        messages={{ networkError: messages.error, stepUpAction: t.stepUpAction }}
+                        purpose="OTHER_APPROVED_SENSITIVE_ACTION"
+                        returnPath={`/${locale}/staff/qr-sources/organization`}
+                      />
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
               {notice ? (

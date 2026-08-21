@@ -26,12 +26,12 @@ All unlisted combinations are invalid. The API rejects them before persistence w
 
 ## 3. Organizational ownership matrix
 
-| Owned type           | Allowed primary owner types    | Cardinality                                                                                                     |
-| -------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `ROOM`               | `DEPARTMENT`, `CLINIC`, `UNIT` | Exactly one effective primary owner before activation or QR binding; zero is allowed only while draft/inactive. |
-| Other physical types | none in R1A                    | No inferred or cascading ownership. Future explicit policy may extend this.                                     |
+| Owned type           | Allowed primary owner types    | Cardinality                                                                                                                    |
+| -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ROOM`               | `DEPARTMENT`, `CLINIC`, `UNIT` | Zero or one effective primary owner. Ownership is governed but is not a prerequisite for activation, QR placement, or binding. |
+| Other physical types | none in R1A                    | No inferred or cascading ownership. Future explicit policy may extend this.                                                    |
 
-Ownership can change prospectively. Closing the prior assignment and opening the next occurs atomically. Overlap is rejected. Secondary/shared ownership is deferred; an operationally shared Room still has one accountable primary owner until an approved extension exists.
+Ownership can change prospectively. Closing the prior assignment and opening the next occurs atomically. Overlap is rejected. Secondary/shared ownership is deferred. No owner is inferred from physical ancestry, and a later assignment does not rewrite earlier ownerless evidence.
 
 ## 4. Cycle prevention and concurrency
 
@@ -76,7 +76,7 @@ Reactivation is allowed for `HOSPITAL`, `BUILDING`, `FLOOR`, `ROOM`, and `SERVIC
 - its current/effective physical parent is active (except root Hospital);
 - the hierarchy passes the type and cycle matrix;
 - all required localized names and Room display code are valid;
-- a Room has one effective active organizational owner before it becomes bindable;
+- any optional effective Room owner is active and satisfies the ownership matrix;
 - uniqueness constraints are satisfied; and
 - the request carries current `expectedVersion`, reason, permission, step-up when required, audit, and outbox evidence.
 

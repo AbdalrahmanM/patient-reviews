@@ -4,6 +4,7 @@ import type { GovernedDistributionContextContract } from '@medar/types';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AdministrationApi } from '../../admin/administration-api';
 import { SurveyApiError } from '../../survey-api';
 
 import { OrganizationManager } from './organization-manager';
@@ -84,6 +85,8 @@ const data: readonly GovernedDistributionContextContract[] = [
 ];
 const api = {
   assignRoomOwner: vi.fn(),
+  bulkRoomQr: vi.fn(),
+  bulkRooms: vi.fn(),
   currentRoomOwner: vi.fn(),
   endRoomOwner: vi.fn(),
   organizationContexts: vi.fn(),
@@ -108,7 +111,11 @@ const openToRoom = async (): Promise<void> => {
 };
 
 describe('R1B room and physical context administration', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     context.locale = 'en';
     api.organizationContexts.mockReset().mockResolvedValue(data);
@@ -121,6 +128,8 @@ describe('R1B room and physical context administration', () => {
     });
     api.assignRoomOwner.mockReset().mockResolvedValue({});
     api.endRoomOwner.mockReset().mockResolvedValue({});
+    api.bulkRoomQr.mockReset().mockResolvedValue({ rows: [], survey: 'NONE' });
+    api.bulkRooms.mockReset().mockResolvedValue({ rows: [] });
   });
 
   it('shows the localized root empty state and opens a parentless Hospital form', async () => {
@@ -355,6 +364,94 @@ describe('R1B room and physical context administration', () => {
     render(<OrganizationManager />);
     expect(await screen.findByRole('heading', { name: 'التنظيم والمواقع' })).toBeVisible();
     expect(screen.getByText('الموقع الفعلي ≠ المالك التنظيمي')).toBeVisible();
+  });
+
+  it('renders actionable Step-up for bulk Room QR and preserves the workflow', async () => {
+    const preview = {
+      rows: [{ facilityIssue: 'AVAILABLE', qrState: 'ELIGIBLE', roomReference: refs.room }],
+      survey: 'NONE',
+    };
+    api.bulkRoomQr
+      .mockResolvedValueOnce(preview)
+      .mockRejectedValueOnce(new SurveyApiError('step-up', 403));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const startStepUp = vi
+      .spyOn(AdministrationApi.prototype, 'startStepUp')
+      .mockReturnValue(new Promise<string>(() => undefined));
+    document.documentElement.dataset['apiBaseUrl'] = 'https://api.example';
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /303 — Room 303/ }));
+    const previewButton = screen.getAllByRole('button', { name: 'Preview' }).at(-1);
+    if (previewButton === undefined) throw new Error('QR preview action is missing.');
+    fireEvent.click(previewButton);
+    await screen.findByText(/"qrState": "ELIGIBLE"/u);
+    fireEvent.click(screen.getByRole('button', { name: 'Provision Room QR' }));
+    expect(
+      await screen.findByText('Additional authentication is required for this action.'),
+    ).toBeVisible();
+    expect(screen.getByText(/"qrState": "ELIGIBLE"/u)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Verify with Microsoft' }));
+    await waitFor(() => {
+      expect(startStepUp).toHaveBeenCalledWith(
+        'OTHER_APPROVED_SENSITIVE_ACTION',
+        '/en/staff/qr-sources/organization',
+      );
+    });
+    expect(window.sessionStorage.getItem('medar-bulk-room-qr-workflow')).toContain(refs.room);
+  });
+
+  it.each([
+    ['tr', 'Bu işlem için ek kimlik doğrulaması gerekiyor.', 'Microsoft ile doğrula'],
+    ['ar', 'تتطلب هذه العملية تحققًا إضافيًا من الهوية.', 'التحقق عبر Microsoft'],
+  ] as const)('localizes bulk Room QR Step-up in %s', async (locale, message, action) => {
+    context.locale = locale;
+    api.bulkRoomQr
+      .mockResolvedValueOnce({ rows: [], survey: 'NONE' })
+      .mockRejectedValueOnce(new SurveyApiError('step-up', 403));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /303 — Room 303/ }));
+    const previewButton = screen
+      .getAllByRole('button', { name: locale === 'tr' ? 'Önizleme' : 'معاينة' })
+      .at(-1);
+    if (previewButton === undefined) throw new Error('QR preview action is missing.');
+    fireEvent.click(previewButton);
+    await waitFor(() => {
+      expect(api.bulkRoomQr).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: locale === 'tr' ? 'Oda QR oluştur' : 'إنشاء QR للغرف' }),
+    );
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole('button', { name: action })).toBeVisible();
+  });
+
+  it('restores the bulk Room QR preview and selection after Step-up return', async () => {
+    window.sessionStorage.setItem('medar-step-up-complete', 'true');
+    window.sessionStorage.setItem(
+      'medar-bulk-room-qr-workflow',
+      JSON.stringify({
+        floorReference: refs.floor,
+        preview: {
+          rows: [{ facilityIssue: 'AVAILABLE', qrState: 'ELIGIBLE', roomReference: refs.room }],
+          survey: 'NONE',
+        },
+        roomReferences: [refs.room],
+        surveyVersionReference: '',
+      }),
+    );
+    render(<OrganizationManager />);
+    expect(await screen.findByText(/"qrState": "ELIGIBLE"/u)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /303 — Room 303/ })).toBeChecked();
+    expect(
+      screen.getByText(
+        'Verification succeeded. Review the preview and confirm provisioning again.',
+      ),
+    ).toBeVisible();
   });
 
   it('maps typed domain conflicts to safe localized messages', async () => {

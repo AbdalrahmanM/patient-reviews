@@ -304,7 +304,7 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | --- | --- |
 | Separate physical/operational aggregate | `FacilityIssue` schema/repository/API; no `FollowUpCase` relation or reuse |
 | Every report preserved | immutable `FacilityIssueOccurrence`; PostgreSQL integration verifies repeated and concurrent occurrence counts |
-| Permanent report-time Room attribution | normalized `FacilityIssueLocationSnapshot` nodes for Hospital/Building/Floor/Room/primary owner and historical scope evaluation |
+| Permanent report-time Room attribution | normalized `FacilityIssueLocationSnapshot` nodes for Hospital/Building/Floor/Room and optional submission-time primary owner; absent owner evidence yields no inferred Department scope |
 | Atomic active-problem linking | Room/category/nullable-subcategory partial unique index, advisory transaction lock, serializable transaction, bounded retry, concurrency test |
 | Safe anonymous public endpoint | exact CSRF exemption, opaque active Room source resolution, category/subcategory DTO validation, 500-character plain text, rate limit, no identity/internal IDs |
 | Operational lifecycle and evidence | explicit transition matrix, optimistic version, immutable history, audit event, integration-outbox creation/occurrence/status events |
@@ -312,3 +312,4 @@ The CLI does not change JIT default deny: it is an offline, one-time operational
 | Deferred scope preserved | no clinical requests, SLA automation, assignment workforce model, routing directory, external delivery, HIS/asset integration, bulk QR, Azure deployment, or Pilot DB |
 | Independent Room QR placement | additive `QrSourcePlacement`; governed-binding backfill; placement-based R2/R3 resolution; unchanged Survey binding and response attribution |
 | R4 hospital-scale onboarding | protected 50-row Room/QR preview and atomic confirmation APIs; R1B Floor UI; governed revisions/audit; opaque `/p/` QR identity; optional shared Survey binding |
+| Owner-approved ownerless Room QR policy and Step-up UX | placement/provisioning eligibility no longer requires ownership; nullable Facility Issue/response owner evidence remains authoritative; Department scope is never inferred; QR mutation Step-up remains enforced with shared localized handoff and explicit retry |

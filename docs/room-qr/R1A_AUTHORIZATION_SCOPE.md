@@ -47,9 +47,10 @@ The following are normative backward-compatibility invariants:
 - All ancestry-based access is derived server-side from governed references/snapshots. Clients cannot submit an ancestry path, machine code, or owner claim that grants access.
 - Physical ancestry and organizational ownership are independent authorization dimensions. A physical ancestor does not imply department ownership, and an organizational owner does not imply access to every Room on the same Floor.
 - Department Manager Room visibility is derived through the effective organizational owner for current Room administration and the immutable submission owner for historical records, never merely through physical parentage.
+- When report/submission-time owner evidence is absent, no Department scope matches; physical ancestry remains available only to independently authorized global or explicit context scope and never manufactures organizational access.
 - General Manager/global access still requires the existing explicit permission assignment and applicable `GLOBAL`/hospital scope; the role label alone grants nothing.
 - Structural administration remains separately permissioned and is not implied by read access, `CONTEXT` scope, organizational ownership, or physical ancestry.
-- Missing, cyclic, ambiguous, inactive where activity is required, or otherwise unsafe ancestry/ownership resolution denies by default and returns a non-enumerating error.
+- Missing, cyclic, ambiguous, inactive where activity is required, or otherwise unsafe ancestry resolution denies by default and returns a non-enumerating error. A valid ownerless snapshot is not malformed, but it yields no Department/Unit attribution.
 
 Legacy `FLOOR` and `LOCATION` assignments therefore continue their current exact/intersection semantics until explicitly migrated. Existing `UNIT` and `DEPARTMENT` scopes continue to match legacy binding fields and existing responses. New Room-aware queries union the legacy predicate with the snapshot predicate without broadening either. No assignment backfill is required for R1A deployment.
 

@@ -2,7 +2,9 @@
 
 **Implementation status:** INDEPENDENT ROOM QR PLACEMENT IMPLEMENTED.
 
-`QrSourcePlacement` records the effective governed context of a QR source independently from its optional survey binding. A Room QR may resolve through `/p/{publicSourceReference}` with Facility Issue available while Survey is unavailable. Placement requires an active Room, valid Room → Floor → Building → Hospital ancestry, and an effective primary owner.
+`QrSourcePlacement` records the effective governed context of a QR source independently from its optional survey binding. A Room QR may resolve through `/p/{publicSourceReference}` with Facility Issue available while Survey is unavailable. Placement requires an active Room and valid Room → Floor → Building → Hospital ancestry. By owner-approved policy, an effective organizational owner is governed but optional for QR placement and may be assigned later.
+
+Ownerless placement never fabricates Department attribution. Facility Issue and Survey response snapshots retain Hospital, Building, Floor, and Room evidence and include `PRIMARY_OWNER` plus the ownership-assignment reference only when an owner was effective at report/submission time. Department-scoped historical authorization therefore remains conservative when ownership evidence is absent.
 
 Existing `QrSourceBinding` rows remain unchanged and continue to own survey selection and historical `SurveyResponse.qrSourceBindingId` attribution. The additive migration backfills placements only from binding rows that already have `contextId`; it never guesses missing context or changes a public reference. Legacy non-Room survey QR resolution remains binding-based.
 

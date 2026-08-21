@@ -12,7 +12,7 @@ The controlled transition matrix is `NEW → ACKNOWLEDGED → ASSIGNED → IN_PR
 
 ## Attribution, deduplication, and security
 
-Creation captures the same normalized R1A historical-attribution roles and revision references: Hospital, Building, Floor, Room, and the effective primary organizational owner. Snapshot and occurrence rows are database-immutable. Historical staff scope is evaluated from these captured references, not the current mutable Room.
+Creation captures the same normalized R1A historical-attribution roles and revision references: Hospital, Building, Floor, Room, and the effective primary organizational owner when one exists. Owner evidence is nullable and never inferred. Snapshot and occurrence rows are database-immutable. Historical staff scope is evaluated from captured references, not the current mutable Room; absent owner evidence grants no Department attribution.
 
 The active key is Room + category + nullable subcategory across `NEW`, `ACKNOWLEDGED`, `ASSIGNED`, and `IN_PROGRESS`. PostgreSQL enforces it with a partial `UNIQUE NULLS NOT DISTINCT` index. A transaction-scoped advisory lock and bounded serializable retry ensure concurrent first reports produce one issue and two occurrences. This is independent of the Survey browser duplicate cookie.
 

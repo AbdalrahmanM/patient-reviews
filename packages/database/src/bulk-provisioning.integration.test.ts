@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { SurveyAuditInput } from '@medar/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PrismaFacilityIssueRepository } from './facility-issue.repository';
 import { createPrismaClient } from './prisma-client';
 import { PrismaQrSourceRepository } from './qr-source.repository';
 
@@ -11,6 +12,7 @@ if (databaseUrl === undefined || !/test/iu.test(databaseUrl))
   throw new Error('INTEGRATION_DATABASE_URL must identify an isolated test database.');
 const client = createPrismaClient(databaseUrl);
 const repository = new PrismaQrSourceRepository(client);
+const facilityIssueRepository = new PrismaFacilityIssueRepository(client);
 let actorId: string;
 let floorReference: string;
 let floorVersion: number;
@@ -153,23 +155,13 @@ describe('R4 bulk Room and QR provisioning', () => {
     const rooms = await client.governedDistributionContext.findMany({
       where: { administrationReference: { in: [...createdRoomReferences] }, type: 'ROOM' },
     });
-    const owner = await client.governedDistributionContext.create({
-      data: {
-        machineCode: `bulk_owner_${randomUUID().replaceAll('-', '')}`,
-        nameAr: 'قسم',
-        nameEn: 'Owner',
-        nameTr: 'Bölüm',
-        type: 'DEPARTMENT',
-      },
-    });
-    await client.contextOwnershipAssignment.createMany({
-      data: rooms.map((room) => ({
-        changeReason: 'TEST',
-        createdById: actorId,
-        effectiveFrom: new Date(Date.now() - 1000),
-        ownerContextId: owner.id,
-        roomContextId: room.id,
-      })),
+    const ownerlessRoom = rooms[0];
+    if (ownerlessRoom === undefined) throw new Error('Ownerless Room fixture is missing.');
+    await expect(
+      repository.previewBulkRoomQr(rooms.map((room) => room.administrationReference)),
+    ).resolves.toMatchObject({
+      rows: [{ qrState: 'ELIGIBLE' }, { qrState: 'ELIGIBLE' }],
+      survey: 'NONE',
     });
     const sourceReferences = rooms.map(() => randomUUID());
     const publicReferences = rooms.map(
@@ -212,6 +204,28 @@ describe('R4 bulk Room and QR provisioning', () => {
       (await repository.findPublicRoomLanding(appliedPublicReferences[0] ?? '', 'en'))
         ?.capabilities,
     ).toEqual({ facilityIssue: { state: 'AVAILABLE' }, survey: { state: 'UNAVAILABLE' } });
+    const issueResult = await facilityIssueRepository.submit(
+      appliedPublicReferences[0] ?? '',
+      { category: 'CLEANING', subcategory: 'ROOM_CLEANING' },
+      new Date(),
+      randomUUID(),
+      randomUUID(),
+    );
+    expect(issueResult?.outcome).toBe('CREATED');
+    const ownerlessSnapshot = await client.facilityIssueLocationSnapshot.findFirstOrThrow({
+      where: { issue: { roomContextId: ownerlessRoom.id } },
+    });
+    expect(ownerlessSnapshot.ownershipAssignmentId).toBeNull();
+    const ownerlessRoles = await client.facilityIssueLocationSnapshotNode.findMany({
+      select: { role: true },
+      where: { snapshotId: ownerlessSnapshot.id },
+    });
+    expect(ownerlessRoles.map((node) => node.role).toSorted()).toEqual([
+      'BUILDING',
+      'FLOOR',
+      'HOSPITAL',
+      'ROOM',
+    ]);
     await expect(
       repository.bulkProvisionRoomQr({
         ...input,
@@ -224,6 +238,24 @@ describe('R4 bulk Room and QR provisioning', () => {
     await client.qrSource.updateMany({
       data: { retiredAt: new Date(), status: 'RETIRED' },
       where: { administrationReference: { in: appliedSourceReferences } },
+    });
+    const owner = await client.governedDistributionContext.create({
+      data: {
+        machineCode: `bulk_owner_${randomUUID().replaceAll('-', '')}`,
+        nameAr: 'قسم',
+        nameEn: 'Owner',
+        nameTr: 'Bölüm',
+        type: 'DEPARTMENT',
+      },
+    });
+    await client.contextOwnershipAssignment.createMany({
+      data: rooms.map((room) => ({
+        changeReason: 'TEST',
+        createdById: actorId,
+        effectiveFrom: new Date(Date.now() - 1000),
+        ownerContextId: owner.id,
+        roomContextId: room.id,
+      })),
     });
     const template = await client.surveyTemplate.create({
       data: {

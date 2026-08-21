@@ -2,7 +2,7 @@
 
 ## 1. Required guarantee
 
-A response accepted in 2026 from Room 303 must still report Hospital, Building, Floor, Room, and operational owner as they existed at submission, even after a 2027 rename, reparent, renumbering, ownership change, or deactivation.
+A response accepted in 2026 from Room 303 must still report Hospital, Building, Floor, Room, and the operational owner when one existed at submission, even after a 2027 rename, reparent, renumbering, ownership change, or deactivation.
 
 Pinning `QrSource`, `QrSourceBinding`, and `SurveyVersion` alone does not meet this guarantee because current context labels and ancestry are mutable.
 
@@ -50,7 +50,7 @@ Within the existing atomic response-acceptance transaction:
 1. Resolve and lock the effective QR binding.
 2. Resolve its governed Room/context and the context revisions effective at `receivedAt`.
 3. Traverse the physical ancestry to Hospital, rejecting a new R1A Room binding if the chain is incomplete, inactive, invalid, or cyclic.
-4. Resolve the one effective primary owner for a Room.
+4. Resolve the optional effective primary owner for a Room without inferring one when absent.
 5. Insert response, snapshot header, ordered nodes, answers, optional `FollowUpCase`, audit/outbox records, and duplicate guard atomically.
 
 Any required snapshot failure rejects the response; there is no “current labels later” fallback for new R1A Room bindings. Existing legacy bindings retain their approved compatibility path and snapshot whatever resolvable legacy attribution exists.

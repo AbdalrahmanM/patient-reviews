@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-08-21 — Owner-optional Room QR and Step-up workflow UX
+
+- Recorded the owner-approved superseding policy that Room ownership is governed but optional for QR placement/provisioning; no owner or Department attribution is fabricated, and report/submission-time owner evidence remains nullable.
+- Aligned Room QR preview and transactional creation eligibility, preserved all QR mutation Step-up enforcement, and added an actionable localized Microsoft verification handoff that restores the bulk preview and selection for explicit retry.
+
 ## 2026-08-21 — R4 bulk Room and QR provisioning
 
 - Added bounded Floor-level Room and Room QR preview/confirmation operations with atomic transactions, deterministic localized Room generation, existing placement concurrency protection, and optional shared Survey binding.

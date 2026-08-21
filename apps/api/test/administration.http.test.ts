@@ -664,6 +664,32 @@ describe('administration HTTP boundary', () => {
       .expect(201);
     expect(JSON.stringify(created.body)).toMatch(/"status":"INACTIVE"/u);
     expect(JSON.stringify(created.body)).toMatch(/"publicReference":"qrs_[A-Za-z0-9_-]{43}"/u);
+    await request(server)
+      .post('/api/v1/admin/qr-sources/room-bulk-preview')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ roomReferences: [targetUserId] })
+      .expect(201);
+    const stepUpRequired = await request(server)
+      .post('/api/v1/admin/qr-sources/room-bulk')
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ roomReferences: [targetUserId] })
+      .expect(403);
+    expect(stepUpRequired.body).toMatchObject({
+      error: { code: 'STEP_UP_AUTHENTICATION_REQUIRED' },
+    });
+    await request(server)
+      .post('/api/v1/admin/qr-sources/room-bulk')
+      .set('Cookie', 'm_s=step-up-session')
+      .send({ roomReferences: [targetUserId] })
+      .expect(403);
+    await request(server)
+      .post('/api/v1/admin/qr-sources/room-bulk')
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ roomReferences: [targetUserId] })
+      .expect(201);
 
     const denied = await createApplication({ permissions: [] });
     await request(denied.getHttpServer())

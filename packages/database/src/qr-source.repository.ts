@@ -1072,16 +1072,6 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
               })
             )
               return 'DUPLICATE';
-            if (
-              !(await transaction.contextOwnershipAssignment.findFirst({
-                where: {
-                  effectiveFrom: { lte: input.createdAt },
-                  OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.createdAt } }],
-                  roomContextId: room.id,
-                },
-              }))
-            )
-              return 'ROOM_OWNER_REQUIRED';
             const source = await transaction.qrSource.create({
               data: {
                 activatedAt: input.createdAt,
@@ -1158,14 +1148,6 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             room.parent.parent.parent.type !== 'HOSPITAL'
           )
             return 'CONTEXT_UNAVAILABLE';
-          const owner = await transaction.contextOwnershipAssignment.findFirst({
-            where: {
-              effectiveFrom: { lte: input.effectiveFrom },
-              OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.effectiveFrom } }],
-              roomContextId: room.id,
-            },
-          });
-          if (owner === null) return 'ROOM_OWNER_REQUIRED';
           await transaction.$queryRaw<readonly { acquired: number }[]>`
             SELECT 1::integer AS acquired
             FROM (SELECT pg_advisory_xact_lock(hashtextextended(${room.id}, 0))) AS placement_lock
@@ -1250,16 +1232,6 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
             },
           });
           if (governedContext === null) return 'CONTEXT_UNAVAILABLE';
-          if (governedContext.type === 'ROOM') {
-            const owner = await transaction.contextOwnershipAssignment.findFirst({
-              where: {
-                effectiveFrom: { lte: input.effectiveFrom },
-                OR: [{ effectiveTo: null }, { effectiveTo: { gt: input.effectiveFrom } }],
-                roomContextId: governedContext.id,
-              },
-            });
-            if (owner === null) return 'ROOM_OWNER_REQUIRED';
-          }
           const currentPlacement = await transaction.qrSourcePlacement.findFirst({
             where: { endedAt: null, qrSourceId: current.id },
           });
