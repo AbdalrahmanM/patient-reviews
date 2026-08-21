@@ -10,7 +10,7 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { consumeStepUpCompleteMarker, StepUpButton } from '../../admin/admin-ui';
+import { consumeStepUpCompleteMarker, ProtectedMutationStepUpPanel } from '../../admin/admin-ui';
 import { SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
@@ -155,8 +155,6 @@ const translations = {
     provisionQr: 'Provision Room QR',
     selectEligible: 'Select eligible Rooms',
     surveyOptional: 'Published Survey version (optional)',
-    stepUpRequired: 'Additional authentication is required for this action.',
-    stepUpAction: 'Verify with Microsoft',
     stepUpComplete: 'Verification succeeded. Review the preview and confirm provisioning again.',
   },
   tr: {
@@ -209,8 +207,6 @@ const translations = {
     provisionQr: 'Oda QR oluştur',
     selectEligible: 'Uygun Odaları seç',
     surveyOptional: 'Yayınlanmış Anket sürümü (isteğe bağlı)',
-    stepUpRequired: 'Bu işlem için ek kimlik doğrulaması gerekiyor.',
-    stepUpAction: 'Microsoft ile doğrula',
     stepUpComplete:
       'Doğrulama tamamlandı. Önizlemeyi gözden geçirip oluşturmayı yeniden onaylayın.',
   },
@@ -264,8 +260,6 @@ const translations = {
     provisionQr: 'إنشاء QR للغرف',
     selectEligible: 'تحديد الغرف المؤهلة',
     surveyOptional: 'إصدار الاستبيان المنشور (اختياري)',
-    stepUpRequired: 'تتطلب هذه العملية تحققًا إضافيًا من الهوية.',
-    stepUpAction: 'التحقق عبر Microsoft',
     stepUpComplete: 'اكتمل التحقق. راجع المعاينة ثم أكد الإنشاء مرة أخرى.',
   },
 } as const;
@@ -1147,16 +1141,11 @@ export const OrganizationManager = (): ReactElement => {
                     </p>
                   ) : null}
                   {qrError instanceof SurveyApiError && qrError.kind === 'step-up' ? (
-                    <div className="error-banner" role="alert">
-                      <p>{t.stepUpRequired}</p>
-                      <StepUpButton
-                        actionLabel={t.stepUpAction}
-                        errorLabel={messages.error}
-                        messages={{ networkError: messages.error, stepUpAction: t.stepUpAction }}
-                        purpose="OTHER_APPROVED_SENSITIVE_ACTION"
-                        returnPath={`/${locale}/staff/qr-sources/organization`}
-                      />
-                    </div>
+                    <ProtectedMutationStepUpPanel
+                      errorLabel={messages.error}
+                      locale={locale}
+                      returnPath={`/${locale}/staff/qr-sources/organization`}
+                    />
                   ) : null}
                 </section>
               ) : null}

@@ -4,8 +4,11 @@ import { LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 
-import { ConfirmDialog } from '../../../../admin/admin-ui';
-import { SurveyApiError } from '../../../../survey-api';
+import {
+  ConfirmDialog,
+  isStepUpError,
+  ProtectedMutationStepUpPanel,
+} from '../../../../admin/admin-ui';
 import { useSurveyContext } from '../../../../survey-shell';
 export const VersionView = ({
   surveyReference,
@@ -104,6 +107,11 @@ export const VersionView = ({
                   setActionError(caught);
                 }
               }}
+              stepUp={{
+                errorLabel: messages.error,
+                locale,
+                returnPath: `/${locale}/staff/surveys/${surveyReference}/versions/${versionReference}`,
+              }}
               title={locale === 'en' ? 'Withdraw published version' : 'WITHDRAW'}
               triggerLabel={locale === 'en' ? 'Withdraw version' : 'WITHDRAW'}
             />
@@ -114,13 +122,15 @@ export const VersionView = ({
             {locale === 'en' ? 'Version withdrawn.' : 'WITHDRAWN'}
           </p>
         ) : null}
-        {actionError === undefined ? null : (
+        {actionError === undefined ? null : isStepUpError(actionError) ? (
+          <ProtectedMutationStepUpPanel
+            errorLabel={messages.error}
+            locale={locale}
+            returnPath={`/${locale}/staff/surveys/${surveyReference}/versions/${versionReference}`}
+          />
+        ) : (
           <p className="error-banner" role="alert">
-            {actionError instanceof SurveyApiError && actionError.kind === 'step-up'
-              ? locale === 'en'
-                ? 'Additional verification is required. No change was applied.'
-                : messages.error
-              : messages.error}
+            {messages.error}
           </p>
         )}
       </Surface>

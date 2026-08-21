@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-21 — Unified protected-mutation Step-up UX
+
+- Unified the existing Entra Authentication Context handoff across staff Survey and QR mutation consumers, including Survey archive/publish/withdraw/removal and QR create/bind/lifecycle/rotation/removal flows.
+- Preserved typed `STEP_UP_AUTHENTICATION_REQUIRED` errors through mutation handlers so they render exact localized TR/AR/EN verification controls instead of the generic safe failure state.
+- Preserved explicit review and resubmission after verification: no destructive mutation payload is persisted or automatically replayed, and unrelated authorization failures remain non-Step-up errors.
+
 ## 2026-08-21 — Owner-optional Room QR and Step-up workflow UX
 
 - Recorded the owner-approved superseding policy that Room ownership is governed but optional for QR placement/provisioning; no owner or Department attribution is fabricated, and report/submission-time owner evidence remains nullable.

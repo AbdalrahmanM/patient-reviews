@@ -4,8 +4,11 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { consumeStepUpCompleteMarker, StepUpButton } from '../admin/admin-ui';
-import { SurveyApiError } from '../survey-api';
+import {
+  consumeStepUpCompleteMarker,
+  isStepUpError,
+  ProtectedMutationStepUpPanel,
+} from '../admin/admin-ui';
 import { useSurveyContext } from '../survey-shell';
 export const QrList = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
@@ -121,10 +124,15 @@ export const QrList = (): ReactElement => {
       !window.confirm(`${String(sources.length)} ${text.selected}. ${text.remove}?`)
     )
       return;
-    await api.removeQrSources(sources);
-    setSelected(new Set());
-    setEditing(false);
-    await load();
+    setError(undefined);
+    try {
+      await api.removeQrSources(sources);
+      setSelected(new Set());
+      setEditing(false);
+      await load();
+    } catch (caught: unknown) {
+      setError(caught);
+    }
   };
   return (
     <>
@@ -164,29 +172,12 @@ export const QrList = (): ReactElement => {
                 : 'اكتمل التحقق الإضافي. راجع رمز الجهاز ثم انقر على إنشاء مصدر QR مرة أخرى.'}
           </p>
         ) : null}
-        {error instanceof SurveyApiError && error.kind === 'step-up' ? (
-          <div className="error-banner mt-3" role="alert">
-            <p>
-              {locale === 'en'
-                ? 'Additional verification is required. No QR source was created.'
-                : locale === 'tr'
-                  ? 'Ek doğrulama gerekli. QR kaynağı oluşturulmadı.'
-                  : 'يلزم تحقق إضافي. لم يتم إنشاء مصدر QR.'}
-            </p>
-            <StepUpButton
-              actionLabel={
-                locale === 'en'
-                  ? 'Continue to verification'
-                  : locale === 'tr'
-                    ? 'Doğrulamaya devam et'
-                    : 'متابعة التحقق'
-              }
-              errorLabel={messages.error}
-              messages={{ networkError: messages.error, stepUpAction: messages.createQr }}
-              purpose="OTHER_APPROVED_SENSITIVE_ACTION"
-              returnPath={`/${locale}/staff/qr-sources`}
-            />
-          </div>
+        {isStepUpError(error) ? (
+          <ProtectedMutationStepUpPanel
+            errorLabel={messages.error}
+            locale={locale}
+            returnPath={`/${locale}/staff/qr-sources`}
+          />
         ) : error === undefined ? null : (
           <p className="error-banner mt-3" role="alert">
             {messages.error}

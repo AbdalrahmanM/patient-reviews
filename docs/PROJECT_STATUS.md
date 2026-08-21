@@ -2,7 +2,7 @@
 
 **PHASE 5 IMPLEMENTATION COMPLETE — PILOT DEPLOYMENT APPROVAL NEXT**
 
-> Room QR workstream: **R4 BULK ROOM AND QR PROVISIONING IMPLEMENTED**. Bounded Floor-level Room and Room QR preview/confirmation complements the R3A placement model. Owner-approved policy permits ownerless Room QR placement while keeping report/submission owner evidence nullable and Department authorization conservative. QR mutation Step-up remains enforced with actionable bulk-workflow handoff. Stable opaque QR identity and legacy Survey QR behavior remain unchanged.
+> Room QR workstream: **R4 BULK ROOM AND QR PROVISIONING IMPLEMENTED**. Bounded Floor-level Room and Room QR preview/confirmation complements the R3A placement model. Owner-approved policy permits ownerless Room QR placement while keeping report/submission owner evidence nullable and Department authorization conservative. Survey and QR mutation Step-up remains enforced with a shared actionable localized handoff and explicit review-and-retry behavior. Stable opaque QR identity and legacy Survey QR behavior remain unchanged.
 
 ## Current state
 

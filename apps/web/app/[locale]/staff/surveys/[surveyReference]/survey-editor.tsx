@@ -17,7 +17,7 @@ import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { PublicSurvey } from '../../../../survey/[publicSourceReference]/public-survey';
-import { ConfirmDialog, StepUpButton } from '../../admin/admin-ui';
+import { ConfirmDialog, isStepUpError, ProtectedMutationStepUpPanel } from '../../admin/admin-ui';
 import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
@@ -407,6 +407,11 @@ export const SurveyEditor = ({
                   } as never
                 }
                 onConfirm={() => mutate(() => api.publish(draft.reference, draft.version))}
+                stepUp={{
+                  errorLabel: messages.error,
+                  locale,
+                  returnPath: `/${locale}/staff/surveys/${surveyReference}`,
+                }}
                 title={messages.publish}
                 triggerLabel={messages.publish}
               />
@@ -455,29 +460,19 @@ const EditorError = ({
   readonly messages: ReturnType<typeof useSurveyContext>['messages'];
 }): ReactElement => {
   const kind = error instanceof SurveyApiError ? error.kind : 'server';
+  if (isStepUpError(error))
+    return <ProtectedMutationStepUpPanel errorLabel={messages.error} locale={locale} />;
   return (
     <div className="error-banner" role="alert">
       <p>
         {kind === 'stale'
           ? messages.conflict
-          : kind === 'step-up'
+          : kind === 'csrf'
             ? locale === 'en'
-              ? 'Additional verification is required. No change was applied.'
+              ? 'The security check expired. Retry the action.'
               : messages.error
-            : kind === 'csrf'
-              ? locale === 'en'
-                ? 'The security check expired. Retry the action.'
-                : messages.error
-              : messages.error}
+            : messages.error}
       </p>
-      {kind === 'step-up' ? (
-        <StepUpButton
-          messages={{
-            stepUpAction: locale === 'en' ? 'Continue to verification' : 'Step-up',
-            networkError: messages.error,
-          }}
-        />
-      ) : null}
     </div>
   );
 };

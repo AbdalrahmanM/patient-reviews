@@ -182,6 +182,29 @@ describe('survey administration components', () => {
     expect(screen.getByText('No archived surveys match these filters.')).toBeInTheDocument();
   });
 
+  it('keeps archived survey removal in place and offers step-up without replay', async () => {
+    const archived = {
+      ...survey,
+      draftVersionReference: undefined,
+      machineCode: 'archived_survey',
+      reference: '99999999-9999-4999-8999-999999999999',
+      status: 'ARCHIVED' as const,
+    };
+    const removeSurvey = vi.fn().mockRejectedValue(new SurveyApiError('step-up', 403));
+    context.api = {
+      removeSurvey,
+      surveys: vi.fn().mockResolvedValue({ items: [archived], nextCursor: undefined }),
+    };
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<SurveyList />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }));
+    expect(
+      await screen.findByRole('button', { name: 'Verify with Microsoft' }),
+    ).toBeInTheDocument();
+    expect(removeSurvey).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: 'archived_survey' })).toBeInTheDocument();
+  });
+
   it('renders translation editors, readiness, confirmation, and keyboard reorder controls', async () => {
     const reorder = vi.fn().mockResolvedValue({});
     const publish = vi.fn().mockResolvedValue({});
@@ -494,6 +517,24 @@ describe('survey administration components', () => {
     expect(screen.getByRole('link', { name: 'Version history' })).toBeInTheDocument();
   });
 
+  it('offers step-up for protected survey archival without automatically replaying it', async () => {
+    const archiveSurvey = vi.fn().mockRejectedValue(new SurveyApiError('step-up', 403));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    context.api = {
+      archiveSurvey,
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue(survey),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive survey' }));
+    expect(
+      await screen.findByRole('button', { name: 'Verify with Microsoft' }),
+    ).toBeInTheDocument();
+    expect(archiveSurvey).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText('ACTIVE').length).toBeGreaterThan(0);
+  });
+
   it('offers localized governed distribution labels without exposing raw references', async () => {
     const contextReference = '77777777-7777-4777-8777-777777777777';
     context.api = {
@@ -722,9 +763,9 @@ describe('QR administration components', () => {
     fireEvent.change(screen.getByLabelText('Machine code'), { target: { value: 'pilot_test_3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create QR source' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Additional verification is required. No QR source was created.',
+      'Additional authentication is required for this action.',
     );
-    expect(screen.getByRole('button', { name: 'Continue to verification' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verify with Microsoft' })).toBeInTheDocument();
     expect(createQr).toHaveBeenCalledTimes(1);
   });
   it('returns from step-up with an explicit review-and-retry notice', async () => {
@@ -826,6 +867,28 @@ describe('QR administration components', () => {
     expect(
       screen.queryByText('The requested information could not be loaded safely.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('preserves typed QR lifecycle errors and offers step-up without replay', async () => {
+    const transition = vi.fn().mockRejectedValue(new SurveyApiError('step-up', 403));
+    context.api = {
+      artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
+      governedContexts: vi.fn().mockResolvedValue([]),
+      qrBindings: vi.fn().mockResolvedValue([]),
+      qrSource: vi.fn().mockResolvedValue(qr),
+      survey: vi.fn().mockResolvedValue(survey),
+      surveys: vi.fn().mockResolvedValue({ items: [survey] }),
+      transition,
+      version: vi.fn().mockResolvedValue(published),
+    };
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<QrDetail sourceReference={qr.reference} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
+    expect(
+      await screen.findByRole('button', { name: 'Verify with Microsoft' }),
+    ).toBeInTheDocument();
+    expect(transition).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
   });
 
   it('retains context when rebinding and refreshes authoritative data', async () => {

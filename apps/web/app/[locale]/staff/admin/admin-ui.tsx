@@ -17,6 +17,51 @@ export const consumeStepUpCompleteMarker = (): boolean => {
   return complete;
 };
 
+export const isStepUpError = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'kind' in error &&
+  (error as { readonly kind?: unknown }).kind === 'step-up';
+
+const protectedMutationStepUpCopy = {
+  en: {
+    action: 'Verify with Microsoft',
+    required: 'Additional authentication is required for this action.',
+  },
+  tr: {
+    action: 'Microsoft ile doğrula',
+    required: 'Bu işlem için ek kimlik doğrulaması gerekiyor.',
+  },
+  ar: {
+    action: 'التحقق عبر Microsoft',
+    required: 'تتطلب هذه العملية تحققًا إضافيًا من الهوية.',
+  },
+} as const;
+
+export const ProtectedMutationStepUpPanel = ({
+  errorLabel,
+  locale,
+  returnPath,
+}: {
+  readonly errorLabel: string;
+  readonly locale: Locale;
+  readonly returnPath?: string;
+}): ReactElement => {
+  const copy = protectedMutationStepUpCopy[locale];
+  return (
+    <div className="error-banner" dir={locale === 'ar' ? 'rtl' : 'ltr'} role="alert">
+      <p>{copy.required}</p>
+      <StepUpButton
+        actionLabel={copy.action}
+        errorLabel={errorLabel}
+        messages={{ networkError: errorLabel, stepUpAction: copy.action }}
+        purpose="OTHER_APPROVED_SENSITIVE_ACTION"
+        {...(returnPath === undefined ? {} : { returnPath })}
+      />
+    </div>
+  );
+};
+
 export const formatDate = (value: string | undefined, locale: Locale): string =>
   value === undefined
     ? '—'
@@ -130,6 +175,7 @@ export const ConfirmDialog = ({
   onConfirm,
   title,
   triggerLabel,
+  stepUp,
 }: {
   readonly children?: ReactNode;
   readonly description: string;
@@ -137,6 +183,11 @@ export const ConfirmDialog = ({
   readonly onConfirm: () => Promise<void>;
   readonly title: string;
   readonly triggerLabel: string;
+  readonly stepUp?: {
+    readonly errorLabel: string;
+    readonly locale: Locale;
+    readonly returnPath: string;
+  };
 }): ReactElement => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -232,7 +283,11 @@ export const ConfirmDialog = ({
                 {messages.confirm}
               </Button>
             </div>
-            {error === undefined ? null : <ErrorPanel error={error} messages={messages} />}
+            {error === undefined ? null : stepUp !== undefined && isStepUpError(error) ? (
+              <ProtectedMutationStepUpPanel {...stepUp} />
+            ) : (
+              <ErrorPanel error={error} messages={messages} />
+            )}
           </div>
         </div>
       ) : null}

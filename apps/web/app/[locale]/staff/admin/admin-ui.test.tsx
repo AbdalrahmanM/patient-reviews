@@ -4,7 +4,13 @@ import { getAdministrationMessages } from '@medar/localization';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConfirmDialog, ErrorPanel, StepUpButton } from './admin-ui';
+import {
+  ConfirmDialog,
+  ErrorPanel,
+  isStepUpError,
+  ProtectedMutationStepUpPanel,
+  StepUpButton,
+} from './admin-ui';
 import { AdministrationApi, AdministrationApiError } from './administration-api';
 
 afterEach(() => {
@@ -70,5 +76,68 @@ describe('administration interaction primitives', () => {
     const returnPath = startStepUp.mock.calls[0]?.[1];
     expect(returnPath).not.toContain('?');
     expect(returnPath).not.toContain('#');
+  });
+
+  it('recognizes only the typed step-up error and renders exact localized protected-mutation copy', () => {
+    expect(isStepUpError({ kind: 'step-up' })).toBe(true);
+    expect(isStepUpError({ kind: 'denied', status: 403 })).toBe(false);
+
+    const { rerender } = render(
+      <ProtectedMutationStepUpPanel
+        errorLabel="Request failed"
+        locale="en"
+        returnPath="/en/staff/surveys/synthetic"
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Additional authentication is required for this action.',
+    );
+    expect(screen.getByRole('button', { name: 'Verify with Microsoft' })).toBeInTheDocument();
+
+    rerender(
+      <ProtectedMutationStepUpPanel
+        errorLabel="İstek başarısız"
+        locale="tr"
+        returnPath="/tr/staff/surveys/synthetic"
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bu işlem için ek kimlik doğrulaması gerekiyor.',
+    );
+    expect(screen.getByRole('button', { name: 'Microsoft ile doğrula' })).toBeInTheDocument();
+
+    rerender(
+      <ProtectedMutationStepUpPanel
+        errorLabel="تعذر الطلب"
+        locale="ar"
+        returnPath="/ar/staff/surveys/synthetic"
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'تتطلب هذه العملية تحققًا إضافيًا من الهوية.',
+    );
+    expect(screen.getByRole('button', { name: 'التحقق عبر Microsoft' })).toBeInTheDocument();
+  });
+
+  it('uses the approved sensitive-action handoff and explicit safe return path', async () => {
+    document.documentElement.dataset['apiBaseUrl'] = 'https://api.example';
+    const startStepUp = vi
+      .spyOn(AdministrationApi.prototype, 'startStepUp')
+      .mockReturnValue(new Promise<string>(() => undefined));
+    render(
+      <ProtectedMutationStepUpPanel
+        errorLabel="Request failed"
+        locale="en"
+        returnPath="/en/staff/qr-sources/source-reference"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Verify with Microsoft' }));
+    await waitFor(() => {
+      expect(startStepUp).toHaveBeenCalledWith(
+        'OTHER_APPROVED_SENSITIVE_ACTION',
+        '/en/staff/qr-sources/source-reference',
+      );
+    });
   });
 });

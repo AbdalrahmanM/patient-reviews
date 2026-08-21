@@ -11,7 +11,11 @@ import Image from 'next/image';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { consumeStepUpCompleteMarker, StepUpButton } from '../../admin/admin-ui';
+import {
+  consumeStepUpCompleteMarker,
+  isStepUpError,
+  ProtectedMutationStepUpPanel,
+} from '../../admin/admin-ui';
 import { type CanonicalQrSourceDetail, SurveyApiError } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
@@ -274,38 +278,12 @@ export const QrDetail = ({
         </div>
       ) : null}
 
-      {error instanceof SurveyApiError && error.kind === 'step-up' ? (
-        <div className="error-banner" role="alert">
-          <p>
-            {locale === 'en'
-              ? 'Additional verification is required. No QR binding was applied.'
-              : locale === 'tr'
-                ? 'Ek doğrulama gerekli. QR bağlaması uygulanmadı.'
-                : 'يلزم تحقق إضافي. لم يتم تطبيق ربط QR.'}
-          </p>
-
-          <StepUpButton
-            actionLabel={
-              locale === 'en'
-                ? 'Continue to verification'
-                : locale === 'tr'
-                  ? 'Doğrulamaya devam et'
-                  : 'متابعة التحقق'
-            }
-            errorLabel={messages.error}
-            messages={{
-              networkError: messages.error,
-              stepUpAction:
-                locale === 'en'
-                  ? 'Continue to verification'
-                  : locale === 'tr'
-                    ? 'Doğrulamaya devam et'
-                    : 'متابعة التحقق',
-            }}
-            purpose="OTHER_APPROVED_SENSITIVE_ACTION"
-            returnPath={`/${locale}/staff/qr-sources/${sourceReference}`}
-          />
-        </div>
+      {isStepUpError(error) ? (
+        <ProtectedMutationStepUpPanel
+          errorLabel={messages.error}
+          locale={locale}
+          returnPath={`/${locale}/staff/qr-sources/${sourceReference}`}
+        />
       ) : error === undefined ? null : (
         <div className="error-banner" role="alert">
           {messages.error}
@@ -394,8 +372,8 @@ export const QrDetail = ({
                   void api
                     .transition(source.reference, 'activate', 'ADMINISTRATIVE', source.version)
                     .then(load)
-                    .catch(() => {
-                      setError(true);
+                    .catch((caught: unknown) => {
+                      setError(caught);
                     })
                 }
               >
@@ -409,8 +387,8 @@ export const QrDetail = ({
                     void api
                       .transition(source.reference, 'suspend', 'ADMINISTRATIVE', source.version)
                       .then(load)
-                      .catch(() => {
-                        setError(true);
+                      .catch((caught: unknown) => {
+                        setError(caught);
                       });
                 }}
               >
@@ -423,8 +401,8 @@ export const QrDetail = ({
                   void api
                     .transition(source.reference, 'reactivate', 'ADMINISTRATIVE', source.version)
                     .then(load)
-                    .catch(() => {
-                      setError(true);
+                    .catch((caught: unknown) => {
+                      setError(caught);
                     })
                 }
               >
@@ -444,8 +422,8 @@ export const QrDetail = ({
                       void api
                         .rotate(source.reference, source.version)
                         .then(load)
-                        .catch(() => {
-                          setError(true);
+                        .catch((caught: unknown) => {
+                          setError(caught);
                         });
                   }}
                 >
@@ -458,8 +436,8 @@ export const QrDetail = ({
                       void api
                         .transition(source.reference, 'retire', 'ADMINISTRATIVE', source.version)
                         .then(load)
-                        .catch(() => {
-                          setError(true);
+                        .catch((caught: unknown) => {
+                          setError(caught);
                         });
                   }}
                 >

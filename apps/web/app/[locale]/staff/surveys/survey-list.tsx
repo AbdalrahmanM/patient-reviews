@@ -5,6 +5,7 @@ import { Button, LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { isStepUpError, ProtectedMutationStepUpPanel } from '../admin/admin-ui';
 import { SurveyApiError } from '../survey-api';
 import { useSurveyContext } from '../survey-shell';
 
@@ -17,6 +18,7 @@ export const SurveyList = (): ReactElement => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<SurveyCategory | ''>('');
   const [notice, setNotice] = useState('');
+  const [mutationError, setMutationError] = useState<unknown>();
   const loadRevision = useRef(0);
   const load = useCallback(async (): Promise<void> => {
     const revision = loadRevision.current + 1;
@@ -78,14 +80,15 @@ export const SurveyList = (): ReactElement => {
                 className="admin-button-danger"
                 onClick={() => {
                   if (!window.confirm(messages.removalConfirm)) return;
+                  setMutationError(undefined);
                   void api
                     .removeSurvey(survey.reference, survey.version)
                     .then(async () => {
                       setNotice(messages.removalSuccess);
                       await load();
                     })
-                    .catch(() => {
-                      setState('error');
+                    .catch((caught: unknown) => {
+                      setMutationError(caught);
                     });
                 }}
               >
@@ -154,6 +157,17 @@ export const SurveyList = (): ReactElement => {
         {notice === '' ? null : (
           <p className="success-banner" role="status">
             {notice}
+          </p>
+        )}
+        {mutationError === undefined ? null : isStepUpError(mutationError) ? (
+          <ProtectedMutationStepUpPanel
+            errorLabel={messages.error}
+            locale={locale}
+            returnPath={`/${locale}/staff/surveys`}
+          />
+        ) : (
+          <p className="error-banner" role="alert">
+            {messages.error}
           </p>
         )}
         {state === 'loading' ? (
