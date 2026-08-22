@@ -267,6 +267,77 @@ describe('survey administration components', () => {
       'href',
       `/en/staff/surveys/${surveyReference}?roomExperience=1`,
     );
+    expect(context.api.qrSources).toHaveBeenCalledWith('?limit=50');
+    expect(context.api.qrSources).not.toHaveBeenCalledWith(expect.stringContaining('limit=100'));
+  });
+
+  it('loads Room distributions beyond the first 50 QR sources without duplicates', async () => {
+    const laterRoomReference = '88888888-8888-4888-8888-888888888899';
+    const laterSource = {
+      reference: '77777777-7777-4777-8777-777777777799',
+      machineCode: 'room_399',
+      status: 'ACTIVE' as const,
+      version: 1,
+      currentPlacement: {
+        contextReference: laterRoomReference,
+        contextType: 'ROOM' as const,
+        placedAt: new Date(),
+      },
+      currentBinding: {
+        surveyVersionReference: publishedReference,
+        boundAt: new Date(),
+        context: {},
+      },
+    };
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      ...laterSource,
+      currentBinding: undefined,
+      machineCode: `unbound_${String(index)}`,
+      reference: `77777777-7777-4777-8777-${String(index).padStart(12, '0')}`,
+    }));
+    const qrSources = vi
+      .fn()
+      .mockResolvedValueOnce({ items: firstPage, nextCursor: firstPage[49]?.reference })
+      .mockResolvedValueOnce({ items: [laterSource, laterSource] });
+    context.api = {
+      surveys: vi.fn().mockResolvedValue({
+        items: [
+          {
+            ...survey,
+            machineCode: 'room_experience_01',
+            latestPublishedVersionReference: publishedReference,
+          },
+        ],
+      }),
+      qrSources,
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          reference: laterRoomReference,
+          type: 'ROOM',
+          code: 'room_399',
+          label: 'Room 399',
+          displayCode: '399',
+          path: 'Room 399',
+          active: true,
+          nameAr: '399',
+          nameEn: 'Room 399',
+          nameTr: 'Oda 399',
+          version: 1,
+        },
+      ]),
+    };
+
+    render(<RoomSurveyList />);
+
+    expect(await screen.findByText('399')).toBeInTheDocument();
+    expect(screen.getByText('Room distributions').nextElementSibling).toHaveTextContent('1');
+    expect(qrSources).toHaveBeenNthCalledWith(1, '?limit=50');
+    expect(qrSources).toHaveBeenNthCalledWith(
+      2,
+      `?limit=50&cursor=${encodeURIComponent(firstPage[49]?.reference ?? '')}`,
+    );
+    expect(qrSources).not.toHaveBeenCalledWith(expect.stringContaining('limit=100'));
+    expect(qrSources).toHaveBeenCalledTimes(2);
   });
 
   it('keeps archived survey removal in place and offers step-up without replay', async () => {

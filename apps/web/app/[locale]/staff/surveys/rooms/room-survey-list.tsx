@@ -9,7 +9,28 @@ import { LoadingIndicator, Surface } from '@medar/ui';
 import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 
+import type { SurveyAdministrationApi } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
+
+const loadQrSources = async (
+  api: Pick<SurveyAdministrationApi, 'qrSources'>,
+): Promise<readonly QrSourceSummaryContract[]> => {
+  const sources = new Map<string, QrSourceSummaryContract>();
+  const cursors = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await api.qrSources(
+      `?limit=50${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
+    );
+    page.items.forEach((source) => sources.set(source.reference, source));
+    cursor = page.nextCursor;
+    if (cursor !== undefined && cursors.has(cursor)) {
+      throw new Error('QR source pagination cursor repeated');
+    }
+    if (cursor !== undefined) cursors.add(cursor);
+  } while (cursor !== undefined);
+  return [...sources.values()];
+};
 
 export const RoomSurveyList = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
@@ -21,14 +42,14 @@ export const RoomSurveyList = (): ReactElement => {
   useEffect(() => {
     void Promise.all([
       api.surveys('?status=ACTIVE&limit=100'),
-      api.qrSources('?limit=100'),
+      loadQrSources(api),
       api.governedContexts(locale),
     ])
       .then(([surveyPage, sourcePage, contextPage]) => {
         setSurveys(
           surveyPage.items.filter((survey) => survey.machineCode.startsWith('room_experience_')),
         );
-        setSources(sourcePage.items);
+        setSources(sourcePage);
         setContexts(contextPage);
         setLoading(false);
       })
