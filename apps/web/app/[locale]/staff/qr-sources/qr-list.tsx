@@ -165,6 +165,29 @@ export const QrList = (): ReactElement => {
           {text.edit}
         </Button>
       </div>
+      <Surface className="mt-5">
+        <h2>
+          {locale === 'tr'
+            ? 'Oda QR ve değerlendirme yönetimi'
+            : locale === 'ar'
+              ? 'إدارة QR وتقييمات الغرف'
+              : 'Room QR & survey management'}
+        </h2>
+        <p>
+          {locale === 'tr'
+            ? 'Oda hiyerarşisini, sabit QR kodlarını ve aynı anketin seçili odalara dağıtımını birlikte yönetin.'
+            : locale === 'ar'
+              ? 'أدر تسلسل الغرف ورموز QR الثابتة وتوزيع الاستبيان نفسه على الغرف المحددة.'
+              : 'Manage the Room hierarchy, stable QR codes, and distribution of one survey to selected Rooms.'}
+        </p>
+        <a className="primary-link" href={`/${locale}/staff/qr-sources/organization`}>
+          {locale === 'tr'
+            ? 'Oda QR ve değerlendirme yönetimini aç'
+            : locale === 'ar'
+              ? 'فتح إدارة QR وتقييمات الغرف'
+              : 'Open Room QR & survey management'}
+        </a>
+      </Surface>
       <Surface className="filter-surface">
         <p>
           {locale === 'en'

@@ -447,6 +447,50 @@ export class PrismaResponseRepository implements ResponseRepository {
       ...(query.classification === 'LOW_SCORE' ? { followUpCase: { isNot: null } } : {}),
       ...(query.priority === undefined ? {} : { followUpCase: { priority: query.priority } }),
       ...(query.status === undefined ? {} : { followUpCase: { status: query.status } }),
+      AND: [
+        ...(query.buildingReference === undefined
+          ? []
+          : [
+              {
+                contextSnapshot: {
+                  is: {
+                    nodes: {
+                      some: {
+                        contextReference: query.buildingReference,
+                        role: 'BUILDING' as const,
+                      },
+                    },
+                  },
+                },
+              },
+            ]),
+        ...(query.floorReference === undefined
+          ? []
+          : [
+              {
+                contextSnapshot: {
+                  is: {
+                    nodes: {
+                      some: { contextReference: query.floorReference, role: 'FLOOR' as const },
+                    },
+                  },
+                },
+              },
+            ]),
+        ...(query.roomReference === undefined
+          ? []
+          : [
+              {
+                contextSnapshot: {
+                  is: {
+                    nodes: {
+                      some: { contextReference: query.roomReference, role: 'ROOM' as const },
+                    },
+                  },
+                },
+              },
+            ]),
+      ],
       ...(global
         ? {}
         : {
@@ -504,7 +548,37 @@ export class PrismaResponseRepository implements ResponseRepository {
         floorReference: string | null;
         locationReference: string | null;
       };
-      contextSnapshot: Parameters<typeof snapshotAuthorizationScope>[0];
+      contextSnapshot: null | {
+        ownershipAssignmentId: string | null;
+        schemaVersion: number;
+        nodes: readonly {
+          contextReference: string;
+          contextType:
+            | 'HOSPITAL'
+            | 'BUILDING'
+            | 'DEPARTMENT'
+            | 'CLINIC'
+            | 'FLOOR'
+            | 'ROOM'
+            | 'SERVICE_POINT'
+            | 'UNIT'
+            | 'LOCATION';
+          displayCode: string | null;
+          machineCode: string;
+          nameAr: string | null;
+          nameEn: string | null;
+          nameTr: string | null;
+          sequence: number;
+          role:
+            | 'HOSPITAL'
+            | 'BUILDING'
+            | 'FLOOR'
+            | 'ROOM'
+            | 'SERVICE_POINT'
+            | 'PRIMARY_OWNER'
+            | 'LEGACY_CONTEXT';
+        }[];
+      };
       surveyVersion: {
         versionNumber: number;
         translations: readonly { locale: Locale; title: string }[];
@@ -522,6 +596,33 @@ export class PrismaResponseRepository implements ResponseRepository {
     const ratings = item.answers.flatMap((answer) =>
       answer.ratingValue === null ? [] : [answer.ratingValue],
     );
+    const snapshotNode = (
+      role: 'HOSPITAL' | 'BUILDING' | 'FLOOR' | 'ROOM',
+    ): NonNullable<EvaluationSummary['physicalContext']>['room'] => {
+      const node = item.contextSnapshot?.nodes.find((entry) => entry.role === role);
+      if (node === undefined) return undefined;
+      const label =
+        locale === 'ar'
+          ? (node.nameAr ?? node.nameTr ?? node.machineCode)
+          : locale === 'en'
+            ? (node.nameEn ?? node.nameTr ?? node.machineCode)
+            : (node.nameTr ?? node.machineCode);
+      return {
+        reference: node.contextReference,
+        label,
+        ...(node.displayCode === null ? {} : { displayCode: node.displayCode }),
+      };
+    };
+    const hospital = snapshotNode('HOSPITAL');
+    const building = snapshotNode('BUILDING');
+    const floor = snapshotNode('FLOOR');
+    const room = snapshotNode('ROOM');
+    const physicalContext = {
+      ...(hospital === undefined ? {} : { hospital }),
+      ...(building === undefined ? {} : { building }),
+      ...(floor === undefined ? {} : { floor }),
+      ...(room === undefined ? {} : { room }),
+    };
     return {
       reference: item.publicReference,
       category: item.surveyVersion.surveyTemplate.category,
@@ -547,6 +648,7 @@ export class PrismaResponseRepository implements ResponseRepository {
       surveyMachineCode: item.surveyVersion.surveyTemplate.machineCode,
       surveyTitle: translation?.title ?? item.surveyVersion.surveyTemplate.machineCode,
       surveyVersion: item.surveyVersion.versionNumber,
+      ...(Object.keys(physicalContext).length === 0 ? {} : { physicalContext }),
       ...(ratings.length === 0 ? {} : { lowestRating: Math.min(...ratings) }),
       ...(item.followUpCase === null
         ? {}

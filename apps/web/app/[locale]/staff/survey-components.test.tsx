@@ -15,6 +15,7 @@ import { QrList } from './qr-sources/qr-list';
 import { SurveyApiError, type SurveyAdministrationApi } from './survey-api';
 import { SurveyEditor } from './surveys/[surveyReference]/survey-editor';
 import NewSurveyPage from './surveys/new/page';
+import { RoomSurveyList } from './surveys/rooms/room-survey-list';
 import { SurveyList } from './surveys/survey-list';
 
 const context: {
@@ -173,6 +174,10 @@ describe('survey administration components', () => {
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
     expect(screen.getAllByRole('button', { name: 'Delete permanently' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Create survey' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Room experience surveys' })).toHaveAttribute(
+      'href',
+      '/en/staff/surveys/rooms',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
     await waitFor(() => {
       expect(removeSurvey).toHaveBeenCalledWith(archived.reference, archived.version);
@@ -181,6 +186,87 @@ describe('survey administration components', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'absent' } });
     expect(screen.getByText('No active surveys match these filters.')).toBeInTheDocument();
     expect(screen.getByText('No archived surveys match these filters.')).toBeInTheDocument();
+  });
+  it('shows one Room survey serving multiple Room QR sources', async () => {
+    const roomSurvey = {
+      ...survey,
+      machineCode: 'room_experience_01',
+      latestPublishedVersionReference: publishedReference,
+    };
+    context.api = {
+      surveys: vi.fn().mockResolvedValue({ items: [roomSurvey] }),
+      qrSources: vi.fn().mockResolvedValue({
+        items: [
+          {
+            reference: '77777777-7777-4777-8777-777777777771',
+            machineCode: 'room_301',
+            status: 'ACTIVE',
+            version: 1,
+            currentPlacement: {
+              contextReference: '88888888-8888-4888-8888-888888888881',
+              contextType: 'ROOM',
+              placedAt: new Date(),
+            },
+            currentBinding: {
+              surveyVersionReference: publishedReference,
+              boundAt: new Date(),
+              context: {},
+            },
+          },
+          {
+            reference: '77777777-7777-4777-8777-777777777772',
+            machineCode: 'room_302',
+            status: 'ACTIVE',
+            version: 1,
+            currentPlacement: {
+              contextReference: '88888888-8888-4888-8888-888888888882',
+              contextType: 'ROOM',
+              placedAt: new Date(),
+            },
+            currentBinding: {
+              surveyVersionReference: publishedReference,
+              boundAt: new Date(),
+              context: {},
+            },
+          },
+        ],
+      }),
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          reference: '88888888-8888-4888-8888-888888888881',
+          type: 'ROOM',
+          code: 'room_301',
+          label: 'Room 301',
+          displayCode: '301',
+          path: 'Room 301',
+          active: true,
+          nameAr: '301',
+          nameEn: 'Room 301',
+          nameTr: 'Oda 301',
+          version: 1,
+        },
+        {
+          reference: '88888888-8888-4888-8888-888888888882',
+          type: 'ROOM',
+          code: 'room_302',
+          label: 'Room 302',
+          displayCode: '302',
+          path: 'Room 302',
+          active: true,
+          nameAr: '302',
+          nameEn: 'Room 302',
+          nameTr: 'Oda 302',
+          version: 1,
+        },
+      ]),
+    };
+    render(<RoomSurveyList />);
+    expect(await screen.findByRole('heading', { name: 'room_experience_01' })).toBeInTheDocument();
+    expect(screen.getByText('301 · 302')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit questions' })).toHaveAttribute(
+      'href',
+      `/en/staff/surveys/${surveyReference}?roomExperience=1`,
+    );
   });
 
   it('keeps archived survey removal in place and offers step-up without replay', async () => {

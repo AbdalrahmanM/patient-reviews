@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CaseDetailView } from './[caseReference]/case-detail';
 import { CaseApiError, type CaseAdministrationApi } from './case-api';
 import { CaseList } from './case-list';
+import { EvaluationDetailView } from './evaluations/[responseReference]/evaluation-detail';
 
 const reference = '11111111-1111-4111-8111-111111111111';
 const responseReference = '22222222-2222-4222-8222-222222222222';
@@ -79,6 +80,41 @@ describe('case queue', () => {
     expect(within(link).getByRole('heading', { name: 'Pilot survey' })).toBeInTheDocument();
     expect(screen.queryByText('internal-department-id')).not.toBeInTheDocument();
   });
+  it('renders immutable Room context and sends the administration-safe Room filter', async () => {
+    const roomReference = '33333333-3333-4333-8333-333333333333';
+    const evaluations = vi.fn().mockResolvedValue({
+      items: [
+        {
+          reference: responseReference,
+          category: 'SERVICE',
+          classification: 'NORMAL',
+          receivedAt: item.createdAt,
+          scope: {},
+          surveyMachineCode: 'room_experience_01',
+          surveyTitle: 'Room experience',
+          surveyVersion: 1,
+          physicalContext: {
+            building: { reference: reference, label: 'Building A', displayCode: 'A' },
+            floor: {
+              reference: '44444444-4444-4444-8444-444444444444',
+              label: 'Floor 3',
+              displayCode: '3',
+            },
+            room: { reference: roomReference, label: 'Room 303', displayCode: '303' },
+          },
+        },
+      ],
+    });
+    context.api = { evaluations };
+    render(<CaseList />);
+    expect(await screen.findByText(/Room 303 · Building A · 3/u)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Room'), { target: { value: roomReference } });
+    await waitFor(() => {
+      expect(evaluations).toHaveBeenLastCalledWith(
+        expect.stringContaining(`roomReference=${roomReference}`),
+      );
+    });
+  });
   it('renders empty, safe error, retry, and forbidden states', async () => {
     context.api = { evaluations: vi.fn().mockResolvedValue({ items: [] }) };
     const view = render(<CaseList />);
@@ -103,6 +139,43 @@ describe('case queue', () => {
         name: locale === 'tr' ? 'Değerlendirmeler' : locale === 'ar' ? 'التقييمات' : 'Evaluations',
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('evaluation detail', () => {
+  it('shows Hospital, Building, Floor, and Room from the immutable response snapshot', async () => {
+    context.api = {
+      evaluation: vi.fn().mockResolvedValue({
+        reference: responseReference,
+        category: 'SERVICE',
+        classification: 'NORMAL',
+        receivedAt: item.createdAt,
+        scope: {},
+        surveyMachineCode: 'room_experience_01',
+        surveyTitle: 'Room experience',
+        surveyVersion: 1,
+        submittedLocale: 'tr',
+        answers: [],
+        physicalContext: {
+          hospital: { reference, label: 'Medar Hospital' },
+          building: { reference: '33333333-3333-4333-8333-333333333333', label: 'Building A' },
+          floor: {
+            reference: '44444444-4444-4444-8444-444444444444',
+            label: 'Floor 3',
+            displayCode: '3',
+          },
+          room: {
+            reference: '55555555-5555-4555-8555-555555555555',
+            label: 'Room 303',
+            displayCode: '303',
+          },
+        },
+      }),
+    };
+    render(<EvaluationDetailView responseReference={responseReference} />);
+    expect(await screen.findByRole('heading', { name: 'Physical context' })).toBeInTheDocument();
+    expect(screen.getByText('303')).toBeInTheDocument();
+    expect(screen.getByText('Medar Hospital')).toBeInTheDocument();
   });
 });
 

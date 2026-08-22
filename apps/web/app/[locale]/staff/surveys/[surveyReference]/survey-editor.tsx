@@ -177,6 +177,15 @@ export const SurveyEditor = ({
       </Surface>
     );
   const historyReference = survey.latestPublishedVersionReference ?? survey.draftVersionReference;
+  const roomExperience = survey.machineCode.startsWith('room_experience_');
+  const returnTo =
+    typeof window === 'undefined'
+      ? undefined
+      : new URLSearchParams(window.location.search).get('returnTo');
+  const distributionHref =
+    returnTo?.startsWith(`/${locale}/staff/qr-sources/organization`) === true
+      ? returnTo
+      : `/${locale}/staff/qr-sources/organization${survey.latestPublishedVersionReference === undefined ? '' : `?surveyVersionReference=${encodeURIComponent(survey.latestPublishedVersionReference)}`}`;
   return (
     <div>
       <div className="page-heading">
@@ -191,6 +200,15 @@ export const SurveyEditor = ({
           </p>
         </div>
         <div className="button-row">
+          {roomExperience && survey.latestPublishedVersionReference !== undefined ? (
+            <a className="primary-link" href={distributionHref}>
+              {locale === 'tr'
+                ? 'Oda dağıtımını yönet'
+                : locale === 'ar'
+                  ? 'إدارة توزيع الغرف'
+                  : 'Manage room distribution'}
+            </a>
+          ) : null}
           {historyReference === undefined ? null : (
             <a
               className="secondary-link"
@@ -223,6 +241,24 @@ export const SurveyEditor = ({
           ) : null}
         </div>
       </div>
+      {roomExperience ? (
+        <Surface className="workflow-nav">
+          <h2>
+            {locale === 'tr'
+              ? 'Oda değerlendirme anketini hazırlayın'
+              : locale === 'ar'
+                ? 'إعداد استبيان تقييم الغرف'
+                : 'Prepare the Room experience survey'}
+          </h2>
+          <p>
+            {locale === 'tr'
+              ? 'Soruları burada ekleyin ve sıralayın; TR / AR / EN metinlerini, soru türünü, zorunluluğu, puan etiketlerini ve düşük puan kuralını mevcut editörle yönetin. Hazırlığı doğrulayıp yayımladıktan sonra aynı sürümü seçili odalara dağıtın.'
+              : locale === 'ar'
+                ? 'أضف الأسئلة ورتبها هنا، وأدر نصوص TR / AR / EN ونوع السؤال والإلزام وتسميات التقييم وقاعدة التقييم المنخفض بالمحرر الحالي. تحقق من الجاهزية وانشر، ثم وزّع الإصدار نفسه على الغرف المحددة.'
+                : 'Add and reorder questions here; manage TR / AR / EN text, question type, required state, rating labels, and low-rating rules in the existing editor. Validate and publish, then distribute the same version to selected Rooms.'}
+          </p>
+        </Surface>
+      ) : null}
       {notice === '' ? null : (
         <div className="success-banner" role="status">
           {notice}

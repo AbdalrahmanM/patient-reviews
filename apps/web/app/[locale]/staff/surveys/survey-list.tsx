@@ -115,9 +115,18 @@ export const SurveyList = (): ReactElement => {
                 : 'Manage drafts and immutable published versions.'}
           </p>
         </div>
-        <a className="primary-link" href={`/${locale}/staff/surveys/new`}>
-          {messages.createSurvey}
-        </a>
+        <div className="button-row">
+          <a className="primary-link" href={`/${locale}/staff/surveys/new`}>
+            {messages.createSurvey}
+          </a>
+          <a className="secondary-link" href={`/${locale}/staff/surveys/rooms`}>
+            {locale === 'tr'
+              ? 'Oda değerlendirme anketleri'
+              : locale === 'ar'
+                ? 'استبيانات تقييم الغرف'
+                : 'Room experience surveys'}
+          </a>
+        </div>
       </div>
       <Surface className="filter-surface">
         <form

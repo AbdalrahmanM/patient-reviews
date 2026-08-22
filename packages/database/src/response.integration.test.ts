@@ -404,7 +404,40 @@ describe('PostgreSQL Phase 5A response persistence', () => {
     expect(ownerAPage.items.map((item) => item.reference)).toContain(result.publicReference);
     expect(ownerBPage.items.map((item) => item.reference)).not.toContain(result.publicReference);
     expect(floorContextPage.items.map((item) => item.reference)).toContain(result.publicReference);
+    expect(
+      ownerAPage.items.find((item) => item.reference === result.publicReference)?.physicalContext,
+    ).toMatchObject({
+      building: { reference: building.administrationReference },
+      floor: { reference: floor.administrationReference },
+      hospital: { reference: hospital.administrationReference },
+      room: { reference: room.administrationReference },
+    });
+    const roomFiltered = await repository.listEvaluations(
+      { limit: 100, roomReference: room.administrationReference },
+      [],
+      true,
+      true,
+      'en',
+    );
+    const anotherRoomReference = randomUUID();
+    const otherRoomFiltered = await repository.listEvaluations(
+      { limit: 100, roomReference: anotherRoomReference },
+      [],
+      true,
+      true,
+      'en',
+    );
+    expect(roomFiltered.items.map((item) => item.reference)).toContain(result.publicReference);
+    expect(otherRoomFiltered.items.map((item) => item.reference)).not.toContain(
+      result.publicReference,
+    );
     await expect(repository.findEvaluation(result.publicReference, 'en')).resolves.toMatchObject({
+      physicalContext: {
+        building: { reference: building.administrationReference },
+        floor: { reference: floor.administrationReference },
+        hospital: { reference: hospital.administrationReference },
+        room: { reference: room.administrationReference },
+      },
       scope: {
         contextIds: [
           hospital.administrationReference,

@@ -13,13 +13,27 @@ export default function Page(): ReactElement {
   const [category, setCategory] = useState<SurveyCategory>('SERVICE');
   const [error, setError] = useState<'duplicate' | 'generic' | undefined>();
   const [busy, setBusy] = useState(false);
+  const roomExperience =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('roomExperience') === '1';
+  const returnTo =
+    typeof window === 'undefined'
+      ? undefined
+      : new URLSearchParams(window.location.search).get('returnTo');
   const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
       const created = await api.createSurvey(machineCode, category);
-      window.location.assign(`/${locale}/staff/surveys/${created.reference}`);
+      const editor = new URL(
+        `/${locale}/staff/surveys/${created.reference}`,
+        window.location.origin,
+      );
+      if (roomExperience) editor.searchParams.set('roomExperience', '1');
+      if (returnTo?.startsWith(`/${locale}/staff/qr-sources/organization`) === true)
+        editor.searchParams.set('returnTo', returnTo);
+      window.location.assign(`${editor.pathname}${editor.search}`);
     } catch (caught: unknown) {
       setError(
         caught instanceof SurveyApiError && caught.kind === 'duplicate' ? 'duplicate' : 'generic',
@@ -33,6 +47,15 @@ export default function Page(): ReactElement {
         <div>
           <p className="experience-kicker">{messages.surveys}</p>
           <h1>{messages.createSurvey}</h1>
+          {roomExperience ? (
+            <p>
+              {locale === 'tr'
+                ? 'Oda değerlendirme anketini oluşturduktan sonra mevcut editörde TR / AR / EN sorularını hazırlayın, doğrulayın ve yayımlayın.'
+                : locale === 'ar'
+                  ? 'بعد إنشاء استبيان تقييم الغرف، أضف أسئلة TR / AR / EN في المحرر الحالي ثم تحقق منها وانشرها.'
+                  : 'After creation, use the existing editor to author, validate, and publish TR / AR / EN Room questions.'}
+            </p>
+          ) : null}
         </div>
       </div>
       <Surface>
@@ -43,6 +66,7 @@ export default function Page(): ReactElement {
               autoComplete="off"
               pattern="[a-z][a-z0-9_]{2,79}"
               required
+              placeholder={roomExperience ? 'room_experience_' : undefined}
               value={machineCode}
               onChange={(event) => {
                 setMachineCode(event.target.value);

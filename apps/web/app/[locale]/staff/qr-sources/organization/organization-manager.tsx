@@ -224,6 +224,12 @@ const translations = {
     willReplace: 'Will be replaced',
     confirmReplacement: 'Replace the current Survey binding for the indicated Rooms?',
     duplicateQr: 'An operational QR code already exists for this room.',
+    roomSurvey: 'Room experience',
+    createOrSelect: 'Create or select room survey',
+    createRoomSurvey: 'Create new Room Survey',
+    manageRoomSurveys: 'Manage Room Surveys',
+    workflow:
+      '1. Define rooms · 2. Create Room QR codes · 3. Create or select a room experience survey · 4. Prepare and publish questions · 5. Distribute to selected rooms',
   },
   tr: {
     title: 'Organizasyon ve Konumlar',
@@ -284,6 +290,12 @@ const translations = {
     willReplace: 'Değiştirilecek',
     confirmReplacement: 'Belirtilen Odaların mevcut Anket bağlantıları değiştirilsin mi?',
     duplicateQr: 'Bu oda için zaten kullanılabilir bir QR kodu var.',
+    roomSurvey: 'Oda değerlendirmesi',
+    createOrSelect: 'Oda değerlendirmesi oluştur veya seç',
+    createRoomSurvey: 'Yeni Oda değerlendirme anketi oluştur',
+    manageRoomSurveys: 'Oda değerlendirme anketlerini yönet',
+    workflow:
+      '1. Odaları tanımlayın · 2. Oda QR kodlarını oluşturun · 3. Oda değerlendirme anketini oluşturun veya seçin · 4. Soruları hazırlayın ve yayımlayın · 5. Anketi seçili odalara dağıtın',
   },
   ar: {
     title: 'التنظيم والمواقع',
@@ -343,6 +355,12 @@ const translations = {
     willReplace: 'سيتم الاستبدال',
     confirmReplacement: 'هل تريد استبدال ربط الاستبيان الحالي للغرف المحددة؟',
     duplicateQr: 'يوجد بالفعل رمز QR تشغيلي لهذه الغرفة.',
+    roomSurvey: 'تقييم الغرف',
+    createOrSelect: 'إنشاء أو اختيار تقييم الغرف',
+    createRoomSurvey: 'إنشاء استبيان تقييم غرف جديد',
+    manageRoomSurveys: 'إدارة استبيانات تقييم الغرف',
+    workflow:
+      '1. عرّف الغرف · 2. أنشئ رموز QR للغرف · 3. أنشئ أو اختر استبيان تقييم الغرف · 4. أضف الأسئلة وانشر الاستبيان · 5. وزّع الاستبيان على الغرف المحددة',
   },
 } as const;
 
@@ -400,8 +418,18 @@ export const OrganizationManager = (): ReactElement => {
   const [stepUpComplete] = useState(consumeStepUpCompleteMarker);
   const [items, setItems] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const requestedFloor =
+    typeof window === 'undefined'
+      ? undefined
+      : (new URLSearchParams(window.location.search).get('floorReference') ?? undefined);
+  const requestedSurveyVersion =
+    typeof window === 'undefined'
+      ? undefined
+      : (new URLSearchParams(window.location.search).get('surveyVersionReference') ?? undefined);
   const [selectedRef, setSelectedRef] = useState<string | undefined>(
-    restoredBulkQrWorkflow?.floorReference ?? restoredBulkSurveyBindingWorkflow?.floorReference,
+    restoredBulkQrWorkflow?.floorReference ??
+      restoredBulkSurveyBindingWorkflow?.floorReference ??
+      requestedFloor,
   );
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<Mode>('detail');
@@ -425,7 +453,7 @@ export const OrganizationManager = (): ReactElement => {
     new Set(restoredBulkSurveyBindingWorkflow?.roomReferences ?? []),
   );
   const [bindingSurveyVersion, setBindingSurveyVersion] = useState(
-    restoredBulkSurveyBindingWorkflow?.surveyVersionReference ?? '',
+    restoredBulkSurveyBindingWorkflow?.surveyVersionReference ?? requestedSurveyVersion ?? '',
   );
   const [bindingPreview, setBindingPreview] = useState<BulkRoomSurveyBindingPreview | undefined>(
     restoredBulkSurveyBindingWorkflow?.preview,
@@ -482,7 +510,11 @@ export const OrganizationManager = (): ReactElement => {
       .surveys('?status=ACTIVE&limit=50')
       .then((page) => {
         setPublishedSurveys(
-          page.items.filter((survey) => survey.latestPublishedVersionReference !== undefined),
+          page.items.filter(
+            (survey) =>
+              survey.machineCode.startsWith('room_experience_') &&
+              survey.latestPublishedVersionReference !== undefined,
+          ),
         );
       })
       .catch(() => {
@@ -1259,6 +1291,22 @@ export const OrganizationManager = (): ReactElement => {
                       returnPath={`/${locale}/staff/qr-sources/organization`}
                     />
                   ) : null}
+                  <section className="context-section" aria-labelledby="room-survey-heading">
+                    <h3 id="room-survey-heading">{t.roomSurvey}</h3>
+                    <p>{t.workflow}</p>
+                    <h4>{t.createOrSelect}</h4>
+                    <div className="button-row">
+                      <a
+                        className="primary-link"
+                        href={`/${locale}/staff/surveys/new?roomExperience=1&returnTo=${encodeURIComponent(`/${locale}/staff/qr-sources/organization?floorReference=${selected.reference}`)}`}
+                      >
+                        {t.createRoomSurvey}
+                      </a>
+                      <a className="secondary-link" href={`/${locale}/staff/surveys/rooms`}>
+                        {t.manageRoomSurveys}
+                      </a>
+                    </div>
+                  </section>
                   <h3>{t.bindSurvey}</h3>
                   <div className="bulk-room-selection">
                     {items

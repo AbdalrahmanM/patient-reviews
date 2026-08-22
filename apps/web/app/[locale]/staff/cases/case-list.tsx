@@ -3,6 +3,7 @@ import type {
   CasePriority,
   CaseStatus,
   EvaluationClassification,
+  EvaluationPhysicalContextNode,
   EvaluationPage,
 } from '@medar/types';
 import { caseStatuses } from '@medar/types';
@@ -25,6 +26,10 @@ const copy = {
     survey: 'Survey',
     submitted: 'Submitted',
     classification: 'Classification',
+    building: 'Building',
+    floor: 'Floor',
+    room: 'Room',
+    location: 'Room context',
     summary: 'Review every evaluation with clear priority, status, and follow-up context.',
   },
   tr: {
@@ -37,6 +42,10 @@ const copy = {
     survey: 'Anket',
     submitted: 'Gönderim',
     classification: 'Sınıflandırma',
+    building: 'Bina',
+    floor: 'Kat',
+    room: 'Oda',
+    location: 'Oda bağlamı',
     summary: 'Her değerlendirmeyi öncelik, durum ve takip bağlamıyla inceleyin.',
   },
   ar: {
@@ -49,6 +58,10 @@ const copy = {
     survey: 'الاستبيان',
     submitted: 'وقت الإرسال',
     classification: 'التصنيف',
+    building: 'المبنى',
+    floor: 'الطابق',
+    room: 'الغرفة',
+    location: 'سياق الغرفة',
     summary: 'راجع كل تقييم مع عرض واضح للأولوية والحالة وسياق المتابعة.',
   },
 } as const;
@@ -64,6 +77,10 @@ export const CaseList = ({
   const [classification, setClassification] = useState<EvaluationClassification | ''>('');
   const [priority, setPriority] = useState<CasePriority | ''>('');
   const [status, setStatus] = useState<CaseStatus | ''>('');
+  const [buildingReference, setBuildingReference] = useState('');
+  const [floorReference, setFloorReference] = useState('');
+  const [roomReference, setRoomReference] = useState('');
+  const [contextOptions, setContextOptions] = useState<EvaluationPage['items']>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'denied' | 'error'>('loading');
   const load = useCallback(
     (cursor?: string) => {
@@ -74,6 +91,9 @@ export const CaseList = ({
         ...(classification ? { classification } : {}),
         ...(priority ? { priority } : {}),
         ...(status ? { status } : {}),
+        ...(buildingReference ? { buildingReference } : {}),
+        ...(floorReference ? { floorReference } : {}),
+        ...(roomReference ? { roomReference } : {}),
         ...(cursor ? { cursor } : {}),
       });
       void (historical ? api.historicalEvaluations(`?${query}`) : api.evaluations(`?${query}`))
@@ -86,6 +106,8 @@ export const CaseList = ({
                 }
               : result,
           );
+          if (!cursor && buildingReference === '' && floorReference === '' && roomReference === '')
+            setContextOptions(result.items);
           setState('ready');
         })
         .catch((error: unknown) => {
@@ -96,7 +118,56 @@ export const CaseList = ({
           );
         });
     },
-    [api, classification, historical, locale, priority, status],
+    [
+      api,
+      buildingReference,
+      classification,
+      floorReference,
+      historical,
+      locale,
+      priority,
+      roomReference,
+      status,
+    ],
+  );
+  const uniqueNodes = (
+    role: 'building' | 'floor' | 'room',
+  ): readonly EvaluationPhysicalContextNode[] => [
+    ...new Map(
+      contextOptions.flatMap((item) => {
+        const node = item.physicalContext?.[role];
+        return node === undefined ? [] : [[node.reference, node] as const];
+      }),
+    ).values(),
+  ];
+  const contextReference = (
+    item: EvaluationPage['items'][number],
+    role: 'building' | 'floor' | 'room',
+  ): string | undefined => item.physicalContext?.[role]?.reference;
+  const buildings = uniqueNodes('building');
+  const floors = uniqueNodes('floor').filter(
+    (node) =>
+      buildingReference === '' ||
+      contextOptions.some(
+        (item) =>
+          contextReference(item, 'building') === buildingReference &&
+          contextReference(item, 'floor') === node.reference,
+      ),
+  );
+  const rooms = uniqueNodes('room').filter(
+    (node) =>
+      (buildingReference === '' ||
+        contextOptions.some(
+          (item) =>
+            contextReference(item, 'building') === buildingReference &&
+            contextReference(item, 'room') === node.reference,
+        )) &&
+      (floorReference === '' ||
+        contextOptions.some(
+          (item) =>
+            contextReference(item, 'floor') === floorReference &&
+            contextReference(item, 'room') === node.reference,
+        )),
   );
   useEffect(() => {
     queueMicrotask(() => {
@@ -193,6 +264,57 @@ export const CaseList = ({
               ))}
             </select>
           </label>
+          <label>
+            {t.building}
+            <select
+              value={buildingReference}
+              onChange={(event) => {
+                setBuildingReference(event.target.value);
+                setFloorReference('');
+                setRoomReference('');
+              }}
+            >
+              <option value="">{messages.all}</option>
+              {buildings.map((node) => (
+                <option key={node.reference} value={node.reference}>
+                  {node.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.floor}
+            <select
+              value={floorReference}
+              onChange={(event) => {
+                setFloorReference(event.target.value);
+                setRoomReference('');
+              }}
+            >
+              <option value="">{messages.all}</option>
+              {floors.map((node) => (
+                <option key={node.reference} value={node.reference}>
+                  {node.displayCode ?? node.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.room}
+            <select
+              value={roomReference}
+              onChange={(event) => {
+                setRoomReference(event.target.value);
+              }}
+            >
+              <option value="">{messages.all}</option>
+              {rooms.map((node) => (
+                <option key={node.reference} value={node.reference}>
+                  {node.displayCode ?? node.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <Button type="submit">{messages.applyFilters}</Button>
         </form>
       </Surface>
@@ -237,6 +359,18 @@ export const CaseList = ({
                     )}
                   </div>
                   <h2>{item.surveyTitle}</h2>
+                  {item.physicalContext?.room === undefined ? null : (
+                    <p>
+                      <strong>{t.location}:</strong> {t.room}{' '}
+                      {item.physicalContext.room.displayCode ?? item.physicalContext.room.label}
+                      {item.physicalContext.building === undefined
+                        ? ''
+                        : ` · ${item.physicalContext.building.label}`}
+                      {item.physicalContext.floor === undefined
+                        ? ''
+                        : ` · ${item.physicalContext.floor.displayCode ?? item.physicalContext.floor.label}`}
+                    </p>
+                  )}
                   <dl>
                     <div>
                       <dt>{t.survey}</dt>

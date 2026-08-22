@@ -8,5 +8,8 @@ export class EvaluationListDto {
   @IsOptional() @IsIn(['NORMAL', 'LOW_SCORE']) public classification?: 'NORMAL' | 'LOW_SCORE';
   @IsOptional() @IsIn(['MEDIUM', 'HIGH', 'CRITICAL']) public priority?: CasePriority;
   @IsOptional() @IsIn(caseStatuses) public status?: CaseStatus;
+  @IsOptional() @IsUUID('4') public buildingReference?: string;
+  @IsOptional() @IsUUID('4') public floorReference?: string;
+  @IsOptional() @IsUUID('4') public roomReference?: string;
   @IsOptional() @IsIn(['tr', 'ar', 'en']) public locale: 'tr' | 'ar' | 'en' = 'tr';
 }

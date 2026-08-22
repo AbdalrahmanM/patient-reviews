@@ -5,6 +5,7 @@ import {
   type CasePage,
   type CaseStatus,
   type EvaluationDetail,
+  type EvaluationPhysicalContextNode,
   type EvaluationPage,
 } from '@medar/types';
 
@@ -241,6 +242,22 @@ const parseEvaluationSummary = (value: unknown): EvaluationPage['items'][number]
     ),
   );
   const rawCase = row['followUpCase'] == null ? undefined : object(row['followUpCase']);
+  const rawPhysical = row['physicalContext'] == null ? undefined : object(row['physicalContext']);
+  const physicalNode = (
+    key: 'hospital' | 'building' | 'floor' | 'room',
+  ): EvaluationPhysicalContextNode | undefined => {
+    if (rawPhysical?.[key] == null) return undefined;
+    const node = object(rawPhysical[key]);
+    return {
+      reference: reference(node['reference']),
+      label: string(node['label']),
+      ...(node['displayCode'] == null ? {} : { displayCode: string(node['displayCode']) }),
+    };
+  };
+  const hospital = physicalNode('hospital');
+  const building = physicalNode('building');
+  const floor = physicalNode('floor');
+  const room = physicalNode('room');
   return {
     reference: reference(row['reference']),
     category: choice(row['category'], categories),
@@ -250,6 +267,16 @@ const parseEvaluationSummary = (value: unknown): EvaluationPage['items'][number]
     surveyMachineCode: string(row['surveyMachineCode']),
     surveyTitle: string(row['surveyTitle']),
     surveyVersion: number(row['surveyVersion']),
+    ...(rawPhysical === undefined
+      ? {}
+      : {
+          physicalContext: {
+            ...(hospital === undefined ? {} : { hospital }),
+            ...(building === undefined ? {} : { building }),
+            ...(floor === undefined ? {} : { floor }),
+            ...(room === undefined ? {} : { room }),
+          },
+        }),
     ...(row['lowestRating'] == null ? {} : { lowestRating: number(row['lowestRating']) }),
     ...(rawCase === undefined
       ? {}

@@ -107,8 +107,20 @@ export interface EvaluationSummary {
   readonly surveyMachineCode: string;
   readonly surveyTitle: string;
   readonly surveyVersion: number;
+  readonly physicalContext?: EvaluationPhysicalContext;
   readonly lowestRating?: number;
   readonly followUpCase?: EvaluationCaseSummary;
+}
+export interface EvaluationPhysicalContextNode {
+  readonly reference: string;
+  readonly label: string;
+  readonly displayCode?: string;
+}
+export interface EvaluationPhysicalContext {
+  readonly hospital?: EvaluationPhysicalContextNode;
+  readonly building?: EvaluationPhysicalContextNode;
+  readonly floor?: EvaluationPhysicalContextNode;
+  readonly room?: EvaluationPhysicalContextNode;
 }
 export interface EvaluationAnswer {
   readonly questionCode: string;
@@ -133,6 +145,9 @@ export interface EvaluationListQuery {
   readonly classification?: EvaluationClassification;
   readonly priority?: CasePriority;
   readonly status?: CaseStatus;
+  readonly buildingReference?: string;
+  readonly floorReference?: string;
+  readonly roomReference?: string;
 }
 
 export interface ResponseAcknowledgement {

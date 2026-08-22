@@ -71,6 +71,35 @@ export const EvaluationDetailView = ({
           )}
         </div>
       </Surface>
+      {item.physicalContext === undefined ? null : (
+        <Surface className="mt-5">
+          <h2>
+            {locale === 'tr'
+              ? 'Fiziksel bağlam'
+              : locale === 'ar'
+                ? 'السياق الفعلي'
+                : 'Physical context'}
+          </h2>
+          <dl>
+            {(['hospital', 'building', 'floor', 'room'] as const).map((role) => {
+              const node = item.physicalContext?.[role];
+              if (node === undefined) return null;
+              const labels =
+                locale === 'tr'
+                  ? { hospital: 'Hastane', building: 'Bina', floor: 'Kat', room: 'Oda' }
+                  : locale === 'ar'
+                    ? { hospital: 'المستشفى', building: 'المبنى', floor: 'الطابق', room: 'الغرفة' }
+                    : { hospital: 'Hospital', building: 'Building', floor: 'Floor', room: 'Room' };
+              return (
+                <div key={role}>
+                  <dt>{labels[role]}</dt>
+                  <dd>{node.displayCode ?? node.label}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </Surface>
+      )}
       <ul className="entity-grid mt-5">
         {item.answers.map((answer) => (
           <li key={answer.questionCode}>

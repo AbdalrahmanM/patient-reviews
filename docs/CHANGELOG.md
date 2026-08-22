@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-22 — Room survey administration and evaluation attribution
+
+- Added a schema-free Room Experience survey administration route that reuses `SurveyTemplate`, the existing multilingual question editor, readiness validation, immutable publication, and the proven one-published-version-to-many-Room-QR binding workflow.
+- Added explicit Room workflow navigation from Surveys, QR Sources, and Floor administration, including safe return-to-distribution navigation and no automatic binding mutation.
+- Exposed immutable Hospital/Building/Floor/Room response snapshot labels in evaluation list/detail contracts and added authorization-composed Building, Floor, and Room snapshot filters.
+- Preserved RBAC, step-up, QR identities, published survey immutability, duplicate prevention, FacilityIssue behavior, and the database schema.
+
 ## 2026-08-22 — Room QR distribution projection consistency
 
 - Corrected Organization/Locations Room QR lifecycle projection to use current `QrSourcePlacement` records instead of optional Survey bindings, with an immediate post-mutation reload.
