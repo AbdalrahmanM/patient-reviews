@@ -12,25 +12,46 @@ import { useEffect, useState } from 'react';
 import type { SurveyAdministrationApi } from '../../survey-api';
 import { useSurveyContext } from '../../survey-shell';
 
-const loadQrSources = async (
-  api: Pick<SurveyAdministrationApi, 'qrSources'>,
-): Promise<readonly QrSourceSummaryContract[]> => {
-  const sources = new Map<string, QrSourceSummaryContract>();
+interface ReferencePage<T extends { readonly reference: string }> {
+  readonly items: readonly T[];
+  readonly nextCursor?: string;
+}
+
+const loadPages = async <T extends { readonly reference: string }>(
+  loadPage: (cursor?: string) => Promise<ReferencePage<T>>,
+): Promise<readonly T[]> => {
+  const items = new Map<string, T>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
   do {
-    const page = await api.qrSources(
-      `?limit=50${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
-    );
-    page.items.forEach((source) => sources.set(source.reference, source));
+    const page = await loadPage(cursor);
+    page.items.forEach((item) => items.set(item.reference, item));
     cursor = page.nextCursor;
     if (cursor !== undefined && cursors.has(cursor)) {
-      throw new Error('QR source pagination cursor repeated');
+      throw new Error('Pagination cursor repeated');
     }
     if (cursor !== undefined) cursors.add(cursor);
   } while (cursor !== undefined);
-  return [...sources.values()];
+  return [...items.values()];
 };
+
+const loadQrSources = async (
+  api: Pick<SurveyAdministrationApi, 'qrSources'>,
+): Promise<readonly QrSourceSummaryContract[]> =>
+  loadPages((cursor) =>
+    api.qrSources(
+      `?limit=50${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
+    ),
+  );
+
+const loadSurveys = async (
+  api: Pick<SurveyAdministrationApi, 'surveys'>,
+): Promise<readonly SurveySummaryContract[]> =>
+  loadPages((cursor) =>
+    api.surveys(
+      `?status=ACTIVE&limit=50${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
+    ),
+  );
 
 export const RoomSurveyList = (): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
@@ -40,14 +61,10 @@ export const RoomSurveyList = (): ReactElement => {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    void Promise.all([
-      api.surveys('?status=ACTIVE&limit=100'),
-      loadQrSources(api),
-      api.governedContexts(locale),
-    ])
+    void Promise.all([loadSurveys(api), loadQrSources(api), api.governedContexts(locale)])
       .then(([surveyPage, sourcePage, contextPage]) => {
         setSurveys(
-          surveyPage.items.filter((survey) => survey.machineCode.startsWith('room_experience_')),
+          surveyPage.filter((survey) => survey.machineCode.startsWith('room_experience_')),
         );
         setSources(sourcePage);
         setContexts(contextPage);

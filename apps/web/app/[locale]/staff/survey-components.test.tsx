@@ -268,7 +268,72 @@ describe('survey administration components', () => {
       `/en/staff/surveys/${surveyReference}?roomExperience=1`,
     );
     expect(context.api.qrSources).toHaveBeenCalledWith('?limit=50');
+    expect(context.api.surveys).toHaveBeenCalledWith('?status=ACTIVE&limit=50');
     expect(context.api.qrSources).not.toHaveBeenCalledWith(expect.stringContaining('limit=100'));
+    expect(context.api.surveys).not.toHaveBeenCalledWith(expect.stringContaining('limit=100'));
+  });
+
+  it('loads and deduplicates a Room survey beyond the first 50 active Surveys', async () => {
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      ...survey,
+      machineCode: `active_survey_${String(index)}`,
+      reference: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+    }));
+    const laterRoomSurvey = {
+      ...survey,
+      machineCode: 'room_experience_page_two',
+      reference: '11111111-1111-4111-8111-111111111199',
+      latestPublishedVersionReference: publishedReference,
+    };
+    const surveys = vi
+      .fn()
+      .mockResolvedValueOnce({ items: firstPage, nextCursor: firstPage[49]?.reference })
+      .mockResolvedValueOnce({ items: [laterRoomSurvey, laterRoomSurvey] });
+    context.api = {
+      surveys,
+      qrSources: vi.fn().mockResolvedValue({ items: [] }),
+      governedContexts: vi.fn().mockResolvedValue([]),
+    };
+
+    render(<RoomSurveyList />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'room_experience_page_two' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'room_experience_page_two' })).toHaveLength(1);
+    expect(surveys).toHaveBeenNthCalledWith(1, '?status=ACTIVE&limit=50');
+    expect(surveys).toHaveBeenNthCalledWith(
+      2,
+      `?status=ACTIVE&limit=50&cursor=${encodeURIComponent(firstPage[49]?.reference ?? '')}`,
+    );
+    expect(surveys).toHaveBeenCalledTimes(2);
+    expect(surveys).not.toHaveBeenCalledWith(expect.stringContaining('limit=100'));
+  });
+
+  it.each([
+    ['Survey', 'surveys'],
+    ['QR source', 'qrSources'],
+  ] as const)('fails safely when a %s pagination cursor repeats', async (_label, method) => {
+    const repeatedCursor = '99999999-9999-4999-8999-999999999999';
+    const repeating = vi.fn().mockResolvedValue({ items: [], nextCursor: repeatedCursor });
+    context.api = {
+      surveys:
+        method === 'surveys'
+          ? repeating
+          : vi.fn().mockResolvedValue({ items: [], nextCursor: undefined }),
+      qrSources:
+        method === 'qrSources'
+          ? repeating
+          : vi.fn().mockResolvedValue({ items: [], nextCursor: undefined }),
+      governedContexts: vi.fn().mockResolvedValue([]),
+    };
+
+    render(<RoomSurveyList />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The requested information could not be loaded safely.',
+    );
+    expect(repeating).toHaveBeenCalledTimes(2);
   });
 
   it('loads Room distributions beyond the first 50 QR sources without duplicates', async () => {
