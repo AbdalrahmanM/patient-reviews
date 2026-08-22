@@ -899,13 +899,6 @@ const parseQrSummary = (value: unknown): QrSourceSummaryContract => {
     ...(row['currentBinding'] === undefined || row['currentBinding'] === null
       ? {}
       : { currentBinding: parseBinding(row['currentBinding']) }),
-  };
-};
-const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {
-  const row = object(value);
-  return {
-    ...parseQrSummary(row),
-    canonicalUrl: string(row['canonicalUrl']),
     ...(row['currentPlacement'] === undefined || row['currentPlacement'] === null
       ? {}
       : (() => {
@@ -927,6 +920,13 @@ const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {
             },
           };
         })()),
+  };
+};
+const parseQrDetail = (value: unknown): CanonicalQrSourceDetail => {
+  const row = object(value);
+  return {
+    ...parseQrSummary(row),
+    canonicalUrl: string(row['canonicalUrl']),
     ...(optionalDate(row['activatedAt']) === undefined
       ? {}
       : { activatedAt: optionalDate(row['activatedAt']) }),

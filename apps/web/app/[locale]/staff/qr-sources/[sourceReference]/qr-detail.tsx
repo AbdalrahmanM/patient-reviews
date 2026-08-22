@@ -233,6 +233,13 @@ export const QrDetail = ({
     currentPresentation?.version.status === 'PUBLISHED' &&
     currentPresentation.survey.status === 'ACTIVE';
   const isRoomQr = source?.currentPlacement?.contextType === 'ROOM';
+  const placementContext =
+    source?.currentPlacement === undefined
+      ? undefined
+      : contexts.find((context) => context.reference === source.currentPlacement?.contextReference);
+  const sourceDisplayName = isRoomQr
+    ? (placementContext?.path ?? source.machineCode)
+    : source?.machineCode;
   const publicTargetAvailable = isRoomQr ? source.status === 'ACTIVE' : publiclyResolvable;
   const currentContextType =
     source?.currentBinding === undefined ? undefined : contextType(source.currentBinding.context);
@@ -270,7 +277,12 @@ export const QrDetail = ({
       <div className="page-heading">
         <div>
           <p className="experience-kicker">{messages.qrSources}</p>
-          <h1>{source.machineCode}</h1>
+          <h1>{sourceDisplayName}</h1>
+          {isRoomQr ? (
+            <p>
+              {messages.machineCode}: {source.machineCode}
+            </p>
+          ) : null}
           <p>
             <span className={`status-pill status-${source.status.toLowerCase()}`}>
               {source.status}

@@ -4,6 +4,7 @@ import type {
   GovernedDistributionContextContract,
   Locale,
   PublicSurveyManifest,
+  QrSourceSummaryContract,
   SurveyDetailContract,
   SurveyQuestionContract,
   SurveyQuestionType,
@@ -862,6 +863,7 @@ const PublishedDistribution = ({
 }): ReactElement => {
   const { api, locale, messages } = useSurveyContext();
   const [source, setSource] = useState<CanonicalQrSourceDetail>();
+  const [distributions, setDistributions] = useState<readonly QrSourceSummaryContract[]>([]);
   const [artifactUrl, setArtifactUrl] = useState<string>();
   const [contexts, setContexts] = useState<readonly GovernedDistributionContextContract[]>([]);
   const [contextsState, setContextsState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -872,9 +874,16 @@ const PublishedDistribution = ({
 
   const findSource = useCallback(async (): Promise<void> => {
     const page = await api.qrSources('?limit=50');
+    setDistributions(
+      page.items.filter(
+        (item) =>
+          item.status !== 'RETIRED' &&
+          item.currentBinding?.surveyVersionReference === versionReference,
+      ),
+    );
     const match = page.items.find((item) => item.machineCode === sourceCode);
     if (match !== undefined) setSource(await api.qrSource(match.reference));
-  }, [api, sourceCode]);
+  }, [api, sourceCode, versionReference]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -944,6 +953,7 @@ const PublishedDistribution = ({
         detail = await api.qrSource(detail.reference);
       }
       setSource(detail);
+      await findSource();
     } catch (caught: unknown) {
       setError(caught);
     } finally {
@@ -954,37 +964,43 @@ const PublishedDistribution = ({
   const ready =
     source?.status === 'ACTIVE' &&
     source.currentBinding?.surveyVersionReference === versionReference;
-  const qrState = source?.status ?? 'NOT CONFIGURED';
+  const qrState = distributions.length > 0 ? 'DISTRIBUTED' : (source?.status ?? 'NOT CONFIGURED');
   const qrStateMessage =
-    locale === 'tr'
-      ? source?.status === 'ACTIVE'
-        ? 'Bu anket QR üzerinden erişilebilir.'
-        : source?.status === 'SUSPENDED'
-          ? 'Bu anket şu anda QR üzerinden erişilebilir değil.'
-          : source?.status === 'RETIRED'
-            ? 'Bu anket için etkin bir QR erişimi bulunmuyor.'
-            : source?.status === 'INACTIVE'
-              ? 'QR kaynağı henüz etkin değil.'
-              : 'Bu anket için henüz bir QR yapılandırılmadı.'
-      : locale === 'ar'
+    distributions.length > 0
+      ? locale === 'tr'
+        ? `${String(distributions.length)} geçerli QR dağıtımında kullanılıyor.`
+        : locale === 'ar'
+          ? `مستخدم في ${String(distributions.length)} من توزيعات QR الحالية.`
+          : `Used by ${String(distributions.length)} current QR distribution${distributions.length === 1 ? '' : 's'}.`
+      : locale === 'tr'
         ? source?.status === 'ACTIVE'
-          ? 'يمكن الوصول إلى هذا الاستبيان عبر رمز QR.'
+          ? 'Bu anket QR üzerinden erişilebilir.'
           : source?.status === 'SUSPENDED'
-            ? 'لا يمكن الوصول إلى هذا الاستبيان عبر رمز QR حاليًا.'
+            ? 'Bu anket şu anda QR üzerinden erişilebilir değil.'
             : source?.status === 'RETIRED'
-              ? 'لا يتوفر وصول نشط عبر رمز QR لهذا الاستبيان.'
+              ? 'Bu anket için etkin bir QR erişimi bulunmuyor.'
               : source?.status === 'INACTIVE'
-                ? 'مصدر رمز QR غير نشط بعد.'
-                : 'لم تتم تهيئة رمز QR لهذا الاستبيان بعد.'
-        : source?.status === 'ACTIVE'
-          ? 'This survey is accessible through its QR code.'
-          : source?.status === 'SUSPENDED'
-            ? 'This survey is not currently accessible through its QR code.'
-            : source?.status === 'RETIRED'
-              ? 'This survey has no active QR access.'
-              : source?.status === 'INACTIVE'
-                ? 'The QR source is not active yet.'
-                : 'No QR source has been configured for this survey yet.';
+                ? 'QR kaynağı henüz etkin değil.'
+                : 'Bu anket için henüz bir QR yapılandırılmadı.'
+        : locale === 'ar'
+          ? source?.status === 'ACTIVE'
+            ? 'يمكن الوصول إلى هذا الاستبيان عبر رمز QR.'
+            : source?.status === 'SUSPENDED'
+              ? 'لا يمكن الوصول إلى هذا الاستبيان عبر رمز QR حاليًا.'
+              : source?.status === 'RETIRED'
+                ? 'لا يتوفر وصول نشط عبر رمز QR لهذا الاستبيان.'
+                : source?.status === 'INACTIVE'
+                  ? 'مصدر رمز QR غير نشط بعد.'
+                  : 'لم تتم تهيئة رمز QR لهذا الاستبيان بعد.'
+          : source?.status === 'ACTIVE'
+            ? 'This survey is accessible through its QR code.'
+            : source?.status === 'SUSPENDED'
+              ? 'This survey is not currently accessible through its QR code.'
+              : source?.status === 'RETIRED'
+                ? 'This survey has no active QR access.'
+                : source?.status === 'INACTIVE'
+                  ? 'The QR source is not active yet.'
+                  : 'No QR source has been configured for this survey yet.';
   return (
     <Surface className="mt-5" id="distribution">
       <div className="section-heading">
@@ -1007,7 +1023,11 @@ const PublishedDistribution = ({
         </div>
         <div>
           <p>{locale === 'tr' ? 'QR durumu' : locale === 'ar' ? 'حالة QR' : 'QR status'}</p>
-          <span className={`status-pill status-${source?.status.toLowerCase() ?? 'inactive'}`}>
+          <span
+            className={`status-pill status-${
+              distributions.length > 0 ? 'active' : (source?.status.toLowerCase() ?? 'inactive')
+            }`}
+          >
             {qrState}
           </span>
         </div>
@@ -1015,6 +1035,47 @@ const PublishedDistribution = ({
       <p className="section-summary" role="status">
         {qrStateMessage}
       </p>
+      {distributions.length === 0 ? null : (
+        <ul
+          className="entity-grid mt-3"
+          aria-label={
+            locale === 'tr'
+              ? 'Geçerli QR dağıtımları'
+              : locale === 'ar'
+                ? 'توزيعات QR الحالية'
+                : 'Current QR distributions'
+          }
+        >
+          {distributions.map((distribution) => {
+            const placement =
+              distribution.currentPlacement === undefined
+                ? undefined
+                : contexts.find(
+                    (context) =>
+                      context.reference === distribution.currentPlacement?.contextReference,
+                  );
+            const bindingContext = contexts.find((context) =>
+              distribution.currentBinding === undefined
+                ? false
+                : Object.values(distribution.currentBinding.context).includes(context.reference),
+            );
+            return (
+              <li key={distribution.reference}>
+                <a
+                  className="entity-card"
+                  href={`/${locale}/staff/qr-sources/${distribution.reference}`}
+                >
+                  <span className={`status-pill status-${distribution.status.toLowerCase()}`}>
+                    {distribution.status}
+                  </span>
+                  <h3>{placement?.path ?? bindingContext?.path ?? distribution.machineCode}</h3>
+                  <p>{distribution.machineCode}</p>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {ready ? (
         <div className="distribution-grid">
           <div className="qr-preview">
@@ -1061,7 +1122,7 @@ const PublishedDistribution = ({
             </div>
           </div>
         </div>
-      ) : (
+      ) : distributions.length === 0 ? (
         <form
           className="editor-form mt-5"
           onSubmit={(event) => {
@@ -1108,7 +1169,7 @@ const PublishedDistribution = ({
             {busy ? messages.loading : messages.createQr}
           </Button>
         </form>
-      )}
+      ) : null}
       {contextsState === 'error' ? (
         <p className="error-banner" role="alert">
           {messages.error}

@@ -415,7 +415,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
       orderBy: [{ type: 'asc' }, { machineCode: 'asc' }],
       include: {
         parent: true,
-        qrBindings: {
+        qrPlacements: {
           include: { qrSource: true },
           where: { endedAt: null, qrSource: { removedAt: null } },
         },
@@ -440,7 +440,7 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
     return rows
       .filter((row) => !activeOnly || row.active)
       .map((row) => {
-        const qrBinding = row.qrBindings.toSorted((left, right) => {
+        const qrPlacement = row.qrPlacements.toSorted((left, right) => {
           const priority = { ACTIVE: 0, SUSPENDED: 1, INACTIVE: 2, RETIRED: 3 } as const;
           return priority[left.qrSource.status] - priority[right.qrSource.status];
         })[0];
@@ -460,11 +460,11 @@ export class PrismaQrSourceRepository implements QrSourceRepository {
           nameTr: row.nameTr,
           path: pathFor(row.id),
           ...(row.parent === null ? {} : { parentReference: row.parent.administrationReference }),
-          ...(qrBinding === undefined
+          ...(qrPlacement === undefined
             ? {}
             : {
-                qrSourceReference: qrBinding.qrSource.administrationReference,
-                qrStatus: qrBinding.qrSource.status,
+                qrSourceReference: qrPlacement.qrSource.administrationReference,
+                qrStatus: qrPlacement.qrSource.status,
               }),
           reference: row.administrationReference,
           type: row.type,

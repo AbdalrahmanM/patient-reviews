@@ -48,6 +48,10 @@ export interface QrSourceSummaryContract {
   readonly updatedAt: Date;
   readonly version: number;
   readonly currentBinding?: QrSourceBindingContract;
+  readonly currentPlacement?: {
+    readonly contextReference: string;
+    readonly contextType: GovernedContextType;
+  };
 }
 
 export interface QrSourceDetailContract extends QrSourceSummaryContract {
@@ -56,10 +60,6 @@ export interface QrSourceDetailContract extends QrSourceSummaryContract {
   readonly lifecycleReason?: QrLifecycleReason;
   readonly retiredAt?: Date;
   readonly suspendedAt?: Date;
-  readonly currentPlacement?: {
-    readonly contextReference: string;
-    readonly contextType: GovernedContextType;
-  };
 }
 
 export interface RemoveQrSourcesPersistenceInput {

@@ -238,6 +238,38 @@ describe('typed survey administration API client', () => {
     ]);
   });
 
+  it('parses current Room placement metadata in QR list summaries', async () => {
+    const sourceReference = '88888888-8888-4888-8888-888888888888';
+    const roomReference = '77777777-7777-4777-8777-777777777777';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      response(200, {
+        data: {
+          items: [
+            {
+              createdAt: '2026-08-22T08:00:00.000Z',
+              currentPlacement: { contextReference: roomReference, contextType: 'ROOM' },
+              machineCode: 'room_qr_technical_302',
+              publicReference: `qrs_${'a'.repeat(43)}`,
+              reference: sourceReference,
+              status: 'ACTIVE',
+              updatedAt: '2026-08-22T08:00:00.000Z',
+              version: 1,
+            },
+          ],
+        },
+      }),
+    );
+
+    await expect(new SurveyAdministrationApi('https://api.example').qrSources()).resolves.toEqual({
+      items: [
+        expect.objectContaining({
+          currentPlacement: { contextReference: roomReference, contextType: 'ROOM' },
+          reference: sourceReference,
+        }),
+      ],
+    });
+  });
+
   it('does not filter supported hierarchical context types', async () => {
     const types = [
       'HOSPITAL',

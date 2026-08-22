@@ -205,6 +205,32 @@ describe('R4 bulk Room and QR provisioning', () => {
     ).resolves.toMatchObject({
       rows: [{ qrState: 'ALREADY_HAS_QR' }, { qrState: 'ALREADY_HAS_QR' }],
     });
+    const projectedRooms = (await repository.listGovernedContexts('en')).filter((context) =>
+      rooms.some((room) => room.administrationReference === context.reference),
+    );
+    expect(projectedRooms).toHaveLength(2);
+    expect(projectedRooms.every((context) => context.qrStatus === 'ACTIVE')).toBe(true);
+    expect(projectedRooms.map((context) => context.qrSourceReference).toSorted()).toEqual(
+      appliedSourceReferences.toSorted(),
+    );
+    const suspendedReference = appliedSourceReferences[0];
+    if (suspendedReference === undefined) throw new Error('QR fixture is missing.');
+    await client.qrSource.update({
+      data: { status: 'SUSPENDED', suspendedAt: new Date() },
+      where: { administrationReference: suspendedReference },
+    });
+    expect(await repository.listGovernedContexts('en')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          qrSourceReference: suspendedReference,
+          qrStatus: 'SUSPENDED',
+        }),
+      ]),
+    );
+    await client.qrSource.update({
+      data: { status: 'ACTIVE', suspendedAt: null },
+      where: { administrationReference: suspendedReference },
+    });
     expect(
       (await repository.findPublicRoomLanding(appliedPublicReferences[0] ?? '', 'en'))
         ?.capabilities,

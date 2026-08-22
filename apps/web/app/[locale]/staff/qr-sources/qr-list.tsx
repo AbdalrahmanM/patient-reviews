@@ -35,6 +35,16 @@ export const QrList = (): ReactElement => {
       const names = new Map<string, string>();
       await Promise.all(
         page.items.map(async (item) => {
+          const placement =
+            item.currentPlacement?.contextType === 'ROOM'
+              ? contexts.find(
+                  (context) => context.reference === item.currentPlacement?.contextReference,
+                )
+              : undefined;
+          if (placement !== undefined) {
+            names.set(item.reference, placement.path);
+            return;
+          }
           const binding = item.currentBinding;
           if (binding === undefined) return;
           const version = await api.version(binding.surveyVersionReference);

@@ -3,6 +3,7 @@
 import { getSurveyUiMessages } from '@medar/localization';
 import type {
   QrSourceDetailContract,
+  QrSourceSummaryContract,
   SurveyDetailContract,
   SurveyVersionContract,
 } from '@medar/types';
@@ -561,10 +562,72 @@ describe('survey administration components', () => {
     expect(context.api.governedContexts).toHaveBeenCalledWith('en');
   });
 
+  it('projects multiple current Room QR bindings for one published Survey version', async () => {
+    const room301 = '77777777-7777-4777-8777-777777777301';
+    const room302 = '77777777-7777-4777-8777-777777777302';
+    const binding = {
+      context: {},
+      effectiveFrom: new Date('2026-08-22T08:00:00Z'),
+      reason: 'INITIAL_ASSIGNMENT' as const,
+      surveyVersionReference: publishedReference,
+    };
+    const source = (roomReference: string, suffix: string): QrSourceSummaryContract => ({
+      createdAt: new Date('2026-08-22T08:00:00Z'),
+      currentBinding: { ...binding, context: { contextReference: roomReference } },
+      currentPlacement: { contextReference: roomReference, contextType: 'ROOM' as const },
+      machineCode: `room_qr_generated_${suffix}`,
+      publicReference: `qrs_${suffix.padEnd(43, 'a')}`,
+      reference: `55555555-5555-4555-8555-555555555${suffix}`,
+      status: 'ACTIVE' as const,
+      updatedAt: new Date('2026-08-22T08:00:00Z'),
+      version: 1,
+    });
+    context.api = {
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Room 301',
+          path: 'MEDAR Hospital / Building A / Floor 3 / Room 301',
+          reference: room301,
+          type: 'ROOM',
+        },
+        {
+          label: 'Room 302',
+          path: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+          reference: room302,
+          type: 'ROOM',
+        },
+      ]),
+      qrSources: vi.fn().mockResolvedValue({
+        items: [source(room301, '301'), source(room302, '302')],
+      }),
+      survey: vi.fn().mockResolvedValue({
+        ...survey,
+        draftVersionReference: undefined,
+        latestPublishedVersionReference: publishedReference,
+      }),
+    };
+
+    render(<SurveyEditor surveyReference={surveyReference} />);
+
+    expect(await screen.findByText('Used by 2 current QR distributions.')).toBeInTheDocument();
+    expect(screen.getByText('DISTRIBUTED')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'MEDAR Hospital / Building A / Floor 3 / Room 301',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('NOT CONFIGURED')).not.toBeInTheDocument();
+  });
+
   it.each([
-    ['ACTIVE', 'This survey is accessible through its QR code.'],
-    ['INACTIVE', 'The QR source is not active yet.'],
-    ['SUSPENDED', 'This survey is not currently accessible through its QR code.'],
+    ['ACTIVE', 'Used by 1 current QR distribution.'],
+    ['INACTIVE', 'Used by 1 current QR distribution.'],
+    ['SUSPENDED', 'Used by 1 current QR distribution.'],
     ['RETIRED', 'This survey has no active QR access.'],
   ] as const)(
     'communicates authoritative %s QR availability separately from survey status',
@@ -626,6 +689,63 @@ describe('QR administration components', () => {
     render(<QrList />);
     expect(await screen.findByRole('heading', { name: 'synthetic_qr' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
+  });
+  it('uses the localized Room path as the primary label and keeps machine code secondary', async () => {
+    const roomReference = '77777777-7777-4777-8777-777777777777';
+    const roomQr = {
+      ...qr,
+      currentPlacement: { contextReference: roomReference, contextType: 'ROOM' as const },
+      machineCode: 'room_qr_generated_302',
+    };
+    context.api = {
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Room 302',
+          path: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+          reference: roomReference,
+          type: 'ROOM',
+        },
+      ]),
+      qrSources: vi.fn().mockResolvedValue({ items: [roomQr] }),
+    };
+    render(<QrList />);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Code: room_qr_generated_302')).toBeInTheDocument();
+  });
+  it('uses the same human-readable Room label on QR detail', async () => {
+    const roomReference = '77777777-7777-4777-8777-777777777777';
+    const roomQr = {
+      ...qr,
+      currentPlacement: { contextReference: roomReference, contextType: 'ROOM' as const },
+      machineCode: 'room_qr_generated_302',
+    };
+    context.api = {
+      artifact: vi.fn().mockResolvedValue(new Blob(['svg'], { type: 'image/svg+xml' })),
+      governedContexts: vi.fn().mockResolvedValue([
+        {
+          label: 'Room 302',
+          path: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+          reference: roomReference,
+          type: 'ROOM',
+        },
+      ]),
+      qrBindings: vi.fn().mockResolvedValue([]),
+      qrSource: vi.fn().mockResolvedValue(roomQr),
+      surveys: vi.fn().mockResolvedValue({ items: [] }),
+    };
+
+    render(<QrDetail sourceReference={roomQr.reference} />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'MEDAR Hospital / Building A / Floor 3 / Room 302',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Machine code: room_qr_generated_302')).toBeInTheDocument();
   });
   it('switches cards from navigation to accessible whole-card selection in edit mode', async () => {
     const retired = {

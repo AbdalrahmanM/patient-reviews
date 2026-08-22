@@ -433,6 +433,42 @@ describe('R1B room and physical context administration', () => {
     expect(window.sessionStorage.getItem('medar-bulk-room-qr-workflow')).toContain(refs.room);
   });
 
+  it('reloads the authoritative Room QR projection after bulk provisioning', async () => {
+    const roomWithoutQr = data.map((item) =>
+      item.reference === refs.room
+        ? { ...item, qrSourceReference: undefined, qrStatus: undefined }
+        : item,
+    );
+    const roomWithActiveQr = data.map((item) =>
+      item.reference === refs.room ? { ...item, qrStatus: 'ACTIVE' as const } : item,
+    );
+    api.organizationContexts
+      .mockResolvedValueOnce(roomWithoutQr)
+      .mockResolvedValue(roomWithActiveQr);
+    api.bulkRoomQr
+      .mockResolvedValueOnce({
+        rows: [{ facilityIssue: 'AVAILABLE', qrState: 'ELIGIBLE', roomReference: refs.room }],
+        survey: 'NONE',
+      })
+      .mockResolvedValueOnce({ status: 'APPLIED' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    await renderReady();
+    fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /303 — Room 303/ }));
+    const previewButton = screen.getAllByRole('button', { name: 'Preview' }).at(-1);
+    if (previewButton === undefined) throw new Error('QR preview action is missing.');
+    fireEvent.click(previewButton);
+    await screen.findByText(/"qrState": "ELIGIBLE"/u);
+    fireEvent.click(screen.getByRole('button', { name: 'Provision Room QR' }));
+
+    await waitFor(() => {
+      expect(api.organizationContexts).toHaveBeenCalledTimes(2);
+      expect(screen.getAllByText(/303 — Room 303 — ACTIVE/u).length).toBeGreaterThan(0);
+    });
+  });
+
   it('previews one published Survey across existing operational Room QRs', async () => {
     await renderReady();
     fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-22 — Room QR distribution projection consistency
+
+- Corrected Organization/Locations Room QR lifecycle projection to use current `QrSourcePlacement` records instead of optional Survey bindings, with an immediate post-mutation reload.
+- Unified Room QR list and detail primary labels around the localized governed physical path while retaining the technical machine code as secondary administration metadata.
+- Updated published Survey detail to project every current non-retired QR binding to the exact SurveyVersion, including multiple Room QR distributions, instead of inspecting only the legacy Survey-centric QR machine code.
+- Added Web and PostgreSQL 18.3 coverage for unbound operational Room QRs, lifecycle state, post-provision refresh, Room labels, current multi-Room Survey distribution, and retired/history exclusion without schema, identity, Step-up, RBAC, or duplicate-guard changes.
+
 ## 2026-08-22 — Shared Room Survey distribution
 
 - Added protected preview/confirmation for binding one published Survey version to multiple existing operational Room QR sources, including already-bound no-ops, explicit replacement confirmation, serializable final revalidation, and preserved binding/response history.
