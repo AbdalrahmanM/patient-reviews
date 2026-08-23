@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 type DeploymentEnvironment = 'development' | 'production' | 'staging';
 
-const loadContentSecurityPolicy = (environment: DeploymentEnvironment): string => {
+const loadContentSecurityPolicy = (
+  environment: DeploymentEnvironment,
+  apiBaseUrl = 'http://localhost:4000',
+): string => {
   const nodeEnvironment = environment === 'development' ? 'development' : 'production';
   const script = `
     const configuration = (await import('./apps/web/next.config.mjs')).default;
@@ -17,7 +20,7 @@ const loadContentSecurityPolicy = (environment: DeploymentEnvironment): string =
     encoding: 'utf8',
     env: {
       ...process.env,
-      NEXT_PUBLIC_API_BASE_URL: 'http://localhost:4000',
+      NEXT_PUBLIC_API_BASE_URL: apiBaseUrl,
       NEXT_PUBLIC_APP_ENV: environment,
       NODE_ENV: nodeEnvironment,
     },
@@ -37,6 +40,12 @@ const requiredDirectives = [
 ] as const;
 
 describe('web Content Security Policy', () => {
+  it('compiles the Pilot API origin into staging CSP without a localhost fallback', () => {
+    const pilotOrigin = 'https://medar-api-pilot.nicecliff-501f7c3c.eastasia.azurecontainerapps.io';
+    const policy = loadContentSecurityPolicy('staging', pilotOrigin);
+    expect(policy).toContain(`connect-src 'self' ${pilotOrigin}`);
+    expect(policy).not.toContain('http://127.0.0.1:3001');
+  });
   it('allows React and Next.js eval tooling only in development', () => {
     expect(loadContentSecurityPolicy('development')).toContain(
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",

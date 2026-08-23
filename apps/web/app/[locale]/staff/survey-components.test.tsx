@@ -188,6 +188,17 @@ describe('survey administration components', () => {
     expect(screen.getByText('No active surveys match these filters.')).toBeInTheDocument();
     expect(screen.getByText('No archived surveys match these filters.')).toBeInTheDocument();
   });
+  it('renders the empty state when all Surveys are GENERAL', async () => {
+    context.api = {
+      surveys: vi.fn().mockResolvedValue({ items: [survey] }),
+      qrSources: vi.fn().mockResolvedValue({ items: [] }),
+      governedContexts: vi.fn().mockResolvedValue([]),
+    };
+    render(<RoomSurveyList />);
+    expect(await screen.findByText('No Room experience survey found.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows one Room survey serving multiple Room QR sources', async () => {
     const roomSurvey = {
       ...survey,

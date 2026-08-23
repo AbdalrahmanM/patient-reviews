@@ -84,6 +84,35 @@ describe('environment parsing', () => {
     });
   });
 
+  it.each([undefined, ''])(
+    'requires an explicit API URL for staging when the value is %s',
+    (NEXT_PUBLIC_API_BASE_URL) => {
+      expect(() =>
+        parseWebPublicEnvironment({
+          NEXT_PUBLIC_API_BASE_URL,
+          NEXT_PUBLIC_APP_ENV: 'staging',
+          NODE_ENV: 'production',
+        }),
+      ).toThrow('NEXT_PUBLIC_API_BASE_URL is required outside local development.');
+    },
+  );
+
+  it('rejects a staging API URL without a scheme', () => {
+    expect(() =>
+      parseWebPublicEnvironment({
+        NEXT_PUBLIC_API_BASE_URL: 'medar-api-pilot.example.com',
+        NEXT_PUBLIC_APP_ENV: 'staging',
+        NODE_ENV: 'production',
+      }),
+    ).toThrow();
+  });
+
+  it('limits the localhost API fallback to local development', () => {
+    expect(
+      parseWebPublicEnvironment({ NEXT_PUBLIC_APP_ENV: 'development', NODE_ENV: 'development' }),
+    ).toMatchObject({ NEXT_PUBLIC_API_BASE_URL: 'http://127.0.0.1:3001' });
+  });
+
   it('normalizes the canonical server-side staff web origin and requires HTTPS in production', () => {
     expect(
       parseWebServerEnvironment({

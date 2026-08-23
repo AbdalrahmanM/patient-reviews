@@ -306,11 +306,13 @@ export const parseWebPublicEnvironment = (source: EnvironmentSource): WebPublicE
   const publicEnvironment = publicEnvironmentSchema.parse(
     source['NEXT_PUBLIC_APP_ENV'] ?? nodeEnvironment,
   );
+  const apiBaseUrl = source['NEXT_PUBLIC_API_BASE_URL'];
+  if (publicEnvironment !== 'development' && (apiBaseUrl === undefined || apiBaseUrl === '')) {
+    throw new Error('NEXT_PUBLIC_API_BASE_URL is required outside local development.');
+  }
 
   return {
-    NEXT_PUBLIC_API_BASE_URL: absoluteHttpUrlSchema.parse(
-      source['NEXT_PUBLIC_API_BASE_URL'] ?? 'http://127.0.0.1:3001',
-    ),
+    NEXT_PUBLIC_API_BASE_URL: absoluteHttpUrlSchema.parse(apiBaseUrl ?? 'http://127.0.0.1:3001'),
     NEXT_PUBLIC_APP_ENV: publicEnvironment,
     NODE_ENV: nodeEnvironment,
   };
