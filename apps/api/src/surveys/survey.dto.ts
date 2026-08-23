@@ -12,6 +12,7 @@ import {
   Matches,
   Max,
   MaxLength,
+  MinLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -175,6 +176,16 @@ export class VersionPreconditionDto {
   @IsInt()
   @Min(1)
   public expectedVersion!: number;
+}
+
+export class CorrectSurveyPurposeDto extends VersionPreconditionDto {
+  @IsIn(['GENERAL', 'ROOM_EXPERIENCE'])
+  public purpose!: 'GENERAL' | 'ROOM_EXPERIENCE';
+
+  @IsString()
+  @MaxLength(500)
+  @MinLength(1)
+  public reason!: string;
 }
 
 export class ReorderQuestionsDto extends VersionPreconditionDto {

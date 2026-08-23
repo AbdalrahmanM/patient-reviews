@@ -57,6 +57,7 @@ import type {
   ArchiveSurveyPersistenceInput,
   RemoveSurveyPersistenceInput,
   CreateSurveyPersistenceInput,
+  CorrectSurveyPurposePersistenceInput,
   CreateSurveyDraftPersistenceInput,
   SaveSurveyDraftPersistenceInput,
   PublishSurveyDraftPersistenceInput,
@@ -203,6 +204,12 @@ export class DatabaseClient
 
   public async createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult> {
     return this.#surveyRepository.createSurvey(input);
+  }
+
+  public async correctSurveyPurpose(
+    input: CorrectSurveyPurposePersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    return this.#surveyRepository.correctSurveyPurpose(input);
   }
 
   public async archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult> {

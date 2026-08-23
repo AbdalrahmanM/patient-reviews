@@ -227,8 +227,15 @@ export interface RemoveSurveyPersistenceInput {
   readonly surveyReference: string;
 }
 
+export interface CorrectSurveyPurposePersistenceInput {
+  readonly audit: SurveyAuditInput;
+  readonly expectedVersion: number;
+  readonly purpose: SurveyPurpose;
+  readonly surveyReference: string;
+}
+
 export type SurveyMutationResult =
-  'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND';
+  'ALREADY_SET' | 'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND';
 
 export interface SurveyRepository {
   appendSurveyAudit(input: SurveyAuditInput): Promise<void>;
@@ -236,6 +243,7 @@ export interface SurveyRepository {
   removeSurvey(input: RemoveSurveyPersistenceInput): Promise<SurveyMutationResult>;
   createDraftFromPublished(input: CreateSurveyDraftPersistenceInput): Promise<SurveyMutationResult>;
   createSurvey(input: CreateSurveyPersistenceInput): Promise<SurveyMutationResult>;
+  correctSurveyPurpose(input: CorrectSurveyPurposePersistenceInput): Promise<SurveyMutationResult>;
   findSurvey(reference: string): Promise<SurveyDetailContract | undefined>;
   findVersion(reference: string): Promise<SurveyVersionContract | undefined>;
   listSurveys(query: SurveyPageQuery): Promise<SurveyPageContract>;

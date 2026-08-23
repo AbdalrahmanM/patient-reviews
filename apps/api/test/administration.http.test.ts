@@ -222,6 +222,9 @@ const createApplication = async (input?: {
     createSurvey: vi.fn<SurveyRepository['createSurvey']>(() =>
       Promise.resolve(input?.surveyCreateResult ?? 'APPLIED'),
     ),
+    correctSurveyPurpose: vi.fn<SurveyRepository['correctSurveyPurpose']>(() =>
+      Promise.resolve('APPLIED'),
+    ),
     findSurvey: vi.fn<SurveyRepository['findSurvey']>(() => Promise.resolve(undefined)),
     findVersion: vi.fn<SurveyRepository['findVersion']>(() => Promise.resolve(undefined)),
     listSurveys: vi.fn<SurveyRepository['listSurveys']>(() => Promise.resolve({ items: [] })),
@@ -608,6 +611,23 @@ describe('administration HTTP boundary', () => {
       .set('x-csrf-token', 'synthetic-csrf-token')
       .send({ expectedVersion: 1 })
       .expect(201, { data: { status: 'ARCHIVED' } });
+    await request(application.getHttpServer())
+      .patch(`/api/v1/admin/surveys/${targetUserId}/purpose`)
+      .set('Cookie', 'm_s=standard-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1, purpose: 'ROOM_EXPERIENCE', reason: 'Approved repair' })
+      .expect(403);
+    await request(application.getHttpServer())
+      .patch(`/api/v1/admin/surveys/${targetUserId}/purpose`)
+      .set('Cookie', 'm_s=step-up-session')
+      .send({ expectedVersion: 1, purpose: 'ROOM_EXPERIENCE', reason: 'Approved repair' })
+      .expect(403);
+    await request(application.getHttpServer())
+      .patch(`/api/v1/admin/surveys/${targetUserId}/purpose`)
+      .set('Cookie', 'm_s=step-up-session')
+      .set('x-csrf-token', 'synthetic-csrf-token')
+      .send({ expectedVersion: 1, purpose: 'ROOM', reason: 'Approved repair' })
+      .expect(400);
     await request(application.getHttpServer())
       .delete(`/api/v1/admin/surveys/${targetUserId}`)
       .set('Cookie', 'm_s=standard-session')

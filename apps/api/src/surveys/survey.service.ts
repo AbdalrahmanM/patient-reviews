@@ -33,6 +33,7 @@ import {
 } from './survey.domain';
 import type {
   ConditionalPolicyDto,
+  CorrectSurveyPurposeDto,
   CreateDraftDto,
   CreateQuestionDto,
   CreateSurveyDto,
@@ -149,6 +150,36 @@ export class SurveyService {
     });
     await this.auditRejectedConflict(result, context, 'SURVEY_ARCHIVED', surveyReference);
     throwForSurveyMutation(result);
+  }
+
+  public async correctPurpose(
+    surveyReference: string,
+    body: CorrectSurveyPurposeDto,
+    context: SurveyRequestContext,
+  ): Promise<{ readonly purpose: 'GENERAL' | 'ROOM_EXPERIENCE' }> {
+    assertManagedContent(body.reason, 'administrativeReason');
+    const current = await this.repository.findSurvey(surveyReference);
+    if (current === undefined) throw new NotFoundException('Survey was not found.');
+    const result = await this.repository.correctSurveyPurpose({
+      audit: {
+        ...audit(context, 'SURVEY_PURPOSE_CORRECTED', 'SurveyTemplate', surveyReference),
+        safeMetadata: {
+          newPurpose: body.purpose,
+          oldPurpose: current.purpose,
+          administrativeReason: body.reason,
+          state: 'APPLIED',
+        },
+      },
+      expectedVersion: body.expectedVersion,
+      purpose: body.purpose,
+      surveyReference,
+    });
+    if (result === 'ALREADY_SET') {
+      throw new UnprocessableEntityException({ code: 'SURVEY_PURPOSE_ALREADY_SET' });
+    }
+    await this.auditRejectedConflict(result, context, 'SURVEY_PURPOSE_CORRECTED', surveyReference);
+    throwForSurveyMutation(result);
+    return { purpose: body.purpose };
   }
 
   public async removeSurvey(

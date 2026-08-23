@@ -290,6 +290,63 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
     expect(new Set(versions.map((version) => version.versionNumber)).size).toBe(versions.length);
   });
 
+  it('corrects only template purpose and records the required audit atomically', async () => {
+    const surveyReference = randomUUID();
+    const draftReference = randomUUID();
+    await repository.createSurvey({
+      audit: audit('SURVEY_CREATED', surveyReference),
+      category: 'SERVICE',
+      createdAt: new Date(),
+      createdById: actorId,
+      draftReference,
+      machineCode: `survey_${randomUUID().replaceAll('-', '')}`,
+      purpose: 'GENERAL',
+      surveyReference,
+    });
+    const before = await client.surveyVersion.findUniqueOrThrow({
+      where: { administrationReference: draftReference },
+    });
+    const correctionAudit = {
+      ...audit('SURVEY_PURPOSE_CORRECTED', surveyReference),
+      safeMetadata: {
+        administrativeReason: 'Owner-approved classification repair',
+        newPurpose: 'ROOM_EXPERIENCE',
+        oldPurpose: 'GENERAL',
+        state: 'APPLIED',
+      },
+    } satisfies SurveyAuditInput;
+    await expect(
+      repository.correctSurveyPurpose({
+        audit: correctionAudit,
+        expectedVersion: 1,
+        purpose: 'ROOM_EXPERIENCE',
+        surveyReference,
+      }),
+    ).resolves.toBe('APPLIED');
+    await expect(
+      repository.correctSurveyPurpose({
+        audit: correctionAudit,
+        expectedVersion: 2,
+        purpose: 'ROOM_EXPERIENCE',
+        surveyReference,
+      }),
+    ).resolves.toBe('ALREADY_SET');
+    const after = await client.surveyVersion.findUniqueOrThrow({
+      where: { administrationReference: draftReference },
+    });
+    expect(after).toEqual(before);
+    await expect(repository.findSurvey(surveyReference)).resolves.toMatchObject({
+      category: 'SERVICE',
+      purpose: 'ROOM_EXPERIENCE',
+      version: 2,
+    });
+    await expect(
+      client.auditEvent.count({
+        where: { action: 'SURVEY_PURPOSE_CORRECTED', targetId: surveyReference },
+      }),
+    ).resolves.toBe(1);
+  });
+
   it('rolls back survey creation when audit persistence fails', async () => {
     const eventId = randomUUID();
     await client.auditEvent.create({

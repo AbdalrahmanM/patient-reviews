@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApiValidationPipe } from '../bootstrap';
 
-import { ConditionalPolicyDto, CreateSurveyDto } from './survey.dto';
+import { ConditionalPolicyDto, CorrectSurveyPurposeDto, CreateSurveyDto } from './survey.dto';
 import { SurveyService, type SurveyRequestContext } from './survey.service';
 
 const versionReference = '11111111-1111-4111-8111-111111111111';
@@ -68,6 +68,62 @@ const policy = {
 };
 
 describe('survey policy service', () => {
+  it('validates purpose corrections and emits safe old/new audit metadata', async () => {
+    await expect(
+      createApiValidationPipe().transform(
+        { expectedVersion: 3, purpose: 'ROOM_EXPERIENCE', reason: 'Owner-approved repair' },
+        { data: '', metatype: CorrectSurveyPurposeDto, type: 'body' },
+      ),
+    ).resolves.toMatchObject({ purpose: 'ROOM_EXPERIENCE' });
+    await expect(
+      createApiValidationPipe().transform(
+        { expectedVersion: 3, purpose: 'ROOM', reason: 'Invalid' },
+        { data: '', metatype: CorrectSurveyPurposeDto, type: 'body' },
+      ),
+    ).rejects.toThrow();
+
+    const correctSurveyPurpose = vi
+      .fn<SurveyRepository['correctSurveyPurpose']>()
+      .mockResolvedValue('APPLIED');
+    const findSurvey = vi.fn<SurveyRepository['findSurvey']>().mockResolvedValue({
+      category: 'SERVICE',
+      createdAt: new Date(),
+      machineCode: 'room_test',
+      purpose: 'GENERAL',
+      reference: surveyReference,
+      status: 'ACTIVE',
+      updatedAt: new Date(),
+      version: 3,
+      versions: [],
+    });
+    const repository = { correctSurveyPurpose, findSurvey } as unknown as SurveyRepository;
+    await new SurveyService(repository).correctPurpose(
+      surveyReference,
+      { expectedVersion: 3, purpose: 'ROOM_EXPERIENCE', reason: 'Owner-approved repair' },
+      context,
+    );
+    const input = correctSurveyPurpose.mock.calls[0]?.[0];
+    expect(input?.audit.action).toBe('SURVEY_PURPOSE_CORRECTED');
+    expect(input?.audit.safeMetadata).toMatchObject({
+      newPurpose: 'ROOM_EXPERIENCE',
+      oldPurpose: 'GENERAL',
+      administrativeReason: 'Owner-approved repair',
+    });
+  });
+
+  it('returns a typed condition when the purpose is already set', async () => {
+    const repository = {
+      correctSurveyPurpose: vi.fn().mockResolvedValue('ALREADY_SET'),
+      findSurvey: vi.fn().mockResolvedValue({ purpose: 'ROOM_EXPERIENCE' }),
+    } as unknown as SurveyRepository;
+    await expect(
+      new SurveyService(repository).correctPurpose(
+        surveyReference,
+        { expectedVersion: 3, purpose: 'ROOM_EXPERIENCE', reason: 'Verification' },
+        context,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'SURVEY_PURPOSE_ALREADY_SET' } });
+  });
   it('defaults generic creation to GENERAL and persists explicit Room purpose', async () => {
     await expect(
       createApiValidationPipe().transform(

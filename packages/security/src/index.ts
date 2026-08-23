@@ -334,11 +334,14 @@ export const isCanonicalPermissionCode = (value: string): value is CanonicalPerm
   canonicalPermissionCatalog.some(([code]) => code === value);
 
 const authorizationAuditMetadataKeys = [
+  'administrativeReason',
   'affectedQrSourceCount',
   'doctorData',
   'effectiveFrom',
   'expiresAt',
   'permissionCode',
+  'newPurpose',
+  'oldPurpose',
   'requiredPermission',
   'roleCode',
   'scopeTypes',

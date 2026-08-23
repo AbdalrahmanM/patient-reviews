@@ -4,6 +4,7 @@ import { assertSafeAuthorizationAuditMetadata } from '@medar/security';
 import type {
   CreateSurveyDraftPersistenceInput,
   CreateSurveyPersistenceInput,
+  CorrectSurveyPurposePersistenceInput,
   ArchiveSurveyPersistenceInput,
   PublishSurveyDraftPersistenceInput,
   RemoveSurveyPersistenceInput,
@@ -376,6 +377,58 @@ export class PrismaSurveyRepository implements SurveyRepository {
 
   public async appendSurveyAudit(input: SurveyAuditInput): Promise<void> {
     await this.client.$transaction(async (transaction) => appendSurveyAudit(transaction, input));
+  }
+
+  public async correctSurveyPurpose(
+    input: CorrectSurveyPurposePersistenceInput,
+  ): Promise<SurveyMutationResult> {
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const survey = await transaction.surveyTemplate.findUnique({
+            where: { administrationReference: input.surveyReference },
+          });
+          if (survey === null) return 'NOT_FOUND';
+          if (survey.removedAt !== null) return 'NOT_FOUND';
+          await lockSurvey(transaction, survey.id);
+          const lockedSurvey = await transaction.surveyTemplate.findUniqueOrThrow({
+            where: { id: survey.id },
+          });
+          if (lockedSurvey.removedAt !== null) return 'NOT_FOUND';
+          if (lockedSurvey.version !== input.expectedVersion) return 'CONFLICT';
+          if (lockedSurvey.purpose === input.purpose) return 'ALREADY_SET';
+          const activeBindings = await transaction.qrSourceBinding.findMany({
+            select: { governedContext: { select: { type: true } } },
+            where: {
+              endedAt: null,
+              surveyVersion: { surveyTemplateId: lockedSurvey.id },
+            },
+          });
+          if (
+            (input.purpose === 'GENERAL' &&
+              activeBindings.some((binding) => binding.governedContext?.type === 'ROOM')) ||
+            (input.purpose === 'ROOM_EXPERIENCE' &&
+              activeBindings.some((binding) => binding.governedContext?.type !== 'ROOM'))
+          ) {
+            return 'INVALID_STATE';
+          }
+          await transaction.surveyTemplate.update({
+            data: {
+              purpose: input.purpose,
+              updatedAt: input.audit.occurredAtUtc,
+              version: { increment: 1 },
+            },
+            where: { id: lockedSurvey.id },
+          });
+          await appendRequiredSurveyAudit(transaction, input.audit);
+          return 'APPLIED';
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error: unknown) {
+      if (isPrismaCode(error, 'P2034')) return 'CONFLICT';
+      throw error;
+    }
   }
 
   public async archiveSurvey(input: ArchiveSurveyPersistenceInput): Promise<SurveyMutationResult> {

@@ -11,12 +11,13 @@ export class SurveyMachineCodeConflictException extends ConflictException {
 }
 
 export const throwForSurveyMutation = (
-  result: 'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND',
+  result: 'ALREADY_SET' | 'APPLIED' | 'CONFLICT' | 'DUPLICATE' | 'INVALID_STATE' | 'NOT_FOUND',
 ): void => {
   if (result === 'APPLIED') return;
   if (result === 'NOT_FOUND') throw new NotFoundException('Survey resource was not found.');
   if (result === 'CONFLICT') throw new ConflictException('Survey version conflict.');
   if (result === 'DUPLICATE') throw new SurveyMachineCodeConflictException();
+  if (result === 'ALREADY_SET') throw new ConflictException('Survey value is already set.');
   throw new ConflictException('Survey state does not permit this operation.');
 };
 

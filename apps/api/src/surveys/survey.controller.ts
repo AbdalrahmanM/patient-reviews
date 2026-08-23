@@ -26,6 +26,7 @@ import type { AuthorizedRequest } from '../http/request-context';
 
 import {
   ConditionalPolicyDto,
+  CorrectSurveyPurposeDto,
   CreateDraftDto,
   CreateQuestionDto,
   CreateSurveyDto,
@@ -72,6 +73,19 @@ export class SurveyController {
     @Req() request: AuthorizedRequest,
   ): Promise<ApiSuccess<unknown>> {
     return response(await this.surveys.getSurvey(surveyReference, this.context(request)));
+  }
+
+  @Patch('surveys/:surveyReference/purpose')
+  @RequireAuthenticationStrength('STEP_UP_VERIFIED')
+  @RequirePermission('survey.publish')
+  public async correctPurpose(
+    @Param('surveyReference', new ParseUUIDPipe({ version: '4' })) surveyReference: string,
+    @Body() body: CorrectSurveyPurposeDto,
+    @Req() request: AuthorizedRequest,
+  ): Promise<ApiSuccess<unknown>> {
+    return response(
+      await this.surveys.correctPurpose(surveyReference, body, this.context(request)),
+    );
   }
 
   @Post('surveys/:surveyReference/archive')
