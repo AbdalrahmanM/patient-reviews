@@ -154,7 +154,19 @@ describe('R1B room and physical context administration', () => {
           createdAt: new Date(),
           latestPublishedVersionReference: refs.version,
           machineCode: 'room_experience_01',
+          purpose: 'ROOM_EXPERIENCE',
           reference: refs.survey,
+          status: 'ACTIVE',
+          updatedAt: new Date(),
+          version: 1,
+        },
+        {
+          category: 'SERVICE',
+          createdAt: new Date(),
+          latestPublishedVersionReference: '10000000-0000-4000-8000-000000000011',
+          machineCode: 'room_experience_fake',
+          purpose: 'GENERAL',
+          reference: '10000000-0000-4000-8000-000000000012',
           status: 'ACTIVE',
           updatedAt: new Date(),
           version: 1,
@@ -473,6 +485,7 @@ describe('R1B room and physical context administration', () => {
     await renderReady();
     fireEvent.click(screen.getByRole('button', { name: 'A — A Building' }));
     fireEvent.click(screen.getByRole('treeitem', { name: /Floor 3/ }));
+    expect(screen.queryByRole('option', { name: 'room_experience_fake' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bind published survey to rooms' }));
     fireEvent.change(screen.getByLabelText('Published Survey'), {
       target: { value: refs.version },

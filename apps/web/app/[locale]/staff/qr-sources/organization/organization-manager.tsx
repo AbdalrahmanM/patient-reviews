@@ -512,7 +512,7 @@ export const OrganizationManager = (): ReactElement => {
         setPublishedSurveys(
           page.items.filter(
             (survey) =>
-              survey.machineCode.startsWith('room_experience_') &&
+              survey.purpose === 'ROOM_EXPERIENCE' &&
               survey.latestPublishedVersionReference !== undefined,
           ),
         );

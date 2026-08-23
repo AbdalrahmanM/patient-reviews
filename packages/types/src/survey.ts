@@ -19,6 +19,8 @@ export interface SurveyAuditInput {
 
 export const surveyCategories = ['DOCTORS', 'NURSING', 'DEPARTMENT', 'SERVICE'] as const;
 export type SurveyCategory = (typeof surveyCategories)[number];
+export const surveyPurposes = ['GENERAL', 'ROOM_EXPERIENCE'] as const;
+export type SurveyPurpose = (typeof surveyPurposes)[number];
 
 export const surveyQuestionTypes = ['RATING', 'FREE_TEXT', 'SINGLE_CHOICE'] as const;
 export type SurveyQuestionType = (typeof surveyQuestionTypes)[number];
@@ -114,6 +116,7 @@ export interface SurveySummaryContract {
   readonly draftVersionReference?: string;
   readonly latestPublishedVersionReference?: string;
   readonly machineCode: string;
+  readonly purpose: SurveyPurpose;
   readonly reference: string;
   readonly status: SurveyTemplateStatus;
   readonly updatedAt: Date;
@@ -177,6 +180,7 @@ export interface CreateSurveyPersistenceInput {
   readonly createdById: string;
   readonly draftReference: string;
   readonly machineCode: string;
+  readonly purpose: SurveyPurpose;
   readonly surveyReference: string;
 }
 

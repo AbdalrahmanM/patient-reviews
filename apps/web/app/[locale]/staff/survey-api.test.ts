@@ -104,6 +104,7 @@ describe('typed survey administration API client', () => {
           category: 'SERVICE',
           createdAt: '2026-08-01T10:00:00.000Z',
           machineCode: 'legacy_pilot_survey',
+          purpose: 'GENERAL',
           reference: surveyReference,
           status: 'ACTIVE',
           updatedAt: '2026-08-02T10:00:00.000Z',

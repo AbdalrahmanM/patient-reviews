@@ -177,7 +177,7 @@ export const SurveyEditor = ({
       </Surface>
     );
   const historyReference = survey.latestPublishedVersionReference ?? survey.draftVersionReference;
-  const roomExperience = survey.machineCode.startsWith('room_experience_');
+  const roomExperience = survey.purpose === 'ROOM_EXPERIENCE';
   const returnTo =
     typeof window === 'undefined'
       ? undefined

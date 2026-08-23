@@ -25,7 +25,11 @@ export default function Page(): ReactElement {
     setBusy(true);
     setError(undefined);
     try {
-      const created = await api.createSurvey(machineCode, category);
+      const created = await api.createSurvey(
+        machineCode,
+        category,
+        roomExperience ? 'ROOM_EXPERIENCE' : 'GENERAL',
+      );
       const editor = new URL(
         `/${locale}/staff/surveys/${created.reference}`,
         window.location.origin,
@@ -66,7 +70,7 @@ export default function Page(): ReactElement {
               autoComplete="off"
               pattern="[a-z][a-z0-9_]{2,79}"
               required
-              placeholder={roomExperience ? 'room_experience_' : undefined}
+              placeholder={roomExperience ? 'room_survey_code' : undefined}
               value={machineCode}
               onChange={(event) => {
                 setMachineCode(event.target.value);

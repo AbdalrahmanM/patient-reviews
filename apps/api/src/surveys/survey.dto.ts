@@ -47,6 +47,10 @@ export class CreateSurveyDto {
   @IsString()
   @Matches(codePattern)
   public machineCode!: string;
+
+  @IsIn(['GENERAL', 'ROOM_EXPERIENCE'])
+  @IsOptional()
+  public purpose: 'GENERAL' | 'ROOM_EXPERIENCE' = 'GENERAL';
 }
 
 export class CreateDraftDto {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-23 — Stable Room Survey purpose
+
+- Added the persisted `SurveyPurpose` classification (`GENERAL`, `ROOM_EXPERIENCE`) to `SurveyTemplate`, with `GENERAL` as the backward-compatible default and a governed migration backfill limited to templates evidenced by bindings to explicit Room contexts.
+- Replaced Room Survey discovery and editor behavior based on machine-code prefixes with the persisted purpose across creation, administration, and Floor distribution selection.
+- Added regressions proving arbitrary Room Survey codes work, Room-like generic codes remain excluded, unsupported purpose values are rejected, and existing draft question editing/deletion remains on immutable version-history paths.
+
 ## 2026-08-22 — Room survey administration and evaluation attribution
 
 - Added a schema-free Room Experience survey administration route that reuses `SurveyTemplate`, the existing multilingual question editor, readiness validation, immutable publication, and the proven one-published-version-to-many-Room-QR binding workflow.

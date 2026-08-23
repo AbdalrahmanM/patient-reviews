@@ -137,6 +137,7 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
         createdById: actorId,
         draftReference,
         machineCode,
+        purpose: 'ROOM_EXPERIENCE',
         surveyReference,
       }),
     ).resolves.toBe('APPLIED');
@@ -148,11 +149,15 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
         createdById: actorId,
         draftReference: randomUUID(),
         machineCode,
+        purpose: 'GENERAL',
         surveyReference: randomUUID(),
       }),
     ).resolves.toBe('DUPLICATE');
     const page = await repository.listSurveys({ limit: 1 });
     expect(page.items).toHaveLength(1);
+    await expect(repository.findSurvey(surveyReference)).resolves.toMatchObject({
+      purpose: 'ROOM_EXPERIENCE',
+    });
     expect(JSON.stringify(page)).not.toMatch(/createdById|internalUserId|email|token/iu);
   });
 
@@ -166,6 +171,7 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
       createdById: actorId,
       draftReference,
       machineCode: `survey_${randomUUID().replaceAll('-', '')}`,
+      purpose: 'GENERAL',
       surveyReference,
     });
     const empty = await repository.findVersion(draftReference);
@@ -254,6 +260,7 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
       createdById: actorId,
       draftReference: initialReference,
       machineCode: `survey_${randomUUID().replaceAll('-', '')}`,
+      purpose: 'GENERAL',
       surveyReference,
     });
     await repository.publishDraft({
@@ -310,6 +317,7 @@ describe('PostgreSQL Phase 4A survey persistence', () => {
         createdById: actorId,
         draftReference: randomUUID(),
         machineCode: `survey_${randomUUID().replaceAll('-', '')}`,
+        purpose: 'GENERAL',
         surveyReference,
       }),
     ).rejects.toThrow();

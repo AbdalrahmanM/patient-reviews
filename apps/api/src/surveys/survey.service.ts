@@ -126,6 +126,7 @@ export class SurveyService {
         createdById: context.principal.internalUserId,
         draftReference,
         machineCode: body.machineCode,
+        purpose: body.purpose,
         surveyReference,
       });
       throwForSurveyMutation(result);

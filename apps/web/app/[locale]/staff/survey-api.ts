@@ -12,6 +12,7 @@ import type {
   QrSourceSummaryContract,
   RoomOwnershipContract,
   SurveyCategory,
+  SurveyPurpose,
   SurveyDetailContract,
   SurveyPageContract,
   SurveyQuestionContract,
@@ -244,6 +245,7 @@ const parseSurveySummary = (value: unknown): SurveySummaryContract => {
       ? {}
       : { latestPublishedVersionReference: reference(row['latestPublishedVersionReference']) }),
     machineCode: string(row['machineCode']),
+    purpose: choice(row['purpose'], ['GENERAL', 'ROOM_EXPERIENCE']),
     reference: reference(row['reference']),
     status: choice(row['status'], ['ACTIVE', 'ARCHIVED']),
     updatedAt: date(row['updatedAt']),
@@ -394,6 +396,7 @@ export class SurveyAdministrationApi {
   public createSurvey(
     machineCode: string,
     category: SurveyCategory,
+    purpose: SurveyPurpose = 'GENERAL',
   ): Promise<{ readonly draftReference: string; readonly reference: string }> {
     return this.request(
       '/api/v1/admin/surveys',
@@ -406,7 +409,7 @@ export class SurveyAdministrationApi {
       },
       {
         method: 'POST',
-        body: JSON.stringify({ category, machineCode }),
+        body: JSON.stringify({ category, machineCode, purpose }),
       },
     );
   }

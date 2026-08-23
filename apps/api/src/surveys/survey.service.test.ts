@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApiValidationPipe } from '../bootstrap';
 
-import { ConditionalPolicyDto } from './survey.dto';
+import { ConditionalPolicyDto, CreateSurveyDto } from './survey.dto';
 import { SurveyService, type SurveyRequestContext } from './survey.service';
 
 const versionReference = '11111111-1111-4111-8111-111111111111';
@@ -68,6 +68,32 @@ const policy = {
 };
 
 describe('survey policy service', () => {
+  it('defaults generic creation to GENERAL and persists explicit Room purpose', async () => {
+    await expect(
+      createApiValidationPipe().transform(
+        { category: 'SERVICE', machineCode: 'generic_service' },
+        { data: '', metatype: CreateSurveyDto, type: 'body' },
+      ),
+    ).resolves.toMatchObject({ purpose: 'GENERAL' });
+
+    const createSurvey = vi.fn<SurveyRepository['createSurvey']>().mockResolvedValue('APPLIED');
+    const repository = { createSurvey } as unknown as SurveyRepository;
+    await new SurveyService(repository).createSurvey(
+      { category: 'SERVICE', machineCode: 'abc123', purpose: 'ROOM_EXPERIENCE' },
+      context,
+    );
+    expect(createSurvey.mock.calls[0]?.[0].purpose).toBe('ROOM_EXPERIENCE');
+  });
+
+  it('rejects unsupported survey purpose values at the validation boundary', async () => {
+    await expect(
+      createApiValidationPipe().transform(
+        { category: 'SERVICE', machineCode: 'invalid_purpose', purpose: 'ROOM' },
+        { data: '', metatype: CreateSurveyDto, type: 'body' },
+      ),
+    ).rejects.toThrow();
+  });
+
   it('archives without deleting survey history and records an audit mutation', async () => {
     const archiveSurvey = vi.fn<SurveyRepository['archiveSurvey']>().mockResolvedValue('APPLIED');
     const repository = { archiveSurvey } as unknown as SurveyRepository;

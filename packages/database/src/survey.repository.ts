@@ -189,6 +189,7 @@ const toSummary = (row: {
   readonly category: SurveySummaryContract['category'];
   readonly createdAt: Date;
   readonly machineCode: string;
+  readonly purpose: SurveySummaryContract['purpose'];
   readonly status: SurveySummaryContract['status'];
   readonly updatedAt: Date;
   readonly version: number;
@@ -207,6 +208,7 @@ const toSummary = (row: {
       ? {}
       : { latestPublishedVersionReference: published.administrationReference }),
     machineCode: row.machineCode,
+    purpose: row.purpose,
     reference: row.administrationReference,
     status: row.status,
     updatedAt: row.updatedAt,
@@ -533,6 +535,7 @@ export class PrismaSurveyRepository implements SurveyRepository {
             createdAt: input.createdAt,
             createdById: input.createdById,
             machineCode: input.machineCode,
+            purpose: input.purpose,
             updatedAt: input.createdAt,
             versions: {
               create: {

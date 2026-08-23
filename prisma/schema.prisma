@@ -113,6 +113,11 @@ enum SurveyCategory {
   SERVICE
 }
 
+enum SurveyPurpose {
+  GENERAL
+  ROOM_EXPERIENCE
+}
+
 enum SurveyTemplateStatus {
   ACTIVE
   ARCHIVED
@@ -331,6 +336,7 @@ model SurveyTemplate {
   administrationReference String               @unique @default(uuid()) @map("administration_reference") @db.Uuid
   machineCode             String               @unique @map("machine_code") @db.VarChar(80)
   category                SurveyCategory
+  purpose                 SurveyPurpose        @default(GENERAL)
   status                  SurveyTemplateStatus @default(ACTIVE)
   createdById             String               @map("created_by_id") @db.Uuid
   createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -343,6 +349,7 @@ model SurveyTemplate {
 
   @@index([status, administrationReference])
   @@index([category, administrationReference])
+  @@index([purpose, status, administrationReference])
   @@map("survey_template")
 }
 

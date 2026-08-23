@@ -4,6 +4,8 @@
 
 > Room QR workstream: **R4 BULK ROOM AND QR PROVISIONING IMPLEMENTED**. Bounded Floor-level Room and Room QR preview/confirmation complements the R3A placement model. Owner-approved policy permits ownerless Room QR placement while keeping report/submission owner evidence nullable and Department authorization conservative. Survey and QR mutation Step-up remains enforced with a shared actionable localized handoff and explicit review-and-retry behavior. Stable opaque QR identity and legacy Survey QR behavior remain unchanged.
 
+> Room Survey classification now uses the persisted `SurveyPurpose` (`GENERAL` or `ROOM_EXPERIENCE`) rather than machine-code naming. Category remains operational taxonomy and is not overloaded; one published Survey version continues to serve many stable Room QR sources.
+
 ## Current state
 
 - Project: Medar Patient Experience Platform

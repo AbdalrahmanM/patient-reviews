@@ -34,6 +34,7 @@ const survey: SurveyDetailContract = {
   createdAt: new Date('2026-08-04T12:00:00Z'),
   draftVersionReference: draftReference,
   machineCode: 'synthetic_survey',
+  purpose: 'GENERAL',
   reference: surveyReference,
   status: 'ACTIVE',
   updatedAt: new Date('2026-08-04T12:00:00Z'),
@@ -190,11 +191,21 @@ describe('survey administration components', () => {
   it('shows one Room survey serving multiple Room QR sources', async () => {
     const roomSurvey = {
       ...survey,
-      machineCode: 'room_experience_01',
+      machineCode: 'room_test',
       latestPublishedVersionReference: publishedReference,
+      purpose: 'ROOM_EXPERIENCE' as const,
     };
     context.api = {
-      surveys: vi.fn().mockResolvedValue({ items: [roomSurvey] }),
+      surveys: vi.fn().mockResolvedValue({
+        items: [
+          roomSurvey,
+          {
+            ...survey,
+            machineCode: 'room_experience_fake',
+            reference: '11111111-1111-4111-8111-111111111198',
+          },
+        ],
+      }),
       qrSources: vi.fn().mockResolvedValue({
         items: [
           {
@@ -261,7 +272,8 @@ describe('survey administration components', () => {
       ]),
     };
     render(<RoomSurveyList />);
-    expect(await screen.findByRole('heading', { name: 'room_experience_01' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'room_test' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'room_experience_fake' })).not.toBeInTheDocument();
     expect(screen.getByText('301 · 302')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit questions' })).toHaveAttribute(
       'href',
@@ -281,9 +293,10 @@ describe('survey administration components', () => {
     }));
     const laterRoomSurvey = {
       ...survey,
-      machineCode: 'room_experience_page_two',
+      machineCode: 'abc123',
       reference: '11111111-1111-4111-8111-111111111199',
       latestPublishedVersionReference: publishedReference,
+      purpose: 'ROOM_EXPERIENCE' as const,
     };
     const surveys = vi
       .fn()
@@ -297,10 +310,8 @@ describe('survey administration components', () => {
 
     render(<RoomSurveyList />);
 
-    expect(
-      await screen.findByRole('heading', { name: 'room_experience_page_two' }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { name: 'room_experience_page_two' })).toHaveLength(1);
+    expect(await screen.findByRole('heading', { name: 'abc123' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'abc123' })).toHaveLength(1);
     expect(surveys).toHaveBeenNthCalledWith(1, '?status=ACTIVE&limit=50');
     expect(surveys).toHaveBeenNthCalledWith(
       2,
@@ -371,6 +382,7 @@ describe('survey administration components', () => {
             ...survey,
             machineCode: 'room_experience_01',
             latestPublishedVersionReference: publishedReference,
+            purpose: 'ROOM_EXPERIENCE',
           },
         ],
       }),
@@ -459,6 +471,38 @@ describe('survey administration components', () => {
     await waitFor(() => {
       expect(publish).toHaveBeenCalled();
     });
+  });
+
+  it('shows Room distribution UX from persisted purpose independent of machine code', async () => {
+    context.api = {
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue({
+        ...survey,
+        latestPublishedVersionReference: publishedReference,
+        machineCode: 'abc123',
+        purpose: 'ROOM_EXPERIENCE',
+      }),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    expect(await screen.findByRole('link', { name: 'Manage room distribution' })).toBeVisible();
+  });
+
+  it('does not show Room distribution UX for a GENERAL survey with a Room-like code', async () => {
+    context.api = {
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue({
+        ...survey,
+        latestPublishedVersionReference: publishedReference,
+        machineCode: 'room_experience_fake',
+      }),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    await screen.findByRole('heading', { level: 1, name: 'room_experience_fake' });
+    expect(
+      screen.queryByRole('link', { name: 'Manage room distribution' }),
+    ).not.toBeInTheDocument();
   });
 
   it('adds localized choice options beyond two and preserves the two-option minimum', async () => {
@@ -614,6 +658,25 @@ describe('survey administration components', () => {
     expect(call?.[2].translations.find((translation) => translation.locale === 'en')?.text).toBe(
       'Updated question only',
     );
+  });
+
+  it('deletes a question only through the editable draft mutation path', async () => {
+    const deleteQuestion = vi.fn().mockResolvedValue({ status: 'UPDATED' });
+    context.api = {
+      deleteQuestion,
+      readiness: vi.fn().mockResolvedValue({ issues: [], ready: true }),
+      survey: vi.fn().mockResolvedValue(survey),
+      version: vi.fn().mockResolvedValue(draft),
+    };
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<SurveyEditor surveyReference={surveyReference} />);
+    const questionHeading = await screen.findByRole('heading', { name: 'rating_one' });
+    const card = questionHeading.closest('article');
+    if (card === null) throw new Error('Missing rating question card.');
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(deleteQuestion).toHaveBeenCalledWith(draftReference, questionReference, draft.version);
+    });
   });
 
   it('persists both low-rating designations, reloads them, and revalidates authoritatively', async () => {

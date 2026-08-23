@@ -63,9 +63,7 @@ export const RoomSurveyList = (): ReactElement => {
   useEffect(() => {
     void Promise.all([loadSurveys(api), loadQrSources(api), api.governedContexts(locale)])
       .then(([surveyPage, sourcePage, contextPage]) => {
-        setSurveys(
-          surveyPage.filter((survey) => survey.machineCode.startsWith('room_experience_')),
-        );
+        setSurveys(surveyPage.filter((survey) => survey.purpose === 'ROOM_EXPERIENCE'));
         setSources(sourcePage);
         setContexts(contextPage);
         setLoading(false);
