@@ -548,6 +548,21 @@ export class SurveyAdministrationApi {
       { method: 'POST', body: JSON.stringify({ expectedVersion }) },
     );
   }
+  public correctSurveyPurpose(
+    surveyReference: string,
+    expectedVersion: number,
+    purpose: 'GENERAL' | 'ROOM_EXPERIENCE',
+    reason: string,
+  ): Promise<unknown> {
+    return this.request(
+      `/api/v1/admin/surveys/${encodeURIComponent(reference(surveyReference))}/purpose`,
+      (value) => value,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ expectedVersion, purpose, reason }),
+      },
+    );
+  }
   public removeSurvey(surveyReference: string, expectedVersion: number): Promise<unknown> {
     return this.request(
       `/api/v1/admin/surveys/${encodeURIComponent(reference(surveyReference))}`,

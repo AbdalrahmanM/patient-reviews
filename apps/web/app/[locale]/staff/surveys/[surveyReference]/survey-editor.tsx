@@ -259,6 +259,55 @@ export const SurveyEditor = ({
           </p>
         </Surface>
       ) : null}
+      <Surface>
+        <h2>
+          {locale === 'tr'
+            ? 'Gelişmiş yönetim'
+            : locale === 'ar'
+              ? 'الإدارة المتقدمة'
+              : 'Advanced administration'}
+        </h2>
+        <p>
+          {locale === 'tr'
+            ? `Geçerli iş akışı amacı: ${survey.purpose}`
+            : locale === 'ar'
+              ? `غرض سير العمل الحالي: ${survey.purpose}`
+              : `Current workflow purpose: ${survey.purpose}`}
+        </p>
+        <Button
+          onClick={() => {
+            const reason = window.prompt(
+              locale === 'tr'
+                ? 'Denetim kaydı için onaylı düzeltme nedenini girin.'
+                : locale === 'ar'
+                  ? 'أدخل سبب التصحيح المعتمد لسجل التدقيق.'
+                  : 'Enter the approved correction reason for the audit record.',
+            );
+            if (reason !== null && reason.trim() !== '') {
+              void mutate(() =>
+                api.correctSurveyPurpose(
+                  survey.reference,
+                  survey.version,
+                  roomExperience ? 'GENERAL' : 'ROOM_EXPERIENCE',
+                  reason.trim(),
+                ),
+              );
+            }
+          }}
+        >
+          {roomExperience
+            ? locale === 'tr'
+              ? 'Genel olarak sınıflandır'
+              : locale === 'ar'
+                ? 'تصنيف كعام'
+                : 'Classify as General'
+            : locale === 'tr'
+              ? 'Oda deneyimi olarak sınıflandır'
+              : locale === 'ar'
+                ? 'تصنيف كتجربة غرفة'
+                : 'Classify as Room experience'}
+        </Button>
+      </Surface>
       {notice === '' ? null : (
         <div className="success-banner" role="status">
           {notice}
