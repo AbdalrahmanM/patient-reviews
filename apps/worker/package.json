@@ -14,7 +14,7 @@
     "@medar/database": "workspace:*",
     "@medar/types": "workspace:*",
     "@nestjs/common": "11.1.28",
-    "@nestjs/config": "4.0.4",
+    "@nestjs/config": "12.0.0",
     "@nestjs/core": "11.1.28",
     "dotenv": "17.4.2",
     "reflect-metadata": "0.2.2",
